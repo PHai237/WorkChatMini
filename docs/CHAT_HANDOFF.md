@@ -17,6 +17,7 @@ Cập nhật: 2026-12-05, sau WCM-002.
 ## Task hiện tại
 **WCM-002 — Local Git và release gate: xong, chờ review.**
 - Compiler output chuyển sang `_Internal/Build` bằng `_Internal/Source/Directory.Build.props`.
+- Script publish chạy được từ Git working copy (`.git` ở root được bỏ qua và không bao giờ được publish).
 - Script publish có `-InventoryOnly`, loại `_Internal/Reports`, và từ chối file audit riêng tư theo tên.
 
 ## Kết quả test (2026-12-05, trong working copy)
