@@ -343,6 +343,7 @@ public partial class MainWindow
             }
 
             PersistWindowSettings();
+            AppSettings.FlushPendingWrites(TimeSpan.FromMilliseconds(1500));
             Process.Start(new ProcessStartInfo(executable) { UseShellExecute = true });
             AppLogger.Info("RECOVERY", "Replacement WorkChat process launched");
             ExitApplication();

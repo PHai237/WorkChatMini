@@ -58,6 +58,8 @@ public partial class MainWindow
         {
             await RunCase("Environment", AppUpdateSelfTest.RunAsync);
             await RunCase("Resource benchmark CSV privacy and schema", ResourceBenchmarkSelfTest.VerifyAsync);
+            await RunCase("Settings persistence and recovery", () => Task.Run(SettingsPersistenceSelfTest.Verify),
+                () => $"scenarios={SettingsPersistenceSelfTest.ScenarioCount}");
 
             await RunCase("Core navigation rail", () =>
             {

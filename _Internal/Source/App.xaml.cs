@@ -79,6 +79,8 @@ public partial class App : System.Windows.Application
         if (_runtimeInitialized)
         {
             AppLogger.Info("APP", $"Application exiting | code={e.ApplicationExitCode}");
+            // Before the instance lock is released, so a replacement process reads current settings.
+            AppSettings.FlushPendingWrites(TimeSpan.FromMilliseconds(1500));
             CrashDiagnostics.MarkCleanExit();
         }
 

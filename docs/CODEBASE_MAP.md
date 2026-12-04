@@ -7,7 +7,7 @@ All paths are under `_Internal/Source/` unless stated. One WPF project (`WorkCha
 - `AppRuntime.cs` — data directory, `--selftest quick|stress` (isolated data dir and mutex), version, update feed/key from assembly metadata.
 - `MainWindow` is one class split into ~44 partial files (about 12.5k of 16.9k C# lines). State fields are shared across partials; `MainWindow.xaml.cs` holds enums, core fields, constructor and startup.
 - One `CoreWebView2Environment` and one shared profile in `<data>\WebView2Profile`. Five pinned WebViews are declared in `MainWindow.xaml`; Web tabs (max 5) and companion windows (max 2) are created on demand.
-- `<data>` = `%LOCALAPPDATA%\WorkChatMini`: `settings.json`, `browser-history.json`, `Reading\library.json`, `Extensions\`, `VencordWeb\`, `Logs\`, `CrashReports\`, `Benchmarks\`.
+- `<data>` = `%LOCALAPPDATA%\WorkChatMini`: `settings.json` (+ `.bak`, `.corrupt-<hash>`), `browser-history.json`, `Reading\library.json`, `Extensions\`, `VencordWeb\`, `Logs\`, `CrashReports\`, `Benchmarks\`.
 
 ## Files by task
 | Task | Read first | Then if needed |
@@ -29,7 +29,7 @@ All paths are under `_Internal/Source/` unless stated. One WPF project (`WorkCha
 | Rail, responsive layout, zoom | `MainWindow.xaml`, `MainWindow.Ui.cs` | `WorkChatResponsiveLayout.cs`, `MainWindowStyles.xaml` |
 | Theme, icons | `WorkChatTheme.xaml`, `WorkChatIcons.xaml`, `Assets/Icons/` | `MainWindow.Brushes.cs` |
 | Window geometry, monitors, DPI | `MainWindow.Windowing.cs` | `MainWindow.MonitorGeometry.cs`, `MonitorMemoryEntry.cs`, `MainWindow.Chrome.cs` |
-| Settings persistence | `AppSettings.cs` | |
+| Settings persistence | `AppSettings.cs` (schema, normalize, migrate) | `SettingsStore.cs` (background writer, backup, recovery, write protection), `SettingsPersistenceSelfTest.cs` |
 | Logging, crash, perf diagnostics | `AppLogger.cs`, `CrashDiagnostics.cs` | `MainWindow.Performance.cs`, `MainWindow.InteractivePerformance.cs`, `PerformanceFlightRecorder.cs`, `PerformanceBaseline.cs` |
 | Resource telemetry and benchmark | `ResourceTelemetry.cs`, `ResourceBenchmarkRecorder.cs` | `MainWindow.ResourceBenchmark.cs`, `_Internal/Tools/Analyze-ResourceBenchmark.ps1` |
 | App update | `AppUpdateFeed.cs`, `AppUpdatePackage.cs`, `_Internal/Updater/Apply-WorkChatUpdate.ps1` (embedded resource) | `AppUpdateWindow.cs`, `MainWindow.Updates.cs` |
