@@ -90,6 +90,15 @@ try {
         @($listed | Where-Object { $_ -match '(?i)\.(exe|dll|pdb|zip|pfx|pem|key)$' }).Count -eq 0)
     Assert-Gate 'inventory ships Directory.Build.props and CLAUDE.md' (
         $listed -contains '_Internal/Source/Directory.Build.props' -and $listed -contains 'CLAUDE.md')
+
+    [void](Add-Probe '.git\notes.txt')
+    $inventory = Invoke-Inventory
+    Assert-Gate 'a git working copy can be inventoried and .git is not published' (
+        $inventory.Code -eq 0 -and @($inventory.Output | Where-Object { $_ -match '(^|/)\.git/' }).Count -eq 0)
+
+    $path = Add-Probe 'stray-root-file.txt'
+    Assert-Gate 'publish script still rejects unknown root files' ((Invoke-Inventory).Code -ne 0)
+    Remove-Item -LiteralPath $path
 }
 finally {
     if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }

@@ -38,7 +38,8 @@ foreach ($name in $requiredMetadata) {
         throw "Required publish metadata missing from source: $name"
     }
 }
-$unexpected = @(Get-ChildItem -LiteralPath $root -Force | Where-Object { $_.Name -notin $allowedRoots })
+# A local .git is tolerated so a working copy can publish; it is never in the inventory.
+$unexpected = @(Get-ChildItem -LiteralPath $root -Force | Where-Object { $_.Name -ne '.git' -and $_.Name -notin $allowedRoots })
 if ($unexpected.Count -gt 0) { throw ('Unexpected files at source root: ' + (($unexpected | ForEach-Object Name) -join ', ')) }
 $allowedExts = @('.cs','.xaml','.csproj','.md','.ps1','.bat','.txt','.json','.yml','.yaml','.ico','.png','.iss','.manifest')
 # .NET may return an empty Extension for dotfiles. Explicitly admit only
@@ -48,7 +49,7 @@ $allowedRootDotfiles = @((Join-Path $root '.gitattributes'), (Join-Path $root '.
 $allowedExactFiles = $allowedRootDotfiles + (Join-Path $root '_Internal\Source\Directory.Build.props')
 $reportsDir = (Join-Path $root '_Internal\Reports') + '\'
 $files = @(Get-ChildItem -LiteralPath $root -File -Force -Recurse | Where-Object {
-    $_.FullName -notmatch '[\\/](bin|obj|Build|Releases|Logs|CrashReports)[\\/]' -and
+    $_.FullName -notmatch '[\\/](\.git|bin|obj|Build|Releases|Logs|CrashReports)[\\/]' -and
     -not $_.FullName.StartsWith($reportsDir, [StringComparison]::OrdinalIgnoreCase) -and
     ($_.Extension -in $allowedExts -or $_.FullName -in $allowedExactFiles) -and
     $_.Name -notin @('desktop.ini','Thumbs.db')
