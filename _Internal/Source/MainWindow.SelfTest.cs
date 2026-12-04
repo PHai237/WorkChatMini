@@ -403,12 +403,21 @@ public partial class MainWindow
                 return Task.CompletedTask;
             });
 
+            await RunCase("Process counters: same numbers, cheaper capture", VerifyProcessCountersSelfTest,
+                () => _processCounterDetails);
+
             await RunCase("Adaptive sleeping sync backoff", () =>
             {
                 const MiniSite site = MiniSite.Discord;
                 int originalStep = _sleepingSyncBackoffStep[site];
+                MemoryPressureLevel originalPressure = _memoryPressureLevel;
                 try
                 {
+                    // The cadence depends on the pressure level, which follows this PC's free RAM.
+                    _memoryPressureLevel = MemoryPressureLevel.Critical;
+                    if (GetSleepingMessageSyncInterval(site) != TimeSpan.FromMinutes(30))
+                        throw new InvalidOperationException("Critical memory must use the slowest sync cadence.");
+                    _memoryPressureLevel = MemoryPressureLevel.Normal;
                     _sleepingSyncBackoffStep[site] = 0;
                     TimeSpan first = GetSleepingMessageSyncInterval(site);
                     _sleepingSyncBackoffStep[site] = 1;
@@ -421,6 +430,7 @@ public partial class MainWindow
                 finally
                 {
                     _sleepingSyncBackoffStep[site] = originalStep;
+                    _memoryPressureLevel = originalPressure;
                 }
                 return Task.CompletedTask;
             });
@@ -717,6 +727,8 @@ public partial class MainWindow
                 await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 await Task.Delay(900);
             });
+
+            await RunCase("UI heartbeat disarmed while hidden or minimised", VerifyIdleHeartbeatSelfTest);
 
             await RunCase("Retired Reading Hub: no surface, old data untouched",
                 () => VerifyRetiredReadingHubSelfTest(retiredReadingData));

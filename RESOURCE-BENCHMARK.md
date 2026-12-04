@@ -28,6 +28,24 @@ This version intentionally keeps the 2.60.10 suspension/hibernation thresholds, 
 
 The report's before/after deltas are **whole-environment** differences; they cannot isolate one tab from a shared browser/GPU process and they are not a controlled A/B experiment. If you send the three CSVs and the current Task Manager screenshots back, we can identify the safest next threshold changes using measured results.
 
+## Sampling cost (unreleased, after 2.60.11)
+
+Each sample reads memory and CPU counters from one handle per process (`ProcessCounters.cs`). The values mean the same as before, so older and newer CSVs can be compared; only the cost of taking a sample changed.
+
+## Benchmarks still needed on a real session
+
+Automated tests use an isolated profile and offline pages. Record these with the steps above, once on 2.60.11 and once on the newer build, same apps, tabs, alert and audio settings, and similar free system RAM. Repeat each at least twice.
+
+| Scenario | Duration | Look at |
+|---|---|---|
+| Window hidden to tray, alerts on, nothing playing | 45 min | CPU core %, private RAM, `SUSPEND`/`TRIM` events, alerts still arrive |
+| Minimised with YouTube playing in the background | 20 min | audio never stops, CPU core % |
+| Discord voice call while using other apps | 20 min | call never drops, `CALL` events |
+| Normal switching between pinned apps and Web tabs | 30 min | switch and wake latency in the log, private RAM median and p95 |
+| Split View plus one companion window | 15 min | process count, private RAM, restore after minimise |
+
+In the session log, count `Slow resource telemetry` and `UI STALL` lines per hour for both builds.
+
 ## Safety and release
 
 - No process is killed and no flags are added to Chromium; no clearing or moving the shared login profile.

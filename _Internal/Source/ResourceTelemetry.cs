@@ -65,7 +65,7 @@ internal static class ResourceTelemetry
     private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
 
     // WebView2 process enumeration belongs on the WebView/UI thread. Keep that step tiny and
-    // move the comparatively slower Process.PrivateMemorySize64 work to a worker thread.
+    // read the per-process counters on a worker thread.
     public static ResourceCapturePlan CreateCapturePlan(CoreWebView2Environment? environment)
     {
         var descriptors = new List<ResourceProcessDescriptor>();
@@ -108,45 +108,31 @@ internal static class ResourceTelemetry
 
         foreach (ResourceProcessDescriptor descriptor in plan.WebViewProcesses)
         {
-            if (!seen.Add(descriptor.ProcessId))
+            // A WebView2 process can exit between enumeration and this read; it is then skipped.
+            if (!seen.Add(descriptor.ProcessId) ||
+                !ProcessCounters.TryRead(descriptor.ProcessId, out ProcessCounterSample counters))
                 continue;
 
-            try
-            {
-                using Process process = Process.GetProcessById(descriptor.ProcessId);
-                long bytes = Math.Max(0, process.PrivateMemorySize64);
-                appPrivate += bytes;
-                long workingSet = Math.Max(0, process.WorkingSet64);
-                appWorkingSet += workingSet;
-                byKind[descriptor.Kind] = byKind.TryGetValue(descriptor.Kind, out long existing) ? existing + bytes : bytes;
-                processSamples.Add(new ResourceProcessSample(
-                    descriptor.ProcessId,
-                    descriptor.Kind,
-                    bytes,
-                    process.TotalProcessorTime.Ticks,
-                    workingSet));
-            }
-            catch
-            {
-                // A WebView2 process can exit between enumeration and Process lookup.
-            }
+            long bytes = counters.PrivateBytes;
+            appPrivate += bytes;
+            appWorkingSet += counters.WorkingSetBytes;
+            byKind[descriptor.Kind] = byKind.TryGetValue(descriptor.Kind, out long existing) ? existing + bytes : bytes;
+            processSamples.Add(new ResourceProcessSample(
+                descriptor.ProcessId,
+                descriptor.Kind,
+                bytes,
+                counters.TotalProcessorTimeTicks,
+                counters.WorkingSetBytes));
         }
 
-        try
+        if (seen.Add(plan.HostProcessId) &&
+            ProcessCounters.TryRead(plan.HostProcessId, out ProcessCounterSample host))
         {
-            if (seen.Add(plan.HostProcessId))
-            {
-                using Process host = Process.GetProcessById(plan.HostProcessId);
-                hostPrivate = Math.Max(0, host.PrivateMemorySize64);
-                hostWorkingSet = Math.Max(0, host.WorkingSet64);
-                hostProcessorTicks = host.TotalProcessorTime.Ticks;
-                appPrivate += hostPrivate;
-                appWorkingSet += hostWorkingSet;
-            }
-        }
-        catch
-        {
-            // Resource telemetry is diagnostic only and must never destabilize the app.
+            hostPrivate = host.PrivateBytes;
+            hostWorkingSet = host.WorkingSetBytes;
+            hostProcessorTicks = host.TotalProcessorTimeTicks;
+            appPrivate += hostPrivate;
+            appWorkingSet += hostWorkingSet;
         }
 
         (long total, long available) = GetPhysicalMemory();

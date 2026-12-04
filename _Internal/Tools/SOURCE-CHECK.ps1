@@ -429,6 +429,21 @@ if ($historyBody -notmatch 'preserveDamagedFile' -or
     $errors.Add('Damaged browser history protection or its self-test is missing.')
 }
 
+# Routine resource sampling reads per-process handles (System.Diagnostics.Process snapshots the
+# whole machine for each memory lookup), and the UI heartbeat sleeps while the window is hidden.
+$telemetryBody = [IO.File]::ReadAllText((Join-Path $source 'ResourceTelemetry.cs'))
+$heartbeatBody = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.Performance.cs'))
+if ($telemetryBody -notmatch 'ProcessCounters\.TryRead' -or
+    $telemetryBody -match 'Process\.GetProcessById|PrivateMemorySize64|WorkingSet64' -or
+    $testCaseSource -notmatch 'VerifyProcessCountersSelfTest') {
+    $errors.Add('Resource sampling must use ProcessCounters and keep its equivalence self-test.')
+}
+if ($heartbeatBody -notmatch '_uiHeartbeatTimer\?\.SetRunning\(IsWindowPresented\)' -or
+    $heartbeatBody -match 'new System\.Threading\.Timer' -or
+    $testCaseSource -notmatch 'VerifyIdleHeartbeatSelfTest') {
+    $errors.Add('UI heartbeat must stay disarmed while hidden or minimised, with its self-test.')
+}
+
 # 2.60.5 Settings: desktop sidebar plus compact Overview both expose all commands.
 # An older self-test counted nine content buttons even when the sidebar owned five.
 $dashboardTest = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.SelfTest.SettingsDashboard.cs'))

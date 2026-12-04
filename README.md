@@ -1,5 +1,6 @@
 ## Unreleased (after 2.60.11)
 
+- **Lighter in the background:** routine memory/CPU sampling costs far less, and the UI stall timer stops while the window is hidden or minimised. No sleep or hibernation thresholds changed.
 - **Reading Hub has been retired.** Its rail icon, library, chapter tracking, MangaDex checks and background progress timer are gone. Data it saved in `%LOCALAPPDATA%\WorkChatMini\Reading` stays on disk and is no longer opened. Back it up yourself if you want to keep a copy elsewhere.
 - Web pages' popups follow one URL rule: pinned apps open only `http`/`https`.
 - Settings are written safely, with a backup copy and recovery from a damaged file.

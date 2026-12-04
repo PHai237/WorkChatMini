@@ -2,6 +2,8 @@
 
 - Retired the Reading Hub (UI, library, chapter checks, progress timer, asset). User data under `Reading\` is left on disk and never opened.
 - Moved retired documents and two one-off tools out of the repository; publishing removes exactly the paths listed in `_Internal/Tools/retired-paths.txt`.
+- Routine resource sampling now reads per-process handles instead of snapshotting every process on the PC, so each sweep costs far less CPU. Reported values are unchanged.
+- The UI stall detector's 500 ms timer is switched off while the window is hidden or minimised.
 
 # WorkChat Core 2.60.11 — Resource benchmark, safer CPU measurement
 

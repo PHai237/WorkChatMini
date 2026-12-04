@@ -10,10 +10,9 @@ public partial class MainWindow
     private const double CpuRunawayThresholdCorePercent = 80;
     private const int CpuRunawayRequiredSamples = 2;
     private readonly Dictionary<int, CpuProcessBaseline> _cpuBaselines = new();
-    private System.Threading.Timer? _uiHeartbeatTimer;
+    // Armed only while the window is on screen, so a hidden or minimised app is never woken by it.
+    private PausableTimer? _uiHeartbeatTimer;
     private int _uiHeartbeatPending;
-    // Cached on the UI thread; the heartbeat timer runs on a pool thread and must not touch DependencyObjects.
-    private volatile bool _heartbeatWindowPresented = true;
     private long _uiHeartbeatPostedTimestamp;
     private string _performanceAction = "idle";
     private string _lastRecordedPerformanceAction = "idle";
@@ -28,14 +27,10 @@ public partial class MainWindow
 
     private void InitializePerformanceDiagnostics()
     {
-        _heartbeatWindowPresented = IsWindowPresented;
-        IsVisibleChanged += (_, _) => _heartbeatWindowPresented = IsWindowPresented;
-        StateChanged += (_, _) => _heartbeatWindowPresented = IsWindowPresented;
-        _uiHeartbeatTimer = new System.Threading.Timer(
-            static state => ((MainWindow)state!).QueueUiHeartbeatProbe(),
-            this,
-            UiHeartbeatInterval,
-            UiHeartbeatInterval);
+        _uiHeartbeatTimer = new PausableTimer(QueueUiHeartbeatProbe, UiHeartbeatInterval);
+        IsVisibleChanged += (_, _) => UpdateUiHeartbeat();
+        StateChanged += (_, _) => UpdateUiHeartbeat();
+        UpdateUiHeartbeat();
 
         PerformanceFlightRecorder.Record("PERF", "diagnostics-started");
         AppLogger.Info(
@@ -57,10 +52,13 @@ public partial class MainWindow
         catch { }
     }
 
+    // A hidden or minimised window has no interactive stalls to detect.
+    private void UpdateUiHeartbeat() => _uiHeartbeatTimer?.SetRunning(IsWindowPresented);
+
+    // Runs on a pool thread: it must not touch DependencyObjects.
     private void QueueUiHeartbeatProbe()
     {
-        // A hidden or minimised window has no interactive stalls to detect: skip the dispatcher post.
-        if (_isExiting || !_heartbeatWindowPresented || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+        if (_isExiting || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
             return;
         if (Interlocked.Exchange(ref _uiHeartbeatPending, 1) != 0)
             return;
