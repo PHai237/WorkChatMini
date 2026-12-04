@@ -1,3 +1,8 @@
+# Unreleased (after 2.60.11)
+
+- Retired the Reading Hub (UI, library, chapter checks, progress timer, asset). User data under `Reading\` is left on disk and never opened.
+- Moved retired documents and two one-off tools out of the repository; publishing removes exactly the paths listed in `_Internal/Tools/retired-paths.txt`.
+
 # WorkChat Core 2.60.11 — Resource benchmark, safer CPU measurement
 
 - Add opt-in 45-minute RAM/CPU recording from Settings > Playback, with per-process private and resident memory, CPU, notification/audio states, suspend/hibernate event markers and a local CSV export. No browsing history, titles or messages enter the benchmark CSVs.

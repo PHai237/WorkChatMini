@@ -123,12 +123,6 @@
                                        SnapsToDevicePixels="True"/>
                             </Grid>
                         </Button>
-                        <Button x:Name="ReadingButton" Margin="0,0,0,3"
-                                Style="{StaticResource AppIconButtonStyle}" Click="ReadingButton_Click"
-                                ToolTip="Reading Hub · Manga / LN / WN">
-                            <Grid Width="29" Height="29"><Image Source="{StaticResource ReadingPixelIcon}" Width="29" Height="29"
-                                    RenderOptions.BitmapScalingMode="NearestNeighbor" Stretch="Uniform"/></Grid>
-                        </Button>
                     </StackPanel>
 
             </ScrollViewer>
@@ -690,8 +684,6 @@
                     </Border>
                 </Grid>
             </Grid>
-
-            <local:ReadingHubView x:Name="ReadingHubOverlay" Visibility="Collapsed" Panel.ZIndex="16"/>
 
             <Border x:Name="LoadingOverlay" Background="{StaticResource ShellCanvasBrush}" Visibility="Visible">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="250" Margin="10">

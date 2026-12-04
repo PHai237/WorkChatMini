@@ -9,20 +9,21 @@ All paths are under `_Internal/Source/` unless stated. One WPF project (`WorkCha
 |---|---|---|
 | `CLAUDE.md`, `AGENTS.md`, `docs/CHAT_HANDOFF.md`, this file | Entry docs | Every task |
 | `_Internal/Source/` (incl. `Assets/`), `_Internal/Tools/`, `_Internal/Updater/`, `_Internal/Installer/`, `.github/`, root `*.bat` | Source, runtime assets, build/release | By task, search first |
-| `RESOURCE-BENCHMARK.md`, `docs/UI_*`, `docs/ONE-CLICK-UPDATE.md`, `docs/UPDATE-FEED.md`, `docs/UPDATE-SIGNING.md`, `docs/VENCORD_WEB_2.60.10.md`, `docs/AGENT_TOOLKIT.md`, `_Internal/RELEASE-NOTES.md`, top of `README.md` | Current reference | Only for that topic |
+| `RESOURCE-BENCHMARK.md`, `docs/UI_*`, `docs/ONE-CLICK-UPDATE.md`, `docs/UPDATE-FEED.md`, `docs/UPDATE-SIGNING.md`, `docs/VENCORD_WEB_2.60.10.md`, `docs/AGENT_TOOLKIT.md`, top of `README.md` | Current reference | Only for that topic |
 | `_Internal/Build/`, `_Internal/Releases/`, `_Internal/Reports/` | Generated, ignored by Git; `BUILD.bat` / `AUTO-TEST.bat` recreate them | Never read as source |
-| `_Internal/AI/`, `docs/releases-archive/`, `docs/RELEASE-*`, `docs/STATIC*`, `docs/AI-STORY-*`, `docs/STORY-*`, `docs/VERSION-HISTORY.md`, `docs/START-HERE.md` and other versioned notes in `docs/` | Historical (may be out of date) | Only for old-data compatibility |
+| `docs/VERSION-HISTORY.md`, `_Internal/RELEASE-NOTES.md` | History (may be out of date) | Only for old behaviour |
+| `../WorkChatMini-private/archive/` | Retired documents and tools with a SHA-256 manifest, outside Git | Only if Git history is not enough |
 | `../WorkChatMini-private/` | Private audit and backlog, outside Git | Never copy into the repo |
 | `%LOCALAPPDATA%\WorkChatMini` | Real user data | Never modify or delete |
 
-`_Internal/Tools/reset-local-data.ps1` deletes the whole user data folder (logins included). Do not run it.
+Retiring a file outside `_Internal/Source`: delete it and add its exact path to `_Internal/Tools/retired-paths.txt`, otherwise it stays on GitHub. There is no data reset tool; never delete the user data folder to reset settings.
 
 ## Architecture
 - `App.xaml.cs` — single-instance mutex, logging, crash handlers → `MainWindow`.
 - `AppRuntime.cs` — data directory, `--selftest quick|stress` (isolated data dir and mutex), version, update feed/key from assembly metadata.
-- `MainWindow` is one class split into ~44 partial files (about 12.5k of 16.9k C# lines). State fields are shared across partials; `MainWindow.xaml.cs` holds enums, core fields, constructor and startup.
+- `MainWindow` is one class split into ~40 partial files. State fields are shared across partials; `MainWindow.xaml.cs` holds enums, core fields, constructor and startup.
 - One `CoreWebView2Environment` and one shared profile in `<data>\WebView2Profile`. Five pinned WebViews are declared in `MainWindow.xaml`; Web tabs (max 5) and companion windows (max 2) are created on demand.
-- `<data>` = `%LOCALAPPDATA%\WorkChatMini`: `settings.json` (+ `.bak`, `.corrupt-<hash>`), `browser-history.json`, `Reading\library.json`, `Extensions\`, `VencordWeb\`, `Logs\`, `CrashReports\`, `Benchmarks\`.
+- `<data>` = `%LOCALAPPDATA%\WorkChatMini`: `settings.json` (+ `.bak`, `.corrupt-<hash>`), `browser-history.json`, `Extensions\`, `VencordWeb\`, `Logs\`, `CrashReports\`, `Benchmarks\`.
 
 ## Files by task
 | Task | Read first | Then if needed |
@@ -39,7 +40,6 @@ All paths are under `_Internal/Source/` unless stated. One WPF project (`WorkCha
 | Vencord | `MainWindow.Vencord.cs`, `VencordWebPackage.cs` | |
 | AdBlock | `MainWindow.AdBlock.cs`, `AdBlockImporter.cs` | `AdBlockNuisanceGuard.cs`, `MainWindow.AdBlock.NavigationGuard.cs` |
 | Web tabs | `MainWindow.Browser.cs` | `Browser.Navigation/Resource/Downloads/History/Reopen/Tools.cs`, `BrowserHistoryStore.cs`, `BrowserStyles.xaml` |
-| Reading Hub | `MainWindow.Reading.cs`, `ReadingLibraryStore.cs` | `Reading.Progress/Updates.cs`, `ReadingHubView.xaml(.cs)`, `ReadingUrlMatcher.cs`, `ReadingScrollScripts.cs`, `MangaDexChapterTracker.cs` |
 | Split view, companion windows | `MainWindow.SplitView.cs`, `MainWindow.Companion.cs` | `WorkChatCompanion*.cs`, `WorkChatSplitRatio.cs` |
 | Settings flyout (Control Center) | `MainWindow.SettingsFlyout.cs` | `WorkChatControls.xaml` |
 | Rail, responsive layout, zoom | `MainWindow.xaml`, `MainWindow.Ui.cs` | `WorkChatResponsiveLayout.cs`, `MainWindowStyles.xaml` |
@@ -53,7 +53,7 @@ All paths are under `_Internal/Source/` unless stated. One WPF project (`WorkCha
 | VPN (WARP) | `MainWindow.Vpn.cs` | |
 
 ## Build, release, CI
-- Root: `SOURCE-CHECK.bat` → `_Internal/Tools/SOURCE-CHECK.ps1` (regex assertions on source text: renaming members can fail it). `BUILD.bat`, `AUTO-TEST.bat`, `PUSH.bat` → `_Internal/Tools/Ship-GitHub.ps1` (root-file allowlist; prunes stale files only under `_Internal/Source`).
+- Root: `SOURCE-CHECK.bat` → `_Internal/Tools/SOURCE-CHECK.ps1` (regex assertions on source text: renaming members can fail it). `BUILD.bat`, `AUTO-TEST.bat`, `PUSH.bat` → `_Internal/Tools/Ship-GitHub.ps1` (root-file allowlist; prunes stale files under `_Internal/Source` and the exact paths in `retired-paths.txt`).
 - `_Internal/Source/Directory.Build.props` redirects `bin/obj` to `_Internal/Build`. `_Internal/Tools/ReleaseGate.Common.ps1` refuses private audit files; `Test-ReleaseGate.ps1` is the offline regression test; `Ship-GitHub.ps1 -InventoryOnly` lists what would be published.
 - `.github/workflows/preflight-windows.yml` compiles only; `release-windows.yml` also runs self-tests, packages and publishes.
 - Version lives in `_Internal/VERSION.txt`, the csproj and `BUILD.bat`.
@@ -62,7 +62,7 @@ All paths are under `_Internal/Source/` unless stated. One WPF project (`WorkCha
 `Microsoft.Web.WebView2` 1.0.4258.31. `System.Security.Cryptography.ProtectedData` 8.0.0 is referenced but unused.
 
 ## Legacy
-`MiniSite.Story` and `Story*` settings are retired but still present for old-settings compatibility. Do not delete user data.
+`MiniSite.Story` and `Story*` settings are retired but still present for old-settings compatibility. The Reading Hub is retired: `<data>\Reading\` may exist on user PCs and is never opened or deleted (`MainWindow.SelfTest.Retired.cs`). Do not delete user data.
 
 ## Patterns to keep
 Epoch counters against stale async continuations (`_siteSwitchEpoch`, `_browserActivationEpoch`, `_splitRequestEpoch`, `_recoveryEpoch`); shared initialization tasks per site/tab; detach handlers before disposing a WebView; temp-file + move for writes; check `_isExiting` after every await.

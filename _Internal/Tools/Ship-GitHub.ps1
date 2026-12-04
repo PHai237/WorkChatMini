@@ -68,6 +68,7 @@ $private = @(Get-ChildItem -LiteralPath $root -File -Force -Recurse | ForEach-Ob
     $_.FullName.Substring($rootPrefix).TrimStart([char]92, [char]47)
 } | Where-Object { $_ -notmatch '^\.git[\\/]' -and (Test-WorkChatPrivatePath $_) })
 if ($private.Count -gt 0) { throw ('Private audit files must stay outside the source tree: ' + ($private -join ', ')) }
+$retiredPaths = Read-WorkChatRetiredPaths -SourceRoot $root
 if ($InventoryOnly) {
     $files | ForEach-Object { $_.FullName.Substring($rootPrefix).TrimStart([char]92, [char]47).Replace([char]92, [char]47) } | Sort-Object
     return
@@ -186,6 +187,11 @@ try {
             Write-Host "  REMOVE $old" -ForegroundColor DarkGray
         }
     }
+    # Files retired outside _Internal/Source are removed by exact listed path only.
+    $removedRetired = Remove-WorkChatRetiredFiles -RepositoryRoot $repoWork -RetiredPaths $retiredPaths
+    if ($removedRetired.Count -gt 0) {
+        Write-Host "Removing $($removedRetired.Count) retired files from temporary GitHub checkout." -ForegroundColor Cyan
+    }
     # Validate source inventory after staging. No stale Story .cs file may
     # remain in the compiler's default glob, even if the repository had it
     # previously. This is not a blanket git clean and never touches AppData.
@@ -197,6 +203,8 @@ try {
     }
     & git -C $repoWork add -A
     if ($LASTEXITCODE -ne 0) { throw 'git add failed' }
+    $retiredLeft = @(& git -C $repoWork ls-files | Where-Object { $retiredPaths -ccontains $_ })
+    if ($retiredLeft.Count -gt 0) { throw ('Retired files survived the cleanup: ' + ($retiredLeft -join ', ')) }
     # Validate the actual index before preflight: copied != staged.
     $metadataInGit = @(& git -C $repoWork ls-files --cached -- 'AGENTS.md' '.gitattributes' '.gitignore')
     if ($LASTEXITCODE -ne 0) { throw 'Unable to verify staged source metadata.' }

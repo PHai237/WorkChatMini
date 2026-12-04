@@ -19,6 +19,7 @@ internal static class SettingsPersistenceSelfTest
             ("first launch", FirstLaunch),
             ("round trip", RoundTrip),
             ("legacy migration", LegacyMigration),
+            ("data left by retired features", RetiredFeatureData),
             ("unusable content without backup", UnusableContent),
             ("null list entry", NullListEntry),
             ("damaged primary, valid backup", DamagedPrimaryValidBackup),
@@ -84,6 +85,21 @@ internal static class SettingsPersistenceSelfTest
               !settings.ZaloNotificationsEnabled && settings.FacebookZoom == 1.5, "legacy values not migrated");
         Check(box.Text(box.Primary).Contains("\"SettingsVersion\": 2253", StringComparison.Ordinal), "version not upgraded");
         Check(box.Text(box.Backup) == box.Text(box.Primary), "backup differs after migration");
+    }
+
+    // Unknown members and the retired Story site must not make an existing file unreadable.
+    private static void RetiredFeatureData(Box box)
+    {
+        AppSettings current = Sample(box);
+        string saved = box.Text(box.Primary);
+        string withRetired = "{\n  \"ReadingHubVisible\": true,\n  \"ReadingShelf\": [{ \"Title\": \"kept\" }],\n  " +
+            saved.TrimStart()[1..].TrimStart().Replace("\"ActiveSite\": \"" + current.ActiveSite + "\"",
+                "\"ActiveSite\": \"Story\"", StringComparison.Ordinal);
+        File.WriteAllText(box.Primary, withRetired);
+        AppSettings loaded = box.Load();
+        Check(loaded.ActiveSite == "Story" && loaded.FacebookZoom == current.FacebookZoom &&
+              loaded.BrowserTabUrls.SequenceEqual(current.BrowserTabUrls), "known values were lost");
+        Check(box.Flush() && box.Text(box.Primary) == withRetired, "a plain load must not rewrite old data");
     }
 
     private static void UnusableContent(Box box)

@@ -251,8 +251,6 @@ public partial class MainWindow
 
         if (previous is not null && previous != tab)
         {
-            if (previous.Id == _readingHostTabId)
-                await CaptureReadingProgressAsync();
             previous.LastUsedAt = DateTimeOffset.UtcNow;
             previous.WebView.Visibility = Visibility.Collapsed;
         }
@@ -377,12 +375,6 @@ public partial class MainWindow
             return;
 
         var closeTimer = System.Diagnostics.Stopwatch.StartNew();
-        if (tab.Id == _readingHostTabId)
-        {
-            await CaptureReadingProgressAsync();
-            _readingActiveBookId = null;
-            _readingHostTabId = 0;
-        }
         RememberClosedBrowserTab(tab);
         tab.Closing = true;
         tab.RecoveryPending = false;
@@ -638,7 +630,6 @@ public partial class MainWindow
         RefreshBrowserTabVisual(tab);
         if (e.IsSuccess)
             RecordBrowserHistory(tab);
-        ReadingNavigationCompleted(tab, e.IsSuccess);
         QueuePersistBrowserTabs();
         AppLogger.Info("BROWSER", $"Navigation completed | tab={tab.Id} | success={e.IsSuccess} | host={SafeHost(tab.Url)}");
     }

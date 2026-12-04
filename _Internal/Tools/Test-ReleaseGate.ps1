@@ -99,6 +99,46 @@ try {
     $path = Add-Probe 'stray-root-file.txt'
     Assert-Gate 'publish script still rejects unknown root files' ((Invoke-Inventory).Code -ne 0)
     Remove-Item -LiteralPath $path
+
+    $retiredList = Join-Path $work '_Internal\Tools\retired-paths.txt'
+    $savedList = [IO.File]::ReadAllBytes($retiredList)
+    foreach ($entry in @('../outside.md', 'docs/../README.md', 'docs/*', 'docs/?.md', 'docs', 'docs/',
+                         '/docs/a.md', 'C:/docs/a.md', 'docs\a.md', 'README.md', '.github/workflows/x.yml',
+                         '_Internal/Source/App.xaml.cs', '_Internal/VERSION.txt', 'Docs/a.md')) {
+        [IO.File]::WriteAllText($retiredList, $entry + "`r`n")
+        $result = Invoke-Inventory
+        Assert-Gate "retired list refuses '$entry'" ($result.Code -ne 0 -and
+            ($result.Output -join "`n") -match 'Unsafe retired path')
+    }
+    [IO.File]::WriteAllText($retiredList, "docs/CHAT_HANDOFF.md`r`n")
+    $result = Invoke-Inventory
+    Assert-Gate 'a file that still exists cannot be retired' ($result.Code -ne 0 -and
+        ($result.Output -join "`n") -match 'still exists')
+    Assert-Gate 'SOURCE-CHECK reports a bad retired list' ((Invoke-SourceCheck).Code -ne 0)
+    [IO.File]::WriteAllBytes($retiredList, $savedList)
+
+    # Deletion in a throwaway Git checkout standing in for the GitHub clone.
+    . (Join-Path $work '_Internal\Tools\ReleaseGate.Common.ps1')
+    $clone = Join-Path $work '.git\clone-probe'
+    $kept = @('docs/keep.md', 'docs/old.md.bak.md', '_Internal/Source/App.cs', 'README.md', 'docs/untracked.md')
+    $retired = @('docs/old.md', '_Internal/AI/Docs/story.md')
+    foreach ($name in $kept + $retired) { [void](Add-Probe ('.git\clone-probe\' + $name)) }
+    $previous = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        & git -C $clone init --quiet 2>&1 | Out-Null
+        & git -C $clone add -- ($kept + $retired | Where-Object { $_ -ne 'docs/untracked.md' }) 2>&1 | Out-Null
+    }
+    finally { $ErrorActionPreference = $previous }
+    $removed = Remove-WorkChatRetiredFiles -RepositoryRoot $clone -RetiredPaths (
+        $retired + @('docs/never-tracked.md', 'docs/untracked.md'))
+    Assert-Gate 'retired cleanup removes exactly the listed tracked files' (
+        (($removed | Sort-Object) -join '|') -ceq (($retired | Sort-Object) -join '|') -and
+        @($retired | Where-Object { Test-Path -LiteralPath (Join-Path $clone $_) }).Count -eq 0)
+    Assert-Gate 'retired cleanup leaves every other file' (
+        @($kept | Where-Object { -not (Test-Path -LiteralPath (Join-Path $clone $_)) }).Count -eq 0)
+    Assert-Gate 'an empty retired list removes nothing' (
+        (Remove-WorkChatRetiredFiles -RepositoryRoot $clone -RetiredPaths @()).Count -eq 0)
 }
 finally {
     if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }

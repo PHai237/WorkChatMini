@@ -331,6 +331,12 @@ if (-not (Test-Path -LiteralPath $buildProps -PathType Leaf) -or
     $errors.Add('Directory.Build.props must keep bin/obj output under _Internal/Build.')
 }
 . (Join-Path $PSScriptRoot 'ReleaseGate.Common.ps1')
+try { [void](Read-WorkChatRetiredPaths -SourceRoot $root) }
+catch { $errors.Add($_.Exception.Message) }
+$shipBody = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Ship-GitHub.ps1'))
+if ($shipBody -notmatch 'Remove-WorkChatRetiredFiles') {
+    $errors.Add('Publishing must remove listed retired files from the GitHub checkout.')
+}
 $privateFiles = @(Get-ChildItem -LiteralPath $root -File -Force -Recurse | ForEach-Object {
     $_.FullName.Substring($root.TrimEnd([char]92, [char]47).Length).TrimStart([char]92, [char]47)
 } | Where-Object { $_ -notmatch '^\.git[\\/]' -and (Test-WorkChatPrivatePath $_) })
@@ -401,98 +407,26 @@ if ($controlStyles -notmatch 'Setter Property="Height" Value="39"' -or
 }
 
 
-# Reading Hub v2.56.0: source-independent shelf, virtual tabs, guarded saved links.
-$readerCs = Join-Path $source 'MainWindow.Reading.cs'
-$readerStoreCs = Join-Path $source 'ReadingLibraryStore.cs'
-$readerUi = Join-Path $source 'ReadingHubView.xaml'
-$readerUiCs = Join-Path $source 'ReadingHubView.xaml.cs'
-foreach ($path in @($readerCs, $readerStoreCs, $readerUi, $readerUiCs, (Join-Path $source 'Assets/Icons/reading.png'))) {
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $errors.Add("Reading Hub file missing: $path") }
-}
-if ((Test-Path $readerCs) -and (Test-Path $readerStoreCs) -and (Test-Path $readerUi)) {
-    $readerBody = [IO.File]::ReadAllText($readerCs)
-    $storeBody = [IO.File]::ReadAllText($readerStoreCs)
-    $readerMarkup = [IO.File]::ReadAllText($readerUi)
-    if ($readerBody -notmatch 'ReadingNavigationCompleted' -or
-        $readerBody -notmatch 'OpenReadingBookAsync' -or
-        $readerBody -notmatch 'ReadingHubOverlay\.AddForm\.Visibility' -or
-        $storeBody -notmatch 'File\.Move\(temp, _filePath, overwrite: true\)' -or
-        $storeBody -notmatch 'pre-migration\.bak' -or
-        $storeBody -notmatch 'IsSafeHttpUrl' -or
-        $readerMarkup -match 'Visibility="Collapsed".*Panel\.ZIndex="16"' -or
-        $shellXaml -notmatch 'local:ReadingHubView x:Name="ReadingHubOverlay"' -or
-        $pixelIcons -notmatch '/Assets/Icons/reading.png') {
-        $errors.Add('Reading Hub safe URL, virtual tab, XAML visibility or local persistence contract regressed.')
+# Reading Hub is retired: no source, shell surface or asset may return. The shelf
+# data left on user PCs is never opened; the self-test verifies it stays untouched.
+foreach ($old in @('MainWindow.Reading.cs', 'MainWindow.Reading.Progress.cs', 'MainWindow.Reading.Updates.cs',
+                   'ReadingHubView.xaml', 'ReadingHubView.xaml.cs', 'ReadingLibraryStore.cs',
+                   'ReadingScrollScripts.cs', 'ReadingUrlMatcher.cs', 'MangaDexChapterTracker.cs',
+                   'Assets/Icons/reading.png')) {
+    if (Test-Path -LiteralPath (Join-Path $source $old)) {
+        $errors.Add("Retired Reading Hub source still exists: $old")
     }
+}
+if ($shellXaml -match 'ReadingButton|ReadingHubOverlay' -or $pixelIcons -match 'reading\.png' -or
+    $testCaseSource -notmatch 'VerifyRetiredReadingHubSelfTest') {
+    $errors.Add('Retired Reading Hub surface returned, or its data-preservation self-test is missing.')
 }
 
-
-# Reading Hub 2.57: metadata-only chapter checks and single-tab scroll progress.
-$readerProgress = Join-Path $source 'MainWindow.Reading.Progress.cs'
-$readingScrollScripts = Join-Path $source 'ReadingScrollScripts.cs'
-$readerUpdates = Join-Path $source 'MainWindow.Reading.Updates.cs'
-$mangaClient = Join-Path $source 'MangaDexChapterTracker.cs'
-foreach ($path in @($readerProgress, $readerUpdates, $mangaClient, $readingScrollScripts)) {
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-        $errors.Add("Reading Hub enhancement missing: $path")
-    }
-}
-if ((Test-Path $readerProgress) -and (Test-Path $readerUpdates) -and (Test-Path $mangaClient)) {
-    $progressBody = [IO.File]::ReadAllText($readerProgress)
-    $updatesBody = [IO.File]::ReadAllText($readerUpdates)
-    $mangaBody = [IO.File]::ReadAllText($mangaClient)
-    if ($readerBody -notmatch 'CheckUpdatesButton.Click' -or
-        $readerBody -notmatch 'RestoreReadingProgressAsync' -or
-        $progressBody -notmatch 'CaptureReadingProgressAsync' -or
-        ($progressBody -notmatch 'ReadingScrollScripts' -or
-         [IO.File]::ReadAllText($readingScrollScripts) -notmatch 'window.scrollTo') -or
-        $updatesBody -notmatch 'Take\(8\)' -or
-        $updatesBody -notmatch 'MangaDexCheckCooldown' -or
-        $mangaBody -notmatch 'api.mangadex.org/manga/' -or
-        $mangaBody -match 'at-home/server' -or
-        $readerMarkup -notmatch 'CheckReadingUpdatesButton') {
-        $errors.Add('Reading Hub progress, rate-limited metadata checks or UI wiring regressed.')
-    }
-}
-
-# Core 2.59: existing-book editing, favorite view and best-effort inner scroll reader.
-if ((Test-Path $readingScrollScripts) -and (Test-Path $readerCs) -and (Test-Path $readerUi)) {
-    $scrollBody = [IO.File]::ReadAllText($readingScrollScripts)
-    if ($readerBody -notmatch 'BeginEditReadingBook' -or
-        $readerBody -notmatch 'ToggleReadingFavorite' -or
-        $readerBody -notmatch 'ResetReadingForm' -or
-        $readerMarkup -notmatch 'ReadingFilterFavorites' -or
-        $readerMarkup -notmatch 'CancelReadingButton' -or
-        $readerMarkup -notmatch 'ReadingShowMoreButton' -or
-        $readerBody -notmatch 'ReadingShelfPageSize' -or
-        $scrollBody -notmatch 'NormalizeTarget' -or
-        $scrollBody -notmatch 'document.scrollingElement' -or
-        $progressBody -notmatch 'ScrollTarget') {
-        $errors.Add('Reading Hub 2.59 edit, favorites or scroll-target contract regressed.')
-    }
-}
-
-# Core 2.59.1: no same-host cross-book progress, no silent legacy shelf loss.
-$readerMatcher = Join-Path $source 'ReadingUrlMatcher.cs'
-$readerSafety = Join-Path $source 'ReadingSafetySelfTest.cs'
-$historyStore = Join-Path $source 'BrowserHistoryStore.cs'
-foreach ($path in @($readerMatcher, $readerSafety)) {
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-        $errors.Add("2.59.1 reading safety file missing: $path")
-    }
-}
-if ((Test-Path $readerMatcher) -and (Test-Path $readerSafety)) {
-    $matcherBody = [IO.File]::ReadAllText($readerMatcher)
-    $safetyBody = [IO.File]::ReadAllText($readerSafety)
-    $historyBody = [IO.File]::ReadAllText($historyStore)
-    if ($progressBody -notmatch 'ReadingUrlMatcher\.BelongsToBook' -or
-        $matcherBody -notmatch 'GetBookIdentity' -or
-        $safetyBody -notmatch 'VerifyUrlIsolation' -or
-        $safetyBody -notmatch 'VerifyPersistence' -or
-        $historyBody -notmatch 'preserveDamagedFile' -or
-        $readerBody -notmatch 'LastReadAt') {
-        $errors.Add('2.59.1 reading data integrity, URL isolation or history guard regressed.')
-    }
+# Browser history must never overwrite a damaged file.
+$historyBody = [IO.File]::ReadAllText((Join-Path $source 'BrowserHistoryStore.cs'))
+if ($historyBody -notmatch 'preserveDamagedFile' -or
+    $testCaseSource -notmatch 'BrowserHistoryStore\.VerifyCorruptFileProtection') {
+    $errors.Add('Damaged browser history protection or its self-test is missing.')
 }
 
 # 2.60.5 Settings: desktop sidebar plus compact Overview both expose all commands.
@@ -509,44 +443,32 @@ if ($testCaseSource -notmatch 'RunCase\("Settings root and critical commands", V
 
 # 2.60.5: cohesive native indigo shell with short-window Settings safety.
 $designTokens = [IO.File]::ReadAllText((Join-Path $source 'WorkChatTheme.xaml'))
-$readingVisual = [IO.File]::ReadAllText((Join-Path $source 'ReadingHubView.xaml'))
 if ($designTokens -notmatch 'x:Key="ShellHeroBrush"' -or
     $designTokens -notmatch 'x:Key="ShellRailDepthBrush"' -or
     $designTokens -notmatch 'x:Key="ShellAccentOutlineBrush"' -or
     $shellXaml -notmatch 'Background="\{StaticResource ShellRailDepthBrush\}"' -or
     $shellXaml -notmatch 'Text="New tab"' -or
-    $readingVisual -notmatch 'Background="\{StaticResource ShellHeroBrush\}"' -or
     $settingsFlyoutSource -notmatch '_settingsFlyoutFrame\.MaxHeight' -or
     $settingsFlyoutSource -notmatch '_settingsFlyoutFooter\.Visibility') {
-    $errors.Add('2.60.5 premium shell tokens, Reading Hub or compact Settings safety regressed.')
+    $errors.Add('2.60.5 premium shell tokens or compact Settings safety regressed.')
 }
 
-# Core 2.60: Quiet Workbench tokens, original controls and real Reading Hub data.
+# Core 2.60: Quiet Workbench tokens and original controls.
 $themeTokens = [IO.File]::ReadAllText((Join-Path $source 'WorkChatTheme.xaml'))
-$readingViewCode = [IO.File]::ReadAllText((Join-Path $source 'ReadingHubView.xaml.cs'))
 foreach ($token in @('#0E1120', '#191D30', '#252B41', '#B8A9FF', '#394057')) {
     if (-not $themeTokens.Contains($token)) { $errors.Add("Unified shell theme token missing: $token") }
 }
-# 2.60 native WPF hierarchy: minimum-height reader scrolls without an extra
-# WebView2, and the design-system rail remains the same tested width.
-if ($readerMarkup -notmatch 'Whole page scrolls vertically' -or
-    $readerMarkup -notmatch 'x:Name="ReadingSearchInputInner"' -or
-    $readerMarkup -notmatch 'x:Name="ReadingShelfInner"' -or
-    $shellXaml -notmatch 'x:Name="BrowserNewTabOverlay"' -or
+# 2.60 native WPF hierarchy: blank tab surface, flat colours and original pixel icons.
+if ($shellXaml -notmatch 'x:Name="BrowserNewTabOverlay"' -or
     $shellXaml -notmatch 'Text="New tab"' -or
     ([IO.File]::ReadAllText((Join-Path $source 'MainWindow.SelfTest.cs'))) -match 'LinearGradientBrush' -or
     $themeTokens -notmatch 'SolidColorBrush x:Key="ShellChromeGradientBrush"') {
-    $errors.Add('2.60 Quiet Workbench reader/shell layout or flat-color test contract regressed.')
+    $errors.Add('2.60 Quiet Workbench shell layout or flat-color test contract regressed.')
 }
 if ($settingsFlyoutSource -match 'Width = 310' -or
     $alertSettingsSource -notmatch 'ShowSettingsPage\("chat-alerts"\)' -or
-    $readerMarkup -notmatch 'x:Name="ReadingContinuePanel"' -or
-    $readerMarkup -notmatch 'x:Name="ReadingFilterWaiting"' -or
-    $readerBody -notmatch 'ReadingFilter_Click' -or
-    $readerBody -notmatch 'ReadingContinue_Click' -or
-    $readingViewCode -notmatch 'StackPanel Shelf => ReadingShelfInner' -or
     $shellXaml -notmatch 'Source="{StaticResource MessengerPixelIcon}"') {
-    $errors.Add('Figma-to-WPF port: Settings, library, or original pixel icon contract regressed.')
+    $errors.Add('Figma-to-WPF port: Settings or original pixel icon contract regressed.')
 }
 
 # 2.59.0 R2: the Figma rail is 50/58 DIPs; Quick test must match production.

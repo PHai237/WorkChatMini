@@ -1,6 +1,6 @@
 # WorkChat Mini 2.60.11 — RAM/CPU experiment
 
-This version intentionally keeps the 2.60.10 suspension/hibernation thresholds, notifications, Vencord, shared WebView2 profile, Reading Hub and call protection unchanged. The goal is to measure first; do not lower idle thresholds based on Task Manager process count alone.
+This version intentionally keeps the 2.60.10 suspension/hibernation thresholds, notifications, Vencord, shared WebView2 profile and call protection unchanged. The goal is to measure first; do not lower idle thresholds based on Task Manager process count alone.
 
 ## How to record a comparable session
 

@@ -295,7 +295,7 @@ public partial class MainWindow
                 SettingsSection("QUICK ACTIONS");
                 SettingsAction("Pop out", () => OpenCompanionWindow(_activeSite),
                     subtitle: _activeSite is MiniSite.Web or MiniSite.Story
-                        ? "Not available for Web or Reading Hub" : "Open the current app separately",
+                        ? "Not available for Web" : "Open the current app separately",
                     enabled: _activeSite is not MiniSite.Web and not MiniSite.Story);
                 SettingsAction("New window", () => ShowSettingsPage("new-window"), next: true,
                     subtitle: "Launch a companion app");
@@ -307,7 +307,7 @@ public partial class MainWindow
                     SettingsAction("Chat alerts", () => ShowSettingsPage("chat-alerts"), next: true,
                         subtitle: "Notifications per service");
                     SettingsAction("Zoom", () => ShowSettingsPage("zoom"), next: true,
-                        subtitle: _activeSite == MiniSite.Story ? "Not available in Reading Hub" : "Display scale",
+                        subtitle: "Display scale",
                         enabled: _activeSite != MiniSite.Story);
                     SettingsAction("Playback", () => ShowSettingsPage("playback"), next: true,
                         subtitle: "Audio and resource use");
@@ -544,7 +544,7 @@ public partial class MainWindow
         {
             Content = row, Tag = selected ? "Selected" : null,
             Style = (Style)FindResource("SettingsNavButtonStyle"), IsEnabled = enabled,
-            ToolTip = enabled ? null : "Not available in Reading Hub"
+            ToolTip = enabled ? null : "Not available for this view"
         };
         AutomationProperties.SetName(button, label);
         if (selected) AutomationProperties.SetItemStatus(button, "Current page");
@@ -565,7 +565,7 @@ public partial class MainWindow
         var eyebrow = SettingsText("CURRENT WORKSPACE", 10, FontWeights.SemiBold,
             SettingsBrush("SettingsAccentBrush"));
         content.Children.Add(eyebrow);
-        var name = SettingsText(_activeSite == MiniSite.Story ? "Reading Hub" : _activeSite.ToString(),
+        var name = SettingsText(_activeSite.ToString(),
             21, FontWeights.SemiBold, SettingsBrush("ShellTextBrush"));
         name.Margin = new Thickness(0, 4, 0, 7);
         Grid.SetRow(name, 1);

@@ -61,6 +61,8 @@ public partial class MainWindow
             await RunCase("Settings persistence and recovery", () => Task.Run(SettingsPersistenceSelfTest.Verify),
                 () => $"scenarios={SettingsPersistenceSelfTest.ScenarioCount}");
 
+            byte[] retiredReadingData = SeedRetiredReadingData();
+
             await RunCase("Core navigation rail", () =>
             {
                 UpdateResponsiveCommandBar();
@@ -84,7 +86,7 @@ public partial class MainWindow
                     !ReferenceEquals(SplitButton.Parent, MoreMenuButton.Parent))
                     throw new InvalidOperationException("Split and Settings must share pinned rail footer.");
                 var railArtwork = new[] { MessengerButton, FacebookButton, YouTubeButton,
-                    DiscordButton, ZaloButton, WebButton, ReadingButton };
+                    DiscordButton, ZaloButton, WebButton };
                 if (railArtwork.Any(button => button.Width != 46 || button.Height != 46 ||
                     button.Content is not System.Windows.Controls.Grid grid ||
                     grid.Children.OfType<System.Windows.Controls.Image>()
@@ -134,6 +136,9 @@ public partial class MainWindow
                     FindResource("ShellCanvasBrush") is not System.Windows.Media.SolidColorBrush ||
                     FindResource("ShellChromeGradientBrush") is not System.Windows.Media.SolidColorBrush)
                     throw new InvalidOperationException("Core design-system resources were not loaded.");
+                if (FindResource("ShellAccentBrush") is not System.Windows.Media.SolidColorBrush accent ||
+                    accent.Color != (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#B8A9FF")!)
+                    throw new InvalidOperationException("Unified WorkChat shell accent is missing from WPF resources.");
                 foreach (string iconKey in new[] { "MessengerPixelIcon", "FacebookPixelIcon", "YouTubePixelIcon", "DiscordPixelIcon", "ZaloPixelIcon", "WebPixelIcon" })
                     if (FindResource(iconKey) is not System.Windows.Media.Imaging.BitmapImage bitmap ||
                         bitmap.UriSource is not Uri iconUri ||
@@ -288,134 +293,10 @@ public partial class MainWindow
             await RunCase("Page URI policy and popup routing", VerifyPageUriPolicySelfTest);
             await RunCase("Pinned popup blocks app links (real WebView2)", VerifyPinnedPopupBlockingSelfTest);
 
-            await RunCase("Reading Hub virtual shelf and safe source links", () =>
+            await RunCase("YouTube links and damaged history protection", () =>
             {
-                EnsureReadingLibraryLoaded();
-                if (ReadingButton is null || ReadingHubOverlay is null ||
-                    ReadingOpenTabs is null || ReadingShelf is null ||
-                    FindResource("ReadingPixelIcon") is not System.Windows.Media.Imaging.BitmapImage)
-                    throw new InvalidOperationException("Reading UI or pixel book asset is missing.");
-                if (ReadingLibraryStore.DetectSource("https://mangadex.org/title/example") != "MangaDex" ||
-                    ReadingLibraryStore.DetectSource("https://www.webnovel.com/book/123") != "Webnovel" ||
-                    ReadingLibraryStore.DetectSource("https://docln.net/truyen/123") != "Hako / DocLN" ||
-                    ReadingLibraryStore.DetectSource("https://docln.net.evil.test/book") == "Hako / DocLN" ||
-                    ReadingLibraryStore.IsSafeHttpUrl("javascript:alert(1)") ||
-                    ReadingLibraryStore.IsSafeHttpUrl("file:///C:/private.txt") ||
-                    ReadingLibraryStore.IsSafeHttpUrl("https://localhost/"))
-                    throw new InvalidOperationException("Reading source detection or URL validation regressed.");
-                int browserBefore = _browserTabs.Count;
-                ReadingTitleInput.Text = "A sample manga";
-                ReadingUrlInput.Text = "https://mangadex.org/title/example";
-                ReadingAdd_Click(this, new System.Windows.RoutedEventArgs());
-                ReadingAdd_Click(this, new System.Windows.RoutedEventArgs()); // duplicate must be ignored
-                if (_readingLibrary.Books.Count != 1 || ReadingShelf.Children.Count != 1 ||
-                    ReadingOpenTabs.Children.Count != 1 || _browserTabs.Count != browserBefore)
-                    throw new InvalidOperationException("Shelf add, duplicate protection or lazy tabs failed.");
-                ReadingBook testBook = _readingLibrary.Books[0];
-                ToggleReadingStatus(testBook);
-                if (testBook.Status != "Waiting")
-                    throw new InvalidOperationException("Waiting status did not persist in memory.");
-                ToggleReadingFavorite(testBook);
-                if (!testBook.IsFavorite || _browserTabs.Count != browserBefore)
-                    throw new InvalidOperationException("Favorite changed renderer count or was not saved.");
-                testBook.ScrollFraction = 0.625;
-                testBook.ScrollUrl = testBook.Url;
-                testBook.ScrollTarget = "id:chapter-scroll";
-                BeginEditReadingBook(testBook);
-                ReadingTitleInput.Text = "Renamed manga";
-                ReadingAdd_Click(this, new System.Windows.RoutedEventArgs());
-                if (_readingLibrary.Books.Count != 1 || testBook.Title != "Renamed manga" ||
-                    testBook.Url != "https://mangadex.org/title/example" ||
-                    testBook.ScrollFraction != 0.625 || testBook.ScrollTarget != "id:chapter-scroll" ||
-                    _readingEditingBookId is not null)
-                    throw new InvalidOperationException("Editing the title duplicated or modified the saved book URL.");
-                BeginEditReadingBook(testBook);
-                ReadingTitleInput.Text = "Should not save";
-                ReadingCancelAdd_Click(this, new System.Windows.RoutedEventArgs());
-                if (testBook.Title != "Renamed manga" || _readingEditingBookId is not null ||
-                    ReadingHubOverlay.AddForm.Visibility != System.Windows.Visibility.Collapsed)
-                    throw new InvalidOperationException("Cancel editing altered stored book data.");
-                BeginEditReadingBook(testBook);
-                ReadingUrlInput.Text = "https://docln.net/truyen/edited";
-                ReadingAdd_Click(this, new System.Windows.RoutedEventArgs());
-                if (testBook.Url != "https://docln.net/truyen/edited" ||
-                    testBook.Source != "Hako / DocLN" || testBook.ScrollFraction != 0 ||
-                    testBook.ScrollTarget != "document")
-                    throw new InvalidOperationException("Editing a source URL did not reset the book chapter state.");
-                ToggleReadingTab(testBook);
-                if (testBook.OpenTab || _browserTabs.Count != browserBefore)
-                    throw new InvalidOperationException("Virtual reading tab created a browser renderer.");
-                _readingLibrary.Books.Clear();
-                ReadingTitleInput.Clear();
-                ReadingUrlInput.Clear();
-                RefreshReadingHub();
-                return Task.CompletedTask;
-            });
-
-            await RunCase("Quiet Workbench reading controls and lightweight filters", () =>
-            {
-                if (ReadingHubOverlay.ContinuePanel is null ||
-                    ReadingHubOverlay.ContinueButton is null ||
-                    ReadingHubOverlay.ContinueProgress is null ||
-                    ReadingHubOverlay.FilterAll is null ||
-                    ReadingHubOverlay.FilterReading is null ||
-                    ReadingHubOverlay.FilterWaiting is null ||
-                    ReadingHubOverlay.FilterFavorites is null ||
-                    ReadingHubOverlay.CancelButton is null ||
-                    ReadingHubOverlay.ShowMoreButton is null)
-                    throw new InvalidOperationException("Reading Hub lost a required reading control.");
-                int tabsBefore = _browserTabs.Count;
-                ReadingFilter_Click(ReadingHubOverlay.FilterWaiting, new System.Windows.RoutedEventArgs());
-                if (_readingStatusFilter != "Waiting" || _browserTabs.Count != tabsBefore)
-                    throw new InvalidOperationException("Waiting filter started a browser tab or failed to select.");
-                ReadingFilter_Click(ReadingHubOverlay.FilterFavorites, new System.Windows.RoutedEventArgs());
-                if (_readingStatusFilter != "Favorites")
-                    throw new InvalidOperationException("Favorite filter did not select.");
-                ReadingFilter_Click(ReadingHubOverlay.FilterAll, new System.Windows.RoutedEventArgs());
-                if (_readingStatusFilter != "All")
-                    throw new InvalidOperationException("Reading filter cannot restore full library.");
-                if (ReadingScrollScripts.NormalizeTarget("id:chapter-scroll") != "id:chapter-scroll" ||
-                    ReadingScrollScripts.NormalizeTarget("https://not-a-scroller.test") != "document" ||
-                    !ReadingScrollScripts.Capture.Contains("scrollTop", StringComparison.Ordinal) ||
-                    !ReadingScrollScripts.Restore(0.75, "id:chapter-scroll").Contains("0.75", StringComparison.Ordinal))
-                    throw new InvalidOperationException("Reading scroll target migration or scripts regressed.");
-                if (FindResource("ShellAccentBrush") is not System.Windows.Media.SolidColorBrush accent ||
-                    accent.Color != (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#B8A9FF")!)
-                    throw new InvalidOperationException("Unified WorkChat shell accent is missing from WPF resources.");
-                return Task.CompletedTask;
-            });
-
-            await RunCase("Reading safety: migration, URL isolation and history", RunReadingSafetySelfTest);
-
-            await RunCase("Reading Hub shelf pagination remains lightweight", RunReadingPaginationSelfTest);
-
-            await RunCase("MangaDex metadata parser and safety", () =>
-            {
-                const string mangaId = "2582a87d-6fa5-4b0f-85ef-51a0fd1f232a";
-                const string chapterId = "7d3a63ca-149c-4293-a829-572358fbfc5c";
-                if (!MangaDexChapterTracker.TryParseMangaDexUrl($"https://mangadex.org/title/{mangaId}/sample", out string parsed, out bool isChapterFromTitle) ||
-                    parsed != mangaId || isChapterFromTitle ||
-                    !MangaDexChapterTracker.TryParseMangaDexUrl($"https://mangadex.org/chapter/{chapterId}", out _, out bool isChapter) ||
-                    !isChapter || MangaDexChapterTracker.TryParseMangaDexUrl($"https://mangadex.org.evil.test/title/{mangaId}", out _, out _) ||
-                    MangaDexChapterTracker.TryParseMangaDexUrl($"http://mangadex.org/title/{mangaId}", out _, out _) ||
-                    MangaDexChapterTracker.TryParseMangaDexUrl("https://mangadex.org/title/not-a-uuid", out _, out _))
-                    throw new InvalidOperationException("MangaDex link validation regressed.");
-                string feed = "{\"data\":[{\"id\":\"" + chapterId +
-                    "\",\"attributes\":{\"chapter\":\"18.5\",\"title\":\"Sample\"}}]}";
-                MangaDexChapterSnapshot? snapshot = MangaDexChapterTracker.ParseFeed(mangaId, feed);
-                if (snapshot is null || snapshot.MangaId != mangaId ||
-                    snapshot.ChapterId != chapterId || snapshot.Label != "Ch. 18.5" ||
-                    MangaDexChapterTracker.ParseFeed(mangaId, "{\"data\":[]}") is not null ||
-                    MangaDexChapterTracker.NormalizeLanguage("invalid") != "all" ||
-                    MangaDexChapterTracker.IsNewChapter("", chapterId) ||
-                    MangaDexChapterTracker.IsNewChapter(chapterId, chapterId) ||
-                    !MangaDexChapterTracker.IsNewChapter(mangaId, chapterId))
-                    throw new InvalidOperationException("MangaDex feed parsing or language fallback regressed.");
-                string chapterJson = "{\"data\":{\"relationships\":[" +
-                    "{\"type\":\"scanlation_group\",\"id\":\"" + chapterId + "\"}," +
-                    "{\"type\":\"manga\",\"id\":\"" + mangaId + "\"}]}}";
-                if (MangaDexChapterTracker.ExtractMangaIdFromChapter(chapterJson) != mangaId)
-                    throw new InvalidOperationException("MangaDex chapter-to-title lookup regressed.");
+                YouTubeLinks.VerifySelfTest();
+                BrowserHistoryStore.VerifyCorruptFileProtection();
                 return Task.CompletedTask;
             });
 
@@ -836,6 +717,9 @@ public partial class MainWindow
                 await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 await Task.Delay(900);
             });
+
+            await RunCase("Retired Reading Hub: no surface, old data untouched",
+                () => VerifyRetiredReadingHubSelfTest(retiredReadingData));
         }
         catch (Exception ex)
         {

@@ -22,7 +22,7 @@ Historical and generated folders are listed in `docs/CODEBASE_MAP.md` ("Folders:
 `README.md`: read only the top (current version) section.
 
 ## Hard rules
-- Never delete or reset `%LOCALAPPDATA%\WorkChatMini` (WebView2 profile, logins, Reading Hub, old AI Story data).
+- Never delete or reset `%LOCALAPPDATA%\WorkChatMini` (WebView2 profile, logins, data left by the retired Reading Hub and AI Story).
 - Do not break notifications, Discord call protection, Vencord, session persistence or auto-update.
 - Keep pixel-art icons. C#/XAML files under 1000 lines. `.bat` files CRLF.
 - Do not change Memory Saver thresholds without a comparable benchmark.
