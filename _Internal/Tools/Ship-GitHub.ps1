@@ -1,6 +1,10 @@
 ﻿# Publishes this checked source to the EXISTING public WorkChatMini repository.
 # Does not build locally, alter the installed WorkChat app, or touch Story data.
-param([Parameter(Mandatory=$true)][string]$SourceRoot)
+param(
+    [Parameter(Mandatory=$true)][string]$SourceRoot,
+    # Offline dry run: print the publish inventory and stop before any network use.
+    [switch]$InventoryOnly
+)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 # This BAT runs in an interactive terminal. Never launch Git/gh's `less`
@@ -12,11 +16,14 @@ $root = [IO.Path]::GetFullPath($SourceRoot)
 $repository = 'PHai237/WorkChatMini'
 $version = (Get-Content -LiteralPath (Join-Path $root '_Internal/VERSION.txt') -Raw).Trim()
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Release version must be x.y.z without a preview suffix.' }
-foreach ($name in @('gh','git')) {
-    if (-not (Get-Command $name -ErrorAction SilentlyContinue)) { throw "Missing $name. Install Git and GitHub CLI first." }
+if (-not $InventoryOnly) {
+    foreach ($name in @('gh','git')) {
+        if (-not (Get-Command $name -ErrorAction SilentlyContinue)) { throw "Missing $name. Install Git and GitHub CLI first." }
+    }
+    & gh auth status
+    if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI login missing: run gh auth login first.' }
 }
-& gh auth status
-if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI login missing: run gh auth login first.' }
+. (Join-Path $PSScriptRoot 'ReleaseGate.Common.ps1')
 if (-not (Test-Path -LiteralPath (Join-Path $root '.github/workflows/release-windows.yml') -PathType Leaf)) {
     throw 'Run PUSH.bat only from the extracted WorkChat.zip source root.'
 }
@@ -37,9 +44,13 @@ $allowedExts = @('.cs','.xaml','.csproj','.md','.ps1','.bat','.txt','.json','.ym
 # .NET may return an empty Extension for dotfiles. Explicitly admit only
 # the two known root dotfiles, rather than allowing arbitrary dotfiles.
 $allowedRootDotfiles = @((Join-Path $root '.gitattributes'), (Join-Path $root '.gitignore'))
+# The one MSBuild file admitted by exact path (.props is otherwise not published).
+$allowedExactFiles = $allowedRootDotfiles + (Join-Path $root '_Internal\Source\Directory.Build.props')
+$reportsDir = (Join-Path $root '_Internal\Reports') + '\'
 $files = @(Get-ChildItem -LiteralPath $root -File -Force -Recurse | Where-Object {
     $_.FullName -notmatch '[\\/](bin|obj|Build|Releases|Logs|CrashReports)[\\/]' -and
-    ($_.Extension -in $allowedExts -or $_.FullName -in $allowedRootDotfiles) -and
+    -not $_.FullName.StartsWith($reportsDir, [StringComparison]::OrdinalIgnoreCase) -and
+    ($_.Extension -in $allowedExts -or $_.FullName -in $allowedExactFiles) -and
     $_.Name -notin @('desktop.ini','Thumbs.db')
 })
 if ($files.Count -lt 120) { throw 'Source package looks incomplete. Publishing stopped.' }
@@ -48,6 +59,17 @@ foreach ($name in $requiredMetadata) {
     if ($inventoryPaths -notcontains (Join-Path $root $name)) {
         throw "Required publish metadata excluded from source inventory: $name"
     }
+}
+# Scan the whole tree (not only the filtered inventory) before anything leaves
+# this PC: the preflight branch is as public as main.
+$rootPrefix = $root.TrimEnd([char]92, [char]47).Length
+$private = @(Get-ChildItem -LiteralPath $root -File -Force -Recurse | ForEach-Object {
+    $_.FullName.Substring($rootPrefix).TrimStart([char]92, [char]47)
+} | Where-Object { $_ -notmatch '^\.git[\\/]' -and (Test-WorkChatPrivatePath $_) })
+if ($private.Count -gt 0) { throw ('Private audit files must stay outside the source tree: ' + ($private -join ', ')) }
+if ($InventoryOnly) {
+    $files | ForEach-Object { $_.FullName.Substring($rootPrefix).TrimStart([char]92, [char]47).Replace([char]92, [char]47) } | Sort-Object
+    return
 }
 $repoWork = Join-Path ([IO.Path]::GetTempPath()) ('WorkChatShip-' + [Guid]::NewGuid().ToString('N'))
 $preflightBranch = ''

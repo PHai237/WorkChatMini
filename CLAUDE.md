@@ -34,7 +34,8 @@ Ignore `docs/releases-archive/`, `docs/RELEASE-*`, `docs/AI-STORY-*` (retired) u
 ## Validate
 `SOURCE-CHECK.bat --nopause` → `BUILD.bat --nopause` → `AUTO-TEST.bat --built --nopause`
 (read-only check / writes `_Internal/Build` and `Releases` / opens test windows, isolated `WorkChatMini-SelfTest` data).
-SOURCE-CHECK currently fails if `_Internal/Source/bin|obj` exist (IDE creates them): run the three steps in a temporary copy without those folders until WCM-002 is done.
+Compiler output goes to `_Internal/Build` (`_Internal/Source/Directory.Build.props`); `bin|obj` or binaries inside `_Internal/Source` are errors.
+After touching release scripts also run `_Internal/Tools/Test-ReleaseGate.ps1`; preview publishing with `Ship-GitHub.ps1 -SourceRoot . -InventoryOnly` (offline).
 Static pass is not a build pass; a build pass is not UI verification.
 
 ## Reporting

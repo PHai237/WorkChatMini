@@ -37,3 +37,10 @@ WorkChatMini-SelfTest/
 *.bak
 **/Logs/
 **/CrashReports/
+
+# Private audits and notes stay outside this public repository.
+WORKCHAT_AUDIT*
+*.private.md
+*.private.txt
+*.private.json
+**/private/

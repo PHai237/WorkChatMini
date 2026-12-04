@@ -322,6 +322,21 @@ foreach ($name in @('BUILD.bat', 'AUTO-TEST.bat', 'SOURCE-CHECK.bat',
         $errors.Add("LF-only line in Windows batch: $name")
     }
 }
+# Build output must be redirected out of the source tree, otherwise the check
+# below fails after every build.
+$buildProps = Join-Path $source 'Directory.Build.props'
+if (-not (Test-Path -LiteralPath $buildProps -PathType Leaf) -or
+    [IO.File]::ReadAllText($buildProps) -notmatch '<BaseIntermediateOutputPath>[^<]*\\Build\\obj\\' -or
+    [IO.File]::ReadAllText($buildProps) -notmatch '<BaseOutputPath>[^<]*\\Build\\bin\\') {
+    $errors.Add('Directory.Build.props must keep bin/obj output under _Internal/Build.')
+}
+. (Join-Path $PSScriptRoot 'ReleaseGate.Common.ps1')
+$privateFiles = @(Get-ChildItem -LiteralPath $root -File -Force -Recurse | ForEach-Object {
+    $_.FullName.Substring($root.TrimEnd([char]92, [char]47).Length).TrimStart([char]92, [char]47)
+} | Where-Object { $_ -notmatch '^\.git[\\/]' -and (Test-WorkChatPrivatePath $_) })
+if ($privateFiles.Count -gt 0) {
+    $errors.Add('Private audit files must stay outside the source tree: ' + ($privateFiles -join ', '))
+}
 $badNames = @(Get-ChildItem -LiteralPath $source -File -Recurse | Where-Object {
     $_.FullName -match '[\\/](bin|obj)[\\/]' -or $_.Extension -in @('.exe','.dll','.pdb')
 })

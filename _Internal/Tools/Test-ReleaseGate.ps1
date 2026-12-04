@@ -1,0 +1,99 @@
+# Offline regression test for the release gate. Works on a throwaway copy of
+# the source tree; never builds, pushes or touches app data.
+$ErrorActionPreference = 'Stop'
+$root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$work = Join-Path ([IO.Path]::GetTempPath()) ('WorkChatGate-' + [Guid]::NewGuid().ToString('N'))
+$script:failures = 0
+
+function Invoke-GateScript {
+    param([string[]]$Arguments)
+    $previous = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $output = @(& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File @Arguments 2>&1 |
+            ForEach-Object { [string]$_ })
+        return [pscustomobject]@{ Code = $LASTEXITCODE; Output = $output }
+    }
+    finally { $ErrorActionPreference = $previous }
+}
+function Invoke-SourceCheck { Invoke-GateScript @((Join-Path $work '_Internal\Tools\SOURCE-CHECK.ps1')) }
+function Invoke-Inventory {
+    Invoke-GateScript @((Join-Path $work '_Internal\Tools\Ship-GitHub.ps1'), '-SourceRoot', $work, '-InventoryOnly')
+}
+function Assert-Gate {
+    param([string]$Name, [bool]$Condition)
+    if ($Condition) { Write-Host "PASS: $Name" }
+    else { Write-Host "FAIL: $Name" -ForegroundColor Red; $script:failures++ }
+}
+function Add-Probe {
+    param([string]$RelativePath)
+    $path = Join-Path $work $RelativePath
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
+    [IO.File]::WriteAllText($path, 'probe')
+    return $path
+}
+
+try {
+    $rootPrefix = $root.TrimEnd([char]92, [char]47).Length
+    foreach ($file in Get-ChildItem -LiteralPath $root -File -Force -Recurse) {
+        $relative = $file.FullName.Substring($rootPrefix).TrimStart([char]92, [char]47)
+        if ($relative -match '^(\.git|_Internal\\(Build|Releases|Reports)|_Internal\\Source\\(bin|obj))\\') { continue }
+        $target = Join-Path $work $relative
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+        Copy-Item -LiteralPath $file.FullName -Destination $target
+    }
+
+    Assert-Gate 'clean source passes SOURCE-CHECK' ((Invoke-SourceCheck).Code -eq 0)
+
+    foreach ($probe in @('_Internal\Source\stray.dll', '_Internal\Source\stray.exe',
+                         '_Internal\Source\Assets\stray.pdb', '_Internal\Source\obj\stale.cs',
+                         '_Internal\Source\bin\stale.txt')) {
+        $path = Add-Probe $probe
+        $result = Invoke-SourceCheck
+        Assert-Gate "SOURCE-CHECK rejects $probe" ($result.Code -ne 0 -and
+            ($result.Output -join "`n") -match 'Built binary or generated artifact')
+        Remove-Item -LiteralPath $path
+    }
+    # Remove the now-empty probe folders.
+    Remove-Item -LiteralPath (Join-Path $work '_Internal\Source\obj'), (Join-Path $work '_Internal\Source\bin')
+
+    foreach ($probe in @('docs\WORKCHAT_AUDIT.md', 'docs\private\notes.md', 'docs\review.private.md',
+                         '_Internal\Build\WORKCHAT_AUDIT.md')) {
+        $path = Add-Probe $probe
+        $check = Invoke-SourceCheck
+        $inventory = Invoke-Inventory
+        Assert-Gate "SOURCE-CHECK rejects private $probe" ($check.Code -ne 0 -and
+            ($check.Output -join "`n") -match 'Private audit files')
+        Assert-Gate "publish script rejects private $probe" ($inventory.Code -ne 0 -and
+            ($inventory.Output -join "`n") -match 'Private audit files')
+        Remove-Item -LiteralPath $path
+    }
+
+    $props = Join-Path $work '_Internal\Source\Directory.Build.props'
+    $saved = [IO.File]::ReadAllBytes($props)
+    Remove-Item -LiteralPath $props
+    Assert-Gate 'SOURCE-CHECK requires redirected build output' ((Invoke-SourceCheck).Code -ne 0)
+    [IO.File]::WriteAllBytes($props, $saved)
+
+    $outputs = @('_Internal\Build\WorkChatMini.exe', '_Internal\Build\obj\generated.cs',
+                 '_Internal\Build\bin\app.json', '_Internal\Releases\WorkChat-Update.zip',
+                 '_Internal\Reports\selftest.json', '_Internal\Reports\selftest.txt',
+                 '_Internal\Build\bin\System.Private.CoreLib.dll')
+    foreach ($probe in $outputs) { [void](Add-Probe $probe) }
+    Assert-Gate 'SOURCE-CHECK passes with build output outside source' ((Invoke-SourceCheck).Code -eq 0)
+    $inventory = Invoke-Inventory
+    $listed = @($inventory.Output)
+    Assert-Gate 'publish inventory dry run succeeds' ($inventory.Code -eq 0 -and $listed.Count -ge 120)
+    Assert-Gate 'inventory has no build output or test reports' (
+        @($listed | Where-Object { $_ -match '^_Internal/(Build|Releases|Reports)/|(^|/)(bin|obj)/' }).Count -eq 0)
+    Assert-Gate 'inventory has no binaries or archives' (
+        @($listed | Where-Object { $_ -match '(?i)\.(exe|dll|pdb|zip|pfx|pem|key)$' }).Count -eq 0)
+    Assert-Gate 'inventory ships Directory.Build.props and CLAUDE.md' (
+        $listed -contains '_Internal/Source/Directory.Build.props' -and $listed -contains 'CLAUDE.md')
+}
+finally {
+    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+}
+if ($script:failures -gt 0) { Write-Host "RELEASE GATE TEST FAILED: $($script:failures)" -ForegroundColor Red; exit 1 }
+Write-Host 'RELEASE GATE TEST PASS' -ForegroundColor Green
+exit 0

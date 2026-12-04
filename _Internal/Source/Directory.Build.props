@@ -1,0 +1,11 @@
+<Project>
+  <!-- Keep compiler output out of the published source tree. SOURCE-CHECK rejects
+       any bin/obj/exe/dll/pdb under _Internal/Source, so builds (BUILD.bat, CI and
+       IDEs) must write under _Internal/Build, which is never published. -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)..\Build\obj\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)..\Build\bin\</BaseOutputPath>
+    <!-- A leftover local bin/obj must not be compiled into the app. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

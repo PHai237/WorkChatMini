@@ -38,6 +38,7 @@ All paths are under `_Internal/Source/` unless stated. One WPF project (`WorkCha
 
 ## Build, release, CI
 - Root: `SOURCE-CHECK.bat` → `_Internal/Tools/SOURCE-CHECK.ps1` (regex assertions on source text: renaming members can fail it). `BUILD.bat`, `AUTO-TEST.bat`, `PUSH.bat` → `_Internal/Tools/Ship-GitHub.ps1` (root-file allowlist; prunes stale files only under `_Internal/Source`).
+- `_Internal/Source/Directory.Build.props` redirects `bin/obj` to `_Internal/Build`. `_Internal/Tools/ReleaseGate.Common.ps1` refuses private audit files; `Test-ReleaseGate.ps1` is the offline regression test; `Ship-GitHub.ps1 -InventoryOnly` lists what would be published.
 - `.github/workflows/preflight-windows.yml` compiles only; `release-windows.yml` also runs self-tests, packages and publishes.
 - Version lives in `_Internal/VERSION.txt`, the csproj and `BUILD.bat`.
 
