@@ -22,6 +22,7 @@ public partial class MainWindow
     // than necessary after Facebook hibernation or application shutdown.
     private readonly Dictionary<CoreWebView2, MiniSite> _configuredCoreSites = new();
     private readonly Dictionary<Microsoft.Web.WebView2.Wpf.WebView2, MiniSite> _configuredWebViewSites = new();
+    private int _popupsBlockedByUriPolicy;
 
     // ---------------------------------------------------------------------
     // WebView surfaces
@@ -438,8 +439,14 @@ public partial class MainWindow
             LogAdBlockAutoPageSuppressed(sourceSite + "Popup", e.Uri, e.IsUserInitiated, hostRequested: false);
             return;
         }
-        if (string.IsNullOrWhiteSpace(e.Uri))
+        // Pinned apps only open web links. Handled must be set, otherwise WebView2 opens its own window.
+        if (!PageUriPolicy.IsWeb(e.Uri))
+        {
+            e.Handled = true;
+            _popupsBlockedByUriPolicy++;
+            AppLogger.Info("BROWSER", $"Popup blocked by URI policy | source={sourceSite} | scheme={SafeUriScheme(e.Uri)} | userInitiated={e.IsUserInitiated}");
             return;
+        }
 
         // WebView2 deliberately leaves popup blocking to the host. Extensions and page scripts
         // can otherwise open promotional/update tabs in WorkChat without any user action. Keep
@@ -457,78 +464,33 @@ public partial class MainWindow
             e.Handled = true;
             AppLogger.Info("BROWSER", $"Popup requested | source={sourceSite} | host={SafeHost(e.Uri)}");
 
-            if (IsMessengerUri(e.Uri))
+            MiniSite destination = PinnedPopupDestination(e.Uri);
+            if (destination != MiniSite.Web)
             {
-                await EnsureSiteInitializedAsync(MiniSite.Messenger);
-                MessengerWebView.CoreWebView2.Navigate(e.Uri);
-                await SwitchToSiteAsync(MiniSite.Messenger);
-                return;
-            }
-
-            if (IsFacebookUri(e.Uri))
-            {
-                await EnsureSiteInitializedAsync(MiniSite.Facebook);
-                FacebookWebView.CoreWebView2.Navigate(e.Uri);
-                await SwitchToSiteAsync(MiniSite.Facebook);
-                return;
-            }
-
-            if (IsYouTubeUri(e.Uri))
-            {
-                await EnsureSiteInitializedAsync(MiniSite.YouTube);
-                YouTubeWebView.CoreWebView2.Navigate(e.Uri);
-                await SwitchToSiteAsync(MiniSite.YouTube);
-                return;
-            }
-
-            if (IsDiscordUri(e.Uri))
-            {
-                await EnsureSiteInitializedAsync(MiniSite.Discord);
-                DiscordWebView.CoreWebView2.Navigate(e.Uri);
-                await SwitchToSiteAsync(MiniSite.Discord);
-                return;
-            }
-
-            if (IsZaloUri(e.Uri))
-            {
-                await EnsureSiteInitializedAsync(MiniSite.Zalo);
-                ZaloWebView.CoreWebView2.Navigate(e.Uri);
-                await SwitchToSiteAsync(MiniSite.Zalo);
+                await EnsureSiteInitializedAsync(destination);
+                GetWebView(destination).CoreWebView2.Navigate(e.Uri);
+                await SwitchToSiteAsync(destination);
                 return;
             }
 
             // Ordinary web links stay inside WorkChat so Chrome/Edge is unnecessary for
             // day-to-day browsing. The initial seed is kept in memory and persisted later.
-            if (Uri.TryCreate(e.Uri, UriKind.Absolute, out Uri? externalUri) &&
-                (externalUri.Scheme == Uri.UriSchemeHttp || externalUri.Scheme == Uri.UriSchemeHttps))
+            if (!_browserInitialized && _browserTabs.Count == 0)
             {
-                if (!_browserInitialized && _browserTabs.Count == 0)
-                {
-                    _settings.BrowserTabUrls = new List<string> { e.Uri };
-                    _settings.BrowserActiveTabIndex = 0;
-                    await SwitchToSiteAsync(MiniSite.Web);
-                    QueuePersistBrowserTabs();
-                }
-                else
-                {
-                    await SwitchToSiteAsync(MiniSite.Web);
-                    BrowserTabState? opened = await AddBrowserTabAsync(e.Uri, activate: true);
-                    if (opened is null)
-                    {
-                        await NavigateActiveBrowserTabAsync(e.Uri);
-                        AppLogger.Info("BROWSER", $"External popup reused active tab at max=5 | host={SafeHost(e.Uri)}");
-                    }
-                }
-                return;
+                _settings.BrowserTabUrls = new List<string> { e.Uri };
+                _settings.BrowserActiveTabIndex = 0;
+                await SwitchToSiteAsync(MiniSite.Web);
+                QueuePersistBrowserTabs();
             }
-
-            try
+            else
             {
-                Process.Start(new ProcessStartInfo(e.Uri) { UseShellExecute = true });
-            }
-            catch
-            {
-                // Ignore malformed/unsupported URLs.
+                await SwitchToSiteAsync(MiniSite.Web);
+                BrowserTabState? opened = await AddBrowserTabAsync(e.Uri, activate: true);
+                if (opened is null)
+                {
+                    await NavigateActiveBrowserTabAsync(e.Uri);
+                    AppLogger.Info("BROWSER", $"External popup reused active tab at max=5 | host={SafeHost(e.Uri)}");
+                }
             }
         }
         catch (Exception ex)
@@ -754,6 +716,15 @@ public partial class MainWindow
             return "(empty)";
         return Uri.TryCreate(uriText, UriKind.Absolute, out Uri? uri) ? uri.Host : "(invalid-uri)";
     }
+
+    // Which surface receives a web popup from a pinned app.
+    private static MiniSite PinnedPopupDestination(string uri) =>
+        IsMessengerUri(uri) ? MiniSite.Messenger :
+        IsFacebookUri(uri) ? MiniSite.Facebook :
+        IsYouTubeUri(uri) ? MiniSite.YouTube :
+        IsDiscordUri(uri) ? MiniSite.Discord :
+        IsZaloUri(uri) ? MiniSite.Zalo :
+        MiniSite.Web;
 
     private static bool IsMessengerUri(string uriText)
     {

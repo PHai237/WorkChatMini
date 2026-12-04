@@ -18,7 +18,7 @@ Native WPF / C# / .NET 8 / WebView2. No React, Electron, extra WebViews for UI, 
 | Vencord | `docs/VENCORD_WEB_2.60.10.md` |
 | External skills / tools | `docs/AGENT_TOOLKIT.md` |
 
-Ignore `docs/releases-archive/`, `docs/RELEASE-*`, `docs/AI-STORY-*` (retired) unless investigating old data compatibility.
+Historical and generated folders are listed in `docs/CODEBASE_MAP.md` ("Folders: what to read"); skip them unless investigating old data compatibility.
 `README.md`: read only the top (current version) section.
 
 ## Hard rules

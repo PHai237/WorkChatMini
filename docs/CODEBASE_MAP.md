@@ -1,6 +1,21 @@
 # WorkChat Mini — Codebase map (2.60.11)
 
+Official working copy: the Git folder `WorkChatMini-git` (sibling of `WorkChatMini-private`). The older extracted `Workchat` folder is reference only.
+
 All paths are under `_Internal/Source/` unless stated. One WPF project (`WorkChatMini.csproj`, `net8.0-windows10.0.19041.0`, WPF + WinForms, warnings are errors). No separate test project.
+
+## Folders: what to read
+| Location (from repo root) | Kind | When |
+|---|---|---|
+| `CLAUDE.md`, `AGENTS.md`, `docs/CHAT_HANDOFF.md`, this file | Entry docs | Every task |
+| `_Internal/Source/` (incl. `Assets/`), `_Internal/Tools/`, `_Internal/Updater/`, `_Internal/Installer/`, `.github/`, root `*.bat` | Source, runtime assets, build/release | By task, search first |
+| `RESOURCE-BENCHMARK.md`, `docs/UI_*`, `docs/ONE-CLICK-UPDATE.md`, `docs/UPDATE-FEED.md`, `docs/UPDATE-SIGNING.md`, `docs/VENCORD_WEB_2.60.10.md`, `docs/AGENT_TOOLKIT.md`, `_Internal/RELEASE-NOTES.md`, top of `README.md` | Current reference | Only for that topic |
+| `_Internal/Build/`, `_Internal/Releases/`, `_Internal/Reports/` | Generated, ignored by Git; `BUILD.bat` / `AUTO-TEST.bat` recreate them | Never read as source |
+| `_Internal/AI/`, `docs/releases-archive/`, `docs/RELEASE-*`, `docs/STATIC*`, `docs/AI-STORY-*`, `docs/STORY-*`, `docs/VERSION-HISTORY.md`, `docs/START-HERE.md` and other versioned notes in `docs/` | Historical (may be out of date) | Only for old-data compatibility |
+| `../WorkChatMini-private/` | Private audit and backlog, outside Git | Never copy into the repo |
+| `%LOCALAPPDATA%\WorkChatMini` | Real user data | Never modify or delete |
+
+`_Internal/Tools/reset-local-data.ps1` deletes the whole user data folder (logins included). Do not run it.
 
 ## Architecture
 - `App.xaml.cs` — single-instance mutex, logging, crash handlers → `MainWindow`.
@@ -14,6 +29,7 @@ All paths are under `_Internal/Source/` unless stated. One WPF project (`WorkCha
 |---|---|---|
 | Startup, shutdown, tray, hotkey, keyboard, audio mute, restart | `MainWindow.xaml.cs`, `MainWindow.Shell.cs` | `App.xaml.cs` |
 | Site init, switching, popups, process failure, recovery | `MainWindow.WebViews.cs` | `MainWindow.Ui.cs` (`GetWebView`, site health) |
+| URI rules for popups and companion windows | `PageUriPolicy.cs` | `MainWindow.SelfTest.UriPolicy.cs`, `MainWindow.Browser.cs` (`Browser_NewWindowRequested`), `WorkChatCompanionWindow.cs` |
 | Rail context menu, Back/Reload, YouTube recents | `MainWindow.SiteNavigation.cs` | `YouTubeLinks.cs` |
 | Memory Saver, pressure, suspend, hibernate | `MainWindow.MemorySaver.cs`, `MainWindow.ResourceProfiles.cs` | `MainWindow.MemoryTrim.cs`, `ProcessMemoryTrimmer.cs` |
 | Smart Wake / hover prewarm, user-away | `MainWindow.SmartWake.cs`, `MainWindow.UserAway.cs` | `UserIdleDetector.cs` |

@@ -107,15 +107,6 @@ public partial class MainWindow
         Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) &&
         (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
-    private static bool IsBrowserContentUri(string? value)
-    {
-        if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))
-            return false;
-
-        string scheme = uri.Scheme.ToLowerInvariant();
-        return scheme is "http" or "https" or "about" or "data" or "blob" or "file";
-    }
-
     private static string SafeUriScheme(string? value)
     {
         if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))

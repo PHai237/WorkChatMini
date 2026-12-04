@@ -285,6 +285,9 @@ public partial class MainWindow
                     throw new InvalidOperationException("Expected one blank lazy tab.");
             });
 
+            await RunCase("Page URI policy and popup routing", VerifyPageUriPolicySelfTest);
+            await RunCase("Pinned popup blocks app links (real WebView2)", VerifyPinnedPopupBlockingSelfTest);
+
             await RunCase("Reading Hub virtual shelf and safe source links", () =>
             {
                 EnsureReadingLibraryLoaded();

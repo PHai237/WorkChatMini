@@ -673,9 +673,7 @@ public partial class MainWindow
             return;
         }
 
-        string? uri = e.Uri;
-        if (string.IsNullOrWhiteSpace(uri))
-            return;
+        string uri = e.Uri ?? string.Empty;
 
         // WebView2 intentionally leaves popup blocking to the host. Match normal browser
         // expectations by accepting user-clicked popups while suppressing script/ad popups.
@@ -686,17 +684,17 @@ public partial class MainWindow
             return;
         }
 
-        if (!IsBrowserContentUri(uri))
+        if (PageUriPolicy.Classify(uri) is not (PageUriKind.Web or PageUriKind.PageContent))
         {
-            // Re-route external/deep links through the existing CoreWebView2 so the runtime's
+            // App links go through the existing CoreWebView2 so the runtime's
             // LaunchingExternalUriScheme flow can apply its native safety/prompt behavior.
             e.Handled = true;
             try
             {
-                source.WebView.CoreWebView2?.Navigate(uri);
+                bool handedOver = PageUriPolicy.TryHandToWebView2(uri, target => source.WebView.CoreWebView2?.Navigate(target));
                 AppLogger.Info(
                     "BROWSER",
-                    $"Popup external URI routed to native handler | tab={source.Id} | scheme={SafeUriScheme(uri)} | userInitiated={e.IsUserInitiated}");
+                    $"{(handedOver ? "Popup external URI routed to native handler" : "Popup blocked by URI policy")} | tab={source.Id} | scheme={SafeUriScheme(uri)} | userInitiated={e.IsUserInitiated}");
             }
             catch (Exception ex)
             {
@@ -718,7 +716,7 @@ public partial class MainWindow
                 // A real window.open("about:blank") is different: it needs a live controller so
                 // the opener can write/navigate the child window. Mark it as browser content here
                 // so activation shows the WebView instead of the lightweight new-tab overlay.
-                if (popupTab.IsBlank && !string.IsNullOrWhiteSpace(uri))
+                if (popupTab.IsBlank)
                 {
                     popupTab.Url = uri;
                     popupTab.Title = BrowserTitleFromUrl(uri);
