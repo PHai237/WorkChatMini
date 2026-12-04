@@ -1,0 +1,42 @@
+# WorkChat Mini — Claude Code entry point
+
+@AGENTS.md
+
+Native WPF / C# / .NET 8 / WebView2. No React, Electron, extra WebViews for UI, npm or web runtime.
+
+## Start here
+1. `docs/CHAT_HANDOFF.md` — current checkpoint, active task, blockers.
+2. `docs/CODEBASE_MAP.md` — pick files by task type. Search before reading; do not read the whole tree.
+
+## Read only when the task needs it
+| Task | Read |
+|---|---|
+| Backlog, known issues, evidence | private audit outside this repo (owner machine, `../WorkChatMini-private/audit/`) |
+| UI / XAML | `docs/UI_SKILLS_2.60.4.md`, `docs/UI_POLISH_2.60.5.md` |
+| RAM / CPU | `RESOURCE-BENCHMARK.md` |
+| Updates, signing, release | `docs/ONE-CLICK-UPDATE.md`, `docs/UPDATE-SIGNING.md` |
+| Vencord | `docs/VENCORD_WEB_2.60.10.md` |
+| External skills / tools | `docs/AGENT_TOOLKIT.md` |
+
+Ignore `docs/releases-archive/`, `docs/RELEASE-*`, `docs/AI-STORY-*` (retired) unless investigating old data compatibility.
+`README.md`: read only the top (current version) section.
+
+## Hard rules
+- Never delete or reset `%LOCALAPPDATA%\WorkChatMini` (WebView2 profile, logins, Reading Hub, old AI Story data).
+- Do not break notifications, Discord call protection, Vencord, session persistence or auto-update.
+- Keep pixel-art icons. C#/XAML files under 1000 lines. `.bat` files CRLF.
+- Do not change Memory Saver thresholds without a comparable benchmark.
+- No commit, push, `PUSH.bat`, version bump or install over the running app unless the owner asks.
+- No `git reset/clean/stash` on the owner's files.
+- New files or folders at the repo root must be added to `$allowedRoots` in `_Internal/Tools/Ship-GitHub.ps1`, or `PUSH.bat` stops.
+- This repo is public (including preflight branches): no secrets, personal paths, account data or details of unfixed weaknesses. Keep audits in the private folder.
+
+## Validate
+`SOURCE-CHECK.bat --nopause` → `BUILD.bat --nopause` → `AUTO-TEST.bat --built --nopause`
+(read-only check / writes `_Internal/Build` and `Releases` / opens test windows, isolated `WorkChatMini-SelfTest` data).
+SOURCE-CHECK currently fails if `_Internal/Source/bin|obj` exist (IDE creates them): run the three steps in a temporary copy without those folders until WCM-002 is done.
+Static pass is not a build pass; a build pass is not UI verification.
+
+## Reporting
+Report to the owner in Vietnamese, short, with evidence. State what was not tested.
+Update `docs/CHAT_HANDOFF.md` when a task ends.

@@ -1,0 +1,51 @@
+# WorkChat Mini — Codebase map (2.60.11)
+
+All paths are under `_Internal/Source/` unless stated. One WPF project (`WorkChatMini.csproj`, `net8.0-windows10.0.19041.0`, WPF + WinForms, warnings are errors). No separate test project.
+
+## Architecture
+- `App.xaml.cs` — single-instance mutex, logging, crash handlers → `MainWindow`.
+- `AppRuntime.cs` — data directory, `--selftest quick|stress` (isolated data dir and mutex), version, update feed/key from assembly metadata.
+- `MainWindow` is one class split into ~44 partial files (about 12.5k of 16.9k C# lines). State fields are shared across partials; `MainWindow.xaml.cs` holds enums, core fields, constructor and startup.
+- One `CoreWebView2Environment` and one shared profile in `<data>\WebView2Profile`. Five pinned WebViews are declared in `MainWindow.xaml`; Web tabs (max 5) and companion windows (max 2) are created on demand.
+- `<data>` = `%LOCALAPPDATA%\WorkChatMini`: `settings.json`, `browser-history.json`, `Reading\library.json`, `Extensions\`, `VencordWeb\`, `Logs\`, `CrashReports\`, `Benchmarks\`.
+
+## Files by task
+| Task | Read first | Then if needed |
+|---|---|---|
+| Startup, shutdown, tray, hotkey, keyboard, audio mute, restart | `MainWindow.xaml.cs`, `MainWindow.Shell.cs` | `App.xaml.cs` |
+| Site init, switching, popups, process failure, recovery | `MainWindow.WebViews.cs` | `MainWindow.Ui.cs` (`GetWebView`, site health) |
+| Rail context menu, Back/Reload, YouTube recents | `MainWindow.SiteNavigation.cs` | `YouTubeLinks.cs` |
+| Memory Saver, pressure, suspend, hibernate | `MainWindow.MemorySaver.cs`, `MainWindow.ResourceProfiles.cs` | `MainWindow.MemoryTrim.cs`, `ProcessMemoryTrimmer.cs` |
+| Smart Wake / hover prewarm, user-away | `MainWindow.SmartWake.cs`, `MainWindow.UserAway.cs` | `UserIdleDetector.cs` |
+| YouTube playback guard, keep PC awake | `MainWindow.SystemAwake.cs` | |
+| Discord call protection | `MainWindow.DiscordCallGuard.cs` | `MainWindow.WebViews.cs` |
+| Chat notifications | `MainWindow.Notifications.cs` | `MainWindow.ChatAlertSettings.cs` |
+| Vencord | `MainWindow.Vencord.cs`, `VencordWebPackage.cs` | |
+| AdBlock | `MainWindow.AdBlock.cs`, `AdBlockImporter.cs` | `AdBlockNuisanceGuard.cs`, `MainWindow.AdBlock.NavigationGuard.cs` |
+| Web tabs | `MainWindow.Browser.cs` | `Browser.Navigation/Resource/Downloads/History/Reopen/Tools.cs`, `BrowserHistoryStore.cs`, `BrowserStyles.xaml` |
+| Reading Hub | `MainWindow.Reading.cs`, `ReadingLibraryStore.cs` | `Reading.Progress/Updates.cs`, `ReadingHubView.xaml(.cs)`, `ReadingUrlMatcher.cs`, `ReadingScrollScripts.cs`, `MangaDexChapterTracker.cs` |
+| Split view, companion windows | `MainWindow.SplitView.cs`, `MainWindow.Companion.cs` | `WorkChatCompanion*.cs`, `WorkChatSplitRatio.cs` |
+| Settings flyout (Control Center) | `MainWindow.SettingsFlyout.cs` | `WorkChatControls.xaml` |
+| Rail, responsive layout, zoom | `MainWindow.xaml`, `MainWindow.Ui.cs` | `WorkChatResponsiveLayout.cs`, `MainWindowStyles.xaml` |
+| Theme, icons | `WorkChatTheme.xaml`, `WorkChatIcons.xaml`, `Assets/Icons/` | `MainWindow.Brushes.cs` |
+| Window geometry, monitors, DPI | `MainWindow.Windowing.cs` | `MainWindow.MonitorGeometry.cs`, `MonitorMemoryEntry.cs`, `MainWindow.Chrome.cs` |
+| Settings persistence | `AppSettings.cs` | |
+| Logging, crash, perf diagnostics | `AppLogger.cs`, `CrashDiagnostics.cs` | `MainWindow.Performance.cs`, `MainWindow.InteractivePerformance.cs`, `PerformanceFlightRecorder.cs`, `PerformanceBaseline.cs` |
+| Resource telemetry and benchmark | `ResourceTelemetry.cs`, `ResourceBenchmarkRecorder.cs` | `MainWindow.ResourceBenchmark.cs`, `_Internal/Tools/Analyze-ResourceBenchmark.ps1` |
+| App update | `AppUpdateFeed.cs`, `AppUpdatePackage.cs`, `_Internal/Updater/Apply-WorkChatUpdate.ps1` (embedded resource) | `AppUpdateWindow.cs`, `MainWindow.Updates.cs` |
+| Self-test | `MainWindow.SelfTest*.cs`, `*SelfTest.cs` | `_Internal/Updater/Run-WorkChatSelfTest.ps1` |
+| VPN (WARP) | `MainWindow.Vpn.cs` | |
+
+## Build, release, CI
+- Root: `SOURCE-CHECK.bat` → `_Internal/Tools/SOURCE-CHECK.ps1` (regex assertions on source text: renaming members can fail it). `BUILD.bat`, `AUTO-TEST.bat`, `PUSH.bat` → `_Internal/Tools/Ship-GitHub.ps1` (root-file allowlist; prunes stale files only under `_Internal/Source`).
+- `.github/workflows/preflight-windows.yml` compiles only; `release-windows.yml` also runs self-tests, packages and publishes.
+- Version lives in `_Internal/VERSION.txt`, the csproj and `BUILD.bat`.
+
+## Dependencies
+`Microsoft.Web.WebView2` 1.0.4258.31. `System.Security.Cryptography.ProtectedData` 8.0.0 is referenced but unused.
+
+## Legacy
+`MiniSite.Story` and `Story*` settings are retired but still present for old-settings compatibility. Do not delete user data.
+
+## Patterns to keep
+Epoch counters against stale async continuations (`_siteSwitchEpoch`, `_browserActivationEpoch`, `_splitRequestEpoch`, `_recoveryEpoch`); shared initialization tasks per site/tab; detach handlers before disposing a WebView; temp-file + move for writes; check `_isExiting` after every await.
