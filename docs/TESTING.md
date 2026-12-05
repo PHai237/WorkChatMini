@@ -105,3 +105,5 @@ alerts while hidden, Discord calls, YouTube background audio, Vencord toggling, 
 
 Other script tests: `_Internal/Tools/Test-ReleaseGate.ps1` (offline release gate) and
 `Test-ShipGitHubRunDiscovery.ps1` (publish run discovery).
+
+For actual publishing, use a clean Git checkout at the reviewed commit and enter its full SHA when prompted. An extracted ZIP supports offline inventory checks but cannot publish directly.

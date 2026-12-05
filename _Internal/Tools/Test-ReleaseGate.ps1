@@ -117,6 +117,36 @@ try {
     Assert-Gate 'SOURCE-CHECK reports a bad retired list' ((Invoke-SourceCheck).Code -ne 0)
     [IO.File]::WriteAllBytes($retiredList, $savedList)
 
+    # Exercise the checkpoint guard in an isolated local repository.
+    . (Join-Path $work '_Internal\Tools\ReleaseGate.Common.ps1')
+    $checkpoint = Join-Path $work 'checkpoint-probe'
+    New-Item -ItemType Directory -Path $checkpoint | Out-Null
+    $tracked = Join-Path $checkpoint 'source.txt'
+    [IO.File]::WriteAllText($tracked, 'reviewed')
+    & git -C $checkpoint init --quiet
+    & git -C $checkpoint -c user.name=Fixture -c user.email=fixture@example.invalid add source.txt
+    & git -C $checkpoint -c user.name=Fixture -c user.email=fixture@example.invalid commit --quiet -m fixture
+    $head = Assert-WorkChatPublishCheckpoint $checkpoint @($tracked)
+    Assert-Gate 'checkpoint accepts reviewed clean content' ($head -match '^[0-9a-f]{40}$')
+    $rejected = $false
+    [IO.File]::WriteAllText($tracked, 'dirty')
+    try { [void](Assert-WorkChatPublishCheckpoint $checkpoint @($tracked)) } catch { $rejected = $true }
+    Assert-Gate 'checkpoint rejects dirty tracked content' $rejected
+    & git -C $checkpoint add source.txt
+    $rejected = $false
+    try { [void](Assert-WorkChatPublishCheckpoint $checkpoint @($tracked)) } catch { $rejected = $true }
+    Assert-Gate 'checkpoint rejects staged content' $rejected
+    [IO.File]::WriteAllText($tracked, 'reviewed')
+    & git -C $checkpoint add source.txt
+    $untracked = Join-Path $checkpoint 'untracked.txt'
+    [IO.File]::WriteAllText($untracked, 'unreviewed')
+    $rejected = $false
+    try { [void](Assert-WorkChatPublishCheckpoint $checkpoint @($tracked,$untracked)) } catch { $rejected = $true }
+    Assert-Gate 'checkpoint rejects untracked inventory content' $rejected
+    $rejected = $false
+    try { [void](Assert-WorkChatPublishCheckpoint $checkpoint @($tracked) ('0' * 40)) } catch { $rejected = $true }
+    Assert-Gate 'checkpoint rejects a different expected commit' $rejected
+
     # Deletion in a throwaway Git checkout standing in for the GitHub clone.
     . (Join-Path $work '_Internal\Tools\ReleaseGate.Common.ps1')
     $clone = Join-Path $work '.git\clone-probe'

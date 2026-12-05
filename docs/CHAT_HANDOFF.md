@@ -2,6 +2,12 @@
 
 Cập nhật: 2026-12-05, sau WCM-010.
 
+## WCM-011 ? release hardening (local, review pending)
+- Nh?nh `wcm-011-release-hardening` b?t ??u t? `6aed043`; kh?ng push ho?c publish.
+- Publish th?c t? gi? y?u c?u Git checkout s?ch, nh?p SHA ??y ?? v? ??i chi?u inventory/copy v?i commit; `-InventoryOnly` v?n d?ng offline cho source package. Source ZIP gi?i n?n kh?ng c?n publish tr?c ti?p ???c: c?n checkout Git ?? review.
+- C?c case heartbeat v? rail v?n c?n theo d?i: gi?i h?n ch? ph? thu?c event/layout Windows; ch?a ch?ng minh nguy?n nh?n flaky. GPU-enabled, t?i kho?n th?t v? release th?c t? ch?a ???c x?c minh.
+- Ki?m tra k?t qu? cu?i trong b?o c?o local v? x?c nh?n Owner tr??c release; kh?ng coi static/build l? x?c nh?n runtime.
+
 ## Checkpoint
 - Version 2.60.11. `main` = `origin/main` = `bf1b2390` (tag local `wcm-002/baseline`).
 - Branch local `wcm-010-ui-polish`, tách từ `964d846` (WCM-009, branch `wcm-009-download-stability`) ← `53405cc` (WCM-008, branch `wcm-008-link-router`) ← `858462a` ← `878e07f` (WCM-007) ← `4a127f1` (WCM-006.2) ← `b676a43` (WCM-006.1) ← `14cae7f` (WCM-006). Các branch trước giữ nguyên. **Chưa push branch nào.**

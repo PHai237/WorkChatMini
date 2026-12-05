@@ -16,13 +16,6 @@ $root = [IO.Path]::GetFullPath($SourceRoot)
 $repository = 'PHai237/WorkChatMini'
 $version = (Get-Content -LiteralPath (Join-Path $root '_Internal/VERSION.txt') -Raw).Trim()
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Release version must be x.y.z without a preview suffix.' }
-if (-not $InventoryOnly) {
-    foreach ($name in @('gh','git')) {
-        if (-not (Get-Command $name -ErrorAction SilentlyContinue)) { throw "Missing $name. Install Git and GitHub CLI first." }
-    }
-    & gh auth status
-    if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI login missing: run gh auth login first.' }
-}
 . (Join-Path $PSScriptRoot 'ReleaseGate.Common.ps1')
 if (-not (Test-Path -LiteralPath (Join-Path $root '.github/workflows/release-windows.yml') -PathType Leaf)) {
     throw 'Run PUSH.bat only from the extracted WorkChat.zip source root.'
@@ -72,6 +65,17 @@ $retiredPaths = Read-WorkChatRetiredPaths -SourceRoot $root
 if ($InventoryOnly) {
     $files | ForEach-Object { $_.FullName.Substring($rootPrefix).TrimStart([char]92, [char]47).Replace([char]92, [char]47) } | Sort-Object
     return
+}
+$sourceHead = Assert-WorkChatPublishCheckpoint -SourceRoot $root -Inventory $inventoryPaths
+Write-Host "Reviewed source commit: $sourceHead" -ForegroundColor Cyan
+$confirmedHead = (Read-Host 'Type the full reviewed source commit SHA to continue').Trim()
+if ($confirmedHead -cne $sourceHead) { throw 'Source checkpoint was not confirmed; publishing stopped.' }
+if (-not $InventoryOnly) {
+    foreach ($name in @('gh','git')) {
+        if (-not (Get-Command $name -ErrorAction SilentlyContinue)) { throw "Missing $name. Install Git and GitHub CLI first." }
+    }
+    & gh auth status
+    if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI login missing: run gh auth login first.' }
 }
 $repoWork = Join-Path ([IO.Path]::GetTempPath()) ('WorkChatShip-' + [Guid]::NewGuid().ToString('N'))
 $preflightBranch = ''
@@ -150,6 +154,15 @@ try {
         $targetDir = Split-Path -Parent $target
         if (-not (Test-Path -LiteralPath $targetDir)) { New-Item -ItemType Directory -Force -Path $targetDir | Out-Null }
         Copy-Item -LiteralPath $file.FullName -Destination $target -Force
+    }
+    # Recheck both the original tree and the bytes actually copied before any push.
+    [void](Assert-WorkChatPublishCheckpoint -SourceRoot $root -Inventory $inventoryPaths -ExpectedHead $sourceHead)
+    foreach ($file in $files) {
+        $rel = $file.FullName.Substring($root.TrimEnd([char]92, [char]47).Length).TrimStart([char]92, [char]47).Replace([char]92, [char]47)
+        $expected = (& git -C $root rev-parse --verify "${sourceHead}:$rel")
+        $copied = Join-Path $repoWork $rel
+        $actual = (& git -C $root hash-object --path=$rel -- $copied)
+        if ($LASTEXITCODE -ne 0 -or $actual -cne $expected) { throw "Copied file differs from reviewed commit: $rel" }
     }
     # The shipped source tree is authoritative for _Internal/Source.
     # Merely copying a slimmer Core package over the GitHub checkout leaves

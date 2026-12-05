@@ -57,3 +57,29 @@ function Remove-WorkChatRetiredFiles {
     }
     return ,$removed.ToArray()
 }
+
+# A publish must be tied to one reviewed Git commit. InventoryOnly remains usable
+# for extracted source packages, but an actual publish requires a Git checkout.
+function Assert-WorkChatPublishCheckpoint {
+    param([string]$SourceRoot, [string[]]$Inventory, [string]$ExpectedHead = '')
+    $top = (& git -C $SourceRoot rev-parse --show-toplevel 2>$null)
+    if ($LASTEXITCODE -ne 0 -or -not $top -or
+        [IO.Path]::GetFullPath($top).TrimEnd([char]92,[char]47) -ine $SourceRoot.TrimEnd([char]92,[char]47)) {
+        throw 'Publishing requires the root of a Git checkout at a reviewed commit.'
+    }
+    $head = (& git -C $SourceRoot rev-parse --verify 'HEAD^{commit}')
+    if ($LASTEXITCODE -ne 0 -or $head -notmatch '^[0-9a-f]{40}$') { throw 'Cannot verify source commit.' }
+    if ($ExpectedHead -and $head -cne $ExpectedHead) { throw 'Source HEAD changed during publishing.' }
+    & git -C $SourceRoot diff --quiet --cached HEAD --
+    if ($LASTEXITCODE -ne 0) { throw 'Tracked source has staged changes; commit and review first.' }
+    & git -C $SourceRoot diff --quiet --
+    if ($LASTEXITCODE -ne 0) { throw 'Tracked source has unstaged changes; commit and review first.' }
+    foreach ($file in $Inventory) {
+        $relative = $file.Substring($SourceRoot.TrimEnd([char]92,[char]47).Length).TrimStart([char]92,[char]47).Replace([char]92,[char]47)
+        $expected = (& git -C $SourceRoot rev-parse --verify "${head}:$relative" 2>$null)
+        if ($LASTEXITCODE -ne 0) { throw "Inventory contains a file outside the reviewed commit: $relative" }
+        $actual = (& git -C $SourceRoot hash-object --path=$relative -- $file)
+        if ($LASTEXITCODE -ne 0 -or $actual -cne $expected) { throw "Inventory differs from reviewed commit: $relative" }
+    }
+    return $head
+}
