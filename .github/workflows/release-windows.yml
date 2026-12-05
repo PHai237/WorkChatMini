@@ -240,6 +240,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'GitHub Release publication failed' }
 
   publish-latest-feed:
+    # Tag runs are deployed by deploy-release-feed.yml from main, as required
+    # by the existing github-pages environment branch protection.
+    if: github.ref_type != 'tag'
     needs: build-test-release
     runs-on: ubuntu-latest
     timeout-minutes: 10

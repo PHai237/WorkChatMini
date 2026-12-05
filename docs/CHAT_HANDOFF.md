@@ -3,10 +3,13 @@
 Cập nhật: 2026-12-05, WCM-012.
 
 ## WCM-012 — personal owner release 2.60.12
+- Release binary 2.60.12 được build từ merge commit `46d6b33541afb614aa6aedd770051e614d0fd17b` của PR #1, tag `v2.60.12`. Windows Release validation 9/9 PASS; Full 78 PASS, 0 FAIL, 1 SKIP (`resource.unreadable-process`: runner mở được mọi process nên chưa thử được fallback thực tế).
+- Lần publish đầu tạo đủ asset nhưng deploy feed từ tag bị github-pages từ chối do chỉ cho phép main. Luồng feed chuyển sang workflow chạy từ main, kiểm tra run build/publish thành công, commit/tag, release mới nhất và feed/checksum đã công bố trước khi deploy; không thay environment protections hoặc binary của tag.
 - Owner cho phép commit các tài liệu local, PR WCM-011 vào main, merge giữ lịch sử, tag và phát hành 2.60.12. Source của bản này là 2.60.12; trạng thái publish phải đối chiếu [GitHub Release](https://github.com/PHai237/WorkChatMini/releases/tag/v2.60.12), Actions và feed thực tế.
 - Giữ mô hình tin cậy của 2.60.11: HTTPS, SHA-256 package/EXE và version validation. Nếu không cấu hình public key thì feed không ký vẫn tương thích. Không tạo key, thay Secrets/Variables hoặc thêm mandatory signing.
 - Owner chấp nhận rủi ro còn lại của feed không ký cho ứng dụng cá nhân: bên kiểm soát nơi phát hành có thể thay cả package và checksum; checksum không xác thực nhà phát hành. Signing không phải blocker của WCM-012.
 - Release validation đầy đủ chạy trên Windows GitHub Actions từ source đã merge. Kiểm chứng updater 2.60.11 dùng code nguyên bản từ tag cũ và dữ liệu thử trong thư mục báo cáo; không chạy installer hoặc ghi profile/AppData trên máy Owner.
+- Feed cần xác minh sau deploy: `https://phai237.github.io/WorkChatMini/latest.json`, version 2.60.12, asset `v2.60.12/WorkChat-Update.zip`. Owner mở Updates, Check for updates, Download & verify, rồi tự chọn Restart & install sau khi hoàn thành call/download. Không cần xóa profile hoặc settings.
 
 ## Hợp nhất workspace
 - Working copy chính thức hiện là `Workchat`; toàn bộ `.git`, source và thay đổi local của `docs/CHAT_HANDOFF.md` đã được chuyển từ `WorkChatMini-git`, không checkout/reset/merge hoặc thay commit.
