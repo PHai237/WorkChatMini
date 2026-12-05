@@ -56,7 +56,15 @@ internal sealed class SelfTestWebServer : IDisposable
                     request.Append(Encoding.ASCII.GetString(buffer, 0, read));
                 }
                 string[] first = request.ToString().Split(' ', 3);
-                string path = first.Length > 1 ? first[1].Split('?')[0] : "/";
+                string target = first.Length > 1 ? first[1] : "/";
+                string path = target.Split('?')[0];
+                if (path == "/redirect" && target.IndexOf("?to=", StringComparison.Ordinal) is int to and >= 0)
+                {
+                    string location = Uri.UnescapeDataString(target[(to + 4)..]);
+                    await stream.WriteAsync(Encoding.ASCII.GetBytes(
+                        $"HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"), _stop.Token);
+                    return;
+                }
                 byte[] body = Encoding.UTF8.GetBytes(
                     $"<!doctype html><meta charset=utf-8><title>WCM {path.Trim('/')}</title><p>self-test page");
                 byte[] head = Encoding.ASCII.GetBytes(
@@ -110,6 +118,7 @@ public partial class MainWindow
         _splitSecondarySite = null;
         _activeSite = MiniSite.Messenger;
         _settings.ActiveSite = nameof(MiniSite.Messenger);
+        ResetSelfTestLinkState();
         DisposeSelfTestBrowser();
         if (!IsVisible)
             Show();
@@ -124,7 +133,7 @@ public partial class MainWindow
     private void DisposeSelfTestBrowser()
     {
         _browserPersistTimer?.Stop();
-        foreach (BrowserTabState tab in _browserTabs.ToArray())
+        foreach (BrowserTabState tab in _browserTabs.Concat(_linkCarriers).ToArray())
         {
             tab.Closing = true;
             if (tab.Initialized && tab.WebView.CoreWebView2 is { } core)
@@ -133,6 +142,7 @@ public partial class MainWindow
             tab.WebView.Dispose();
         }
         _browserTabs.Clear();
+        _linkCarriers.Clear();
         _activeBrowserTab = null;
         _browserInitialized = false;
         _recentlyClosedBrowserTabs.Clear();

@@ -62,6 +62,17 @@ public partial class MainWindow
             }
         }
         operation.StateChanged += OnStateChanged;
+
+        // The tab was opened for this file and never showed a page: leave the user where they were.
+        if (tab is { OpenedForLink: true, HasShownPage: false })
+        {
+            tab.RevealWhenShown = false;
+            DispatchLink(async () =>
+            {
+                ShowNotice($"Download started: {fileName}");
+                await RetireLinkTabAsync(tab, returnToSource: true);
+            });
+        }
     }
 
     private async Task WaitForBrowserDownloadsBeforeDisposeAsync(BrowserTabState tab)

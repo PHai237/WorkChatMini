@@ -1,10 +1,10 @@
 # CHAT HANDOFF — WorkChat Mini
 
-Cập nhật: 2026-12-05, sau WCM-007.
+Cập nhật: 2026-12-05, sau WCM-008.
 
 ## Checkpoint
 - Version 2.60.11. `main` = `origin/main` = `bf1b2390` (tag local `wcm-002/baseline`).
-- Branch local `wcm-007-quiet-workspace`, tách từ `4a127f1` (WCM-006.2) ← `b676a43` (WCM-006.1) ← `14cae7f` (WCM-006). Các branch trước giữ nguyên. **Chưa push branch nào.**
+- Branch local `wcm-008-link-router`, tách từ `858462a` ← `878e07f` (WCM-007) ← `4a127f1` (WCM-006.2) ← `b676a43` (WCM-006.1) ← `14cae7f` (WCM-006). Các branch trước giữ nguyên. **Chưa push branch nào.**
 - Working copy chính thức: thư mục Git `WorkChatMini-git`. Thư mục giải nén cũ `Workchat` chỉ để tham chiếu.
 - Thư mục nào đọc, bỏ qua, là generated hay riêng tư: xem `CODEBASE_MAP.md`, mục "Folders: what to read".
 - Backlog, bằng chứng, audit, ảnh chụp giao diện và archive: `../WorkChatMini-private/` (ngoài repo). Không chép vào repo.
@@ -22,7 +22,38 @@ Cập nhật: 2026-12-05, sau WCM-007.
 - Mẫu tài nguyên thiếu process không được coi là 0 và không bao giờ làm giảm mức pressure.
 
 ## Task hiện tại
-**WCM-007 — Quiet Workspace UI: xong, chờ ChatGPT và owner review giao diện.** Không làm tiếp việc mới trước khi có review.
+**WCM-008 — Unified Link Router: xong trên branch local.** Tiếp theo là WCM-009 (branch riêng), rồi dừng để review.
+
+### Nguyên nhân mở link sai (đọc code, đối chiếu metadata log)
+- Popup từ app ghim chỉ được chia theo host: link bọc `l.facebook.com` mở trang ngoài ngay trong view Facebook; file trên `cdn.discordapp.com` bị coi là trang Discord.
+- Link bấm trong cùng cửa sổ và link trong Web tab không được định tuyến; `discord.gg` không được nhận.
+- App ghim và companion không chặn yêu cầu mở chương trình ngoài, Web tab không huỷ nó: đây là đường làm Windows hiện bảng chọn app.
+- Popup tới Web khi Web chưa khởi tạo ghi đè danh sách tab đã lưu; đủ 5 tab thì tab đang xem bị điều hướng đi mà không hỏi.
+
+### Đã đổi
+- Một router chung (`LinkRouter.cs`) cho app ghim, Web tab, companion; luật ở `CODEBASE_MAP.md`, mục "Link routing". View nguồn không bị điều hướng hay reload; app đích dùng lại view sẵn có hoặc tạo khi cần.
+- Link chương trình ngoài (trừ `mailto:`, `tel:`) bị chặn, có một dòng thông báo. Chỉ đổi sang HTTPS khi link `intent:` tự khai địa chỉ dự phòng; không đoán URL.
+- Đủ 5 tab: thông báo, kèm nút "Open in current tab" do người dùng chọn.
+- Đang call Discord: link Discord không điều hướng view Discord; có nút mở trong Web tab.
+
+### Khác hành vi cũ, cần biết
+- Web tab trước đây có thể hỏi để mở chương trình khác (ví dụ link vào app họp); nay bị chặn.
+- Popup đăng nhập hoặc popup có kích thước từ app ghim mở thành Web tab giữ liên kết với trang mở nó.
+- Địa chỉ gõ ở thanh địa chỉ, bookmark, history luôn ở lại Web tab.
+- Trong Web tab chỉ redirect phía server của link người dùng bấm mới được chuyển sang app; redirect bằng script thì không.
+
+### Kiểm tra WCM-008
+| Kiểm tra | Kết quả |
+|---|---|
+| SOURCE-CHECK, BUILD | PASS, 0 warning |
+| Quick | 42/42 |
+| Full | 60/60; thứ tự xáo trộn (seed 20261205) 60/60 |
+
+GPU của WebView2 test **tắt** (máy test không ổn định driver): runtime bật GPU chưa được xác minh. Mọi trang trong test là fixture offline.
+
+Chưa kiểm: link Shopee/TikTok thật và bảng chọn app của Windows; đăng nhập thật; nhánh `LaunchingExternalUriScheme` từ iframe (không tạo được offline, chỉ kiểm bước chặn navigation của frame); tài khoản thật, call, Vencord.
+
+## WCM-007 — Quiet Workspace UI (xong, chờ owner duyệt giao diện)
 
 Đã đổi:
 - **Theme:** gộp hai bộ token (`Shell*`, `Settings*`) thành một; bỏ gradient; thêm focus ring chung, scrollbar tối mảnh, style progress bar, menu, divider.
@@ -74,13 +105,7 @@ Workload offline cố định, pressure cố định Normal, GPU của WebView2 
 - Lần chạy đầu ngay sau khi build có lúc không ra report: .NET không giải nén được bundle single-file vào thư mục tạm (Event Log, .NET Runtime 1023). Chạy lại thì qua; runner không tự retry.
 
 ## Backlog từ owner — chưa implement
-Lỗi gặp khi dùng thật, owner ghi nhận ngày 2026-12-05. Chưa tái hiện, chưa sửa. Hành vi cần kiểm: `TESTING.md`, mục "Planned cases".
-
-### WCM-008 — Unified Link Router
-- Link Facebook, Messenger, Discord, YouTube, Zalo mở trong đúng app tương ứng; website không có app riêng mở trong Web tab.
-- Xử lý cả popup, same-window navigation và redirect hợp lệ.
-- Link Shopee/TikTok hiện làm Windows hiện bảng chọn ứng dụng ngoài. Ưu tiên fallback sang trang HTTPS an toàn.
-- Ràng buộc: không phá URI security của WCM-004; không phá OAuth hay session đăng nhập; chưa thêm TikTok thành app riêng.
+Lỗi gặp khi dùng thật, owner ghi nhận ngày 2026-12-05. Hành vi cần kiểm: `TESTING.md`, mục "Planned cases".
 
 ### WCM-009 — Download & Discord Stability
 - Owner báo tải file từ Discord hay bị reset.
@@ -148,7 +173,7 @@ Self-test trong app đo lại trên 10 process: 53–65 ms so với 0,3–0,4 ms
 Làm theo `RESOURCE-BENCHMARK.md`, mục "Benchmarks still needed": CPU idle/nền thật, độ trễ wake từ suspend/hibernate khi dùng thật, Discord đang call, YouTube phát nền, notification khi ẩn, Split View/Companion, tần suất "Slow resource telemetry" sau thay đổi.
 
 ## Hành vi cần biết
-- Popup từ app ghim chỉ mở `http`/`https`; popup bị chặn chỉ có log, chưa có thông báo UI.
+- Popup từ app ghim chỉ mở `http`/`https`. Popup không do người dùng yêu cầu chỉ có log.
 - Settings: thiếu `settings.json` nhưng còn `.bak` hợp lệ thì khôi phục. Muốn reset: đóng app rồi dời cả hai file đi.
 - Chỉ hỗ trợ một instance (mutex theo phiên đăng nhập Windows).
 - Self-test cố định mức pressure Normal; hành vi theo RAM thật không được tự kiểm ngoài các case policy.
@@ -161,9 +186,7 @@ Làm theo `RESOURCE-BENCHMARK.md`, mục "Benchmarks still needed": CPU idle/n�
 - Chưa có công cụ reset settings an toàn.
 - Quyết định có cho `mailto:`/`tel:` từ popup app ghim (qua hộp xác nhận) hay không.
 - `Ship-GitHub.ps1` dừng nếu inventory publish dưới 120 file.
-- Animation loading chuyên sâu: chưa xếp số task (số WCM-008 đã dùng cho Link Router).
-- Xem lại bảng màu cửa sổ update khi được phép sửa updater.
-- Kiểm tra 100/150/200% DPI và High Contrast trên máy phù hợp.
+- **WCM-010 (chưa làm):** rail ở cửa sổ rất thấp phải tới được mọi app, Settings và Split; cửa sổ Updates chưa đồng bộ theme (cần phép sửa updater); visual QA và DPI còn thiếu; animation loading nếu thật sự cần.
 - Updater Security: owner tạm hoãn.
 
 ## Lưu ý
@@ -173,4 +196,4 @@ Làm theo `RESOURCE-BENCHMARK.md`, mục "Benchmarks still needed": CPU idle/n�
 - Release workflow từ chối trùng tag `v2.60.11`: lần publish tới cần tăng version cùng lúc.
 
 ## Bước tiếp theo
-ChatGPT và owner review giao diện WCM-007. WCM-008 và WCM-009 chờ owner yêu cầu mới bắt đầu. Chỉ publish khi owner yêu cầu (cần tăng version).
+Làm WCM-009, sau đó dừng để ChatGPT và owner review (kể cả giao diện WCM-007). Chỉ publish khi owner yêu cầu (cần tăng version).

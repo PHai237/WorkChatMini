@@ -29,8 +29,9 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | Task | Read first | Then if needed |
 |---|---|---|
 | Startup, shutdown, tray, hotkey, keyboard, audio mute, restart | `MainWindow.xaml.cs`, `MainWindow.Shell.cs` | `App.xaml.cs` |
-| Site init, switching, popups, process failure, recovery | `MainWindow.WebViews.cs` | `MainWindow.Ui.cs` (`GetWebView`, site health) |
-| URI rules for popups and companion windows | `PageUriPolicy.cs` | `SelfTest/MainWindow.SelfTest.UriPolicy.cs`, `MainWindow.Browser.cs` (`Browser_NewWindowRequested`), `WorkChatCompanionWindow.cs` |
+| Site init, switching, process failure, recovery | `MainWindow.WebViews.cs` | `MainWindow.Ui.cs` (`GetWebView`, site health) |
+| Where a link or popup opens (see "Link routing") | `LinkRouter.cs` (rules), `MainWindow.LinkRouting.cs` | `MainWindow.Browser.Links.cs`, `MainWindow.Notice.cs`, `SelfTest/MainWindow.SelfTest.Links.cs` |
+| URI safety rules | `PageUriPolicy.cs` | `SelfTest/MainWindow.SelfTest.UriPolicy.cs`, `WorkChatCompanionWindow.cs` |
 | Rail context menu, Back/Reload, YouTube recents | `MainWindow.SiteNavigation.cs` | `YouTubeLinks.cs` |
 | Memory Saver, pressure, suspend, hibernate | `MainWindow.MemorySaver.cs`, `MainWindow.ResourceProfiles.cs` | `MainWindow.MemoryTrim.cs`, `ProcessMemoryTrimmer.cs` |
 | Smart Wake, opt-in Fast app switching (`FastAppSwitchingEnabled`, off by default), user-away | `MainWindow.SmartWake.cs`, `MainWindow.UserAway.cs` | `UserIdleDetector.cs`, `SelfTest/MainWindow.SelfTest.Resource.cs` |
@@ -39,7 +40,7 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | Chat notifications | `MainWindow.Notifications.cs` | `MainWindow.ChatAlertSettings.cs` |
 | Vencord | `MainWindow.Vencord.cs`, `VencordWebPackage.cs` | |
 | AdBlock | `MainWindow.AdBlock.cs`, `AdBlockImporter.cs` | `AdBlockNuisanceGuard.cs`, `MainWindow.AdBlock.NavigationGuard.cs` |
-| Web tabs | `MainWindow.Browser.cs` | `Browser.Navigation/Resource/Downloads/History/Reopen/Tools.cs`, `BrowserHistoryStore.cs`, `BrowserStyles.xaml` |
+| Web tabs | `MainWindow.Browser.cs` | `Browser.Links/Navigation/Resource/Downloads/History/Reopen/Tools.cs`, `BrowserHistoryStore.cs`, `BrowserStyles.xaml` |
 | Split view, companion windows | `MainWindow.SplitView.cs`, `MainWindow.Companion.cs` | `WorkChatCompanion*.cs`, `WorkChatSplitRatio.cs` |
 | Settings flyout (Control Center) | `MainWindow.SettingsFlyout.cs` (popup, pages, keyboard) | `MainWindow.SettingsRows.cs` (row templates), `WorkChatControls.xaml` |
 | Rail, responsive layout, zoom | `MainWindow.xaml`, `MainWindow.Ui.cs` | `WorkChatResponsiveLayout.cs`, `MainWindowStyles.xaml` |
@@ -51,6 +52,13 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | App update | `AppUpdateFeed.cs`, `AppUpdatePackage.cs`, `_Internal/Updater/Apply-WorkChatUpdate.ps1` (embedded resource) | `AppUpdateWindow.cs`, `MainWindow.Updates.cs` |
 | Tests (`docs/TESTING.md`) | `SelfTest/MainWindow.SelfTest.cs` (harness), `SelfTest/MainWindow.SelfTest.Support.cs` | group files and `MainWindow.SelfTest.Capture.cs` (screenshots) in `SelfTest/`, `_Internal/Updater/Run-WorkChatSelfTest.ps1`, `_Internal/Tools/Test-Release.ps1` |
 | VPN (WARP) | `MainWindow.Vpn.cs` | |
+
+## Link routing
+- Every view (pinned app, Web tab, companion) asks `LinkRouter.Decide`. A new entry point must use it too.
+- Only what the user did is moved: popups the user asked for, and clicked links. Scripts, server redirects inside app views, history, reload and addresses WorkChat itself loads stay put. In a Web tab a server redirect that continues a followed link may still reach an app.
+- Sign-in, consent and payment addresses and sized popups stay with the page that opened them.
+- Hosts are compared label by label (never by substring). File servers of the apps are not app pages.
+- Nothing is handed to the Windows shell. Only `mailto:` and `tel:` keep WebView2's confirmation; other program schemes are stopped, with an HTTPS fallback used only when an `intent:` link declares one.
 
 ## UI design system (Quiet Workspace)
 - Colours come only from the `Shell*` tokens in `WorkChatTheme.xaml`; code reads them with `ThemeBrush(key)`. SOURCE-CHECK rejects gradients in the theme and literal colours in the main XAML and `.cs` files. Exception: `AppUpdateWindow.cs` keeps its own palette.

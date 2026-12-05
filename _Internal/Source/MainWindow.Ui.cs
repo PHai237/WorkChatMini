@@ -153,6 +153,9 @@ public partial class MainWindow
 
     private void MarkSiteNavigationCompleted(MiniSite site, CoreWebView2NavigationCompletedEventArgs e, Uri? source)
     {
+        // A link WorkChat sent elsewhere is not a failed page and must not start a reload.
+        if (ConsumeHandledNavigation(GetWebView(site).CoreWebView2, e.NavigationId))
+            return;
         SiteHealthInfo health = _siteHealth[site];
         health.Host = source?.Host ?? health.Host;
         health.UpdatedAt = DateTimeOffset.Now;

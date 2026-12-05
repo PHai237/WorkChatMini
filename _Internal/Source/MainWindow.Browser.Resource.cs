@@ -22,7 +22,10 @@ public partial class MainWindow
         core.NewWindowRequested += BrowserCore_NewWindowRequested;
         core.LaunchingExternalUriScheme += BrowserCore_LaunchingExternalUriScheme;
         core.NavigationStarting += BrowserCore_NavigationStarting;
+        core.FrameNavigationStarting += BrowserCore_FrameNavigationStarting;
         core.NavigationCompleted += BrowserCore_NavigationCompleted;
+        core.ContentLoading += BrowserCore_ContentLoading;
+        core.WindowCloseRequested += BrowserCore_WindowCloseRequested;
         core.DocumentTitleChanged += BrowserCore_DocumentTitleChanged;
         core.DownloadStarting += BrowserCore_DownloadStarting;
         core.ProcessFailed += BrowserCore_ProcessFailed;
@@ -35,10 +38,14 @@ public partial class MainWindow
         core.NewWindowRequested -= BrowserCore_NewWindowRequested;
         core.LaunchingExternalUriScheme -= BrowserCore_LaunchingExternalUriScheme;
         core.NavigationStarting -= BrowserCore_NavigationStarting;
+        core.FrameNavigationStarting -= BrowserCore_FrameNavigationStarting;
         core.NavigationCompleted -= BrowserCore_NavigationCompleted;
+        core.ContentLoading -= BrowserCore_ContentLoading;
+        core.WindowCloseRequested -= BrowserCore_WindowCloseRequested;
         core.DocumentTitleChanged -= BrowserCore_DocumentTitleChanged;
         core.DownloadStarting -= BrowserCore_DownloadStarting;
         core.ProcessFailed -= BrowserCore_ProcessFailed;
+        ForgetLinkState(core);
     }
 
     private BrowserTabState? FindBrowserTabForCore(object? sender)
@@ -46,7 +53,7 @@ public partial class MainWindow
         if (sender is not CoreWebView2 core)
             return null;
 
-        foreach (BrowserTabState tab in _browserTabs)
+        foreach (BrowserTabState tab in _browserTabs.Concat(_linkCarriers))
         {
             if (tab.Closing || !tab.Initialized)
                 continue;
@@ -94,11 +101,13 @@ public partial class MainWindow
         BrowserTabState? tab = FindBrowserTabForCore(sender);
         AppLogger.Info(
             "BROWSER",
-            $"External URI requested | tab={tab?.Id ?? 0} | scheme={SafeUriScheme(e.Uri)} | userInitiated={e.IsUserInitiated} | origin={SafeHost(e.InitiatingOrigin)} | handling=native-default");
-        // Do not override Cancel. WebView2 keeps its native trust/user-gesture checks and, when
-        // appropriate, shows the standard external-app confirmation instead of WorkChat silently
-        // launching another application.
+            $"External URI requested | tab={tab?.Id ?? 0} | scheme={SafeUriScheme(e.Uri)} | userInitiated={e.IsUserInitiated} | origin={SafeHost(e.InitiatingOrigin)}");
+        if (sender is CoreWebView2 core)
+            HandleExternalSchemeLaunch(LinkSurface.WebTab, core, e);
     }
+
+    private void BrowserCore_FrameNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e) =>
+        HandleFrameNavigation(LinkSurface.WebTab, sender, e);
 
     private void BrowserCore_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
@@ -550,7 +559,7 @@ public partial class MainWindow
     private void DisposeBrowserTabs()
     {
         _browserPersistTimer?.Stop();
-        foreach (BrowserTabState tab in _browserTabs.ToArray())
+        foreach (BrowserTabState tab in _browserTabs.Concat(_linkCarriers).ToArray())
         {
             tab.Closing = true;
             try
@@ -562,6 +571,7 @@ public partial class MainWindow
             catch { }
         }
         _browserTabs.Clear();
+        _linkCarriers.Clear();
         _activeBrowserTab = null;
         DisposeBrowserHistory();
         try { BrowserFallbackWebView.Dispose(); } catch { }

@@ -60,25 +60,28 @@ public partial class MainWindow
         foreach (string value in pageContent) Expect(value, PageUriKind.PageContent);
         foreach (string value in external) Expect(value, PageUriKind.ExternalApp);
 
-        // Web popups from pinned apps, including sign-in addresses, keep their destination.
-        (string Uri, MiniSite Site)[] routes =
+        // Web popups from app views: app pages reach their app, sign-in steps stay linked to the
+        // page that opened them, and look-alike hosts are ordinary websites.
+        (string Uri, LinkAction Action, LinkApp App)[] routes =
         {
-            ("https://www.messenger.com/groupcall/probe", MiniSite.Messenger),
-            ("https://m.facebook.com/dialog/oauth?client_id=0", MiniSite.Facebook),
-            ("https://fb.com/probe", MiniSite.Facebook),
-            ("https://youtu.be/probe", MiniSite.YouTube),
-            ("https://www.youtube.com/watch?v=probe", MiniSite.YouTube),
-            ("https://discord.com/oauth2/authorize?client_id=0", MiniSite.Discord),
-            ("https://chat.zalo.me/", MiniSite.Zalo),
-            ("https://accounts.google.com/o/oauth2/v2/auth?client_id=0", MiniSite.Web),
-            ("https://messenger.com.example.test/", MiniSite.Web),
-            ("https://notfacebook.com/", MiniSite.Web),
-            ("https://discord.com@example.test/", MiniSite.Web)
+            ("https://www.messenger.com/groupcall/probe", LinkAction.OpenInApp, LinkApp.Messenger),
+            ("https://fb.com/probe", LinkAction.OpenInApp, LinkApp.Facebook),
+            ("https://youtu.be/probe", LinkAction.OpenInApp, LinkApp.YouTube),
+            ("https://www.youtube.com/watch?v=probe", LinkAction.OpenInApp, LinkApp.YouTube),
+            ("https://chat.zalo.me/", LinkAction.OpenInApp, LinkApp.Zalo),
+            ("https://m.facebook.com/dialog/oauth?client_id=0", LinkAction.PopupTab, LinkApp.None),
+            ("https://discord.com/oauth2/authorize?client_id=0", LinkAction.PopupTab, LinkApp.None),
+            ("https://accounts.google.com/o/oauth2/v2/auth?client_id=0", LinkAction.PopupTab, LinkApp.None),
+            ("https://messenger.com.example.test/", LinkAction.OpenInWeb, LinkApp.None),
+            ("https://notfacebook.com/", LinkAction.OpenInWeb, LinkApp.None),
+            ("https://discord.com@example.test/", LinkAction.OpenInWeb, LinkApp.None)
         };
-        foreach ((string uri, MiniSite site) in routes)
+        foreach ((string uri, LinkAction action, LinkApp app) in routes)
         {
-            if (!PageUriPolicy.IsWeb(uri) || PinnedPopupDestination(uri) != site)
-                throw new InvalidOperationException($"Pinned popup route changed: {uri}");
+            LinkDecision decision = LinkRouter.Decide(new LinkRequest(
+                LinkSurface.PinnedApp, LinkApp.None, null, uri, Popup: true, UserInitiated: true));
+            if (!PageUriPolicy.IsWeb(uri) || decision != new LinkDecision(action, app))
+                throw new InvalidOperationException($"App popup route changed: {uri} -> {decision.Action}/{decision.Destination}");
         }
         return Task.CompletedTask;
     }

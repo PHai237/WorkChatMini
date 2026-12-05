@@ -25,6 +25,15 @@ public partial class MainWindow
         public bool RecoveryPending { get; set; }
         public bool RecoveryNeedsRecreate { get; set; }
         public int ActiveDownloadCount { get; set; }
+        // Link bookkeeping: tabs a link or a page opened, and redirects that may still belong to an app.
+        public bool OpenedForLink { get; set; }
+        public bool OpenedByPage { get; set; }
+        public bool HasShownPage { get; set; }
+        public bool RevealWhenShown { get; set; }
+        public MiniSite? ReturnSite { get; set; }
+        public bool FollowNextNavigation { get; set; }
+        public ulong? FollowedNavigationId { get; set; }
+        public string? FollowStartUrl { get; set; }
         public string? HostRequestedNavigationUrl { get; set; }
         public DateTimeOffset HostRequestedNavigationExpiresUtc { get; set; }
         public bool PermitNextHostNavigation { get; set; }
@@ -62,12 +71,34 @@ public partial class MainWindow
             return;
         }
 
+        RestoreBrowserTabSlots();
+        ShowSiteLoadingOverlay(MiniSite.Web, LoadingTextForSite(MiniSite.Web), force: true);
+
+        if (!_activeBrowserTab!.IsBlank)
+            await EnsureBrowserTabInitializedAsync(_activeBrowserTab);
+
+        foreach (BrowserTabState candidate in _browserTabs)
+            candidate.WebView.Visibility = candidate == _activeBrowserTab && !candidate.IsBlank
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+        UpdateBrowserTabStrip();
+        UpdateBrowserNavigationUi();
+        UpdateBrowserNewTabOverlay();
+        UpdateBrowserHealth("Ready", null);
+        AppLogger.Info("BROWSER", $"Browser surface initialized | tabs={_browserTabs.Count} | activeIndex={_browserTabs.IndexOf(_activeBrowserTab)} | activeBlank={_activeBrowserTab.IsBlank}");
+    }
+
+    // Brings the saved tabs back as metadata only. No view is created until a tab is shown, and a
+    // link opened before Web was ever visited is added next to the saved tabs, never over them.
+    private void RestoreBrowserTabSlots()
+    {
+        if (_browserInitialized)
+            return;
         if (_webEnvironment is null)
             throw new InvalidOperationException("WebView2 environment is not ready.");
 
         _browserInitialized = true;
-        ShowSiteLoadingOverlay(MiniSite.Web, LoadingTextForSite(MiniSite.Web), force: true);
-
         IReadOnlyList<string> restored = _settings.BrowserTabUrls.Count > 0
             ? _settings.BrowserTabUrls.Take(MaxBrowserTabs).ToArray()
             : new[] { "about:blank" };
@@ -81,22 +112,7 @@ public partial class MainWindow
         if (_browserTabs.Count == 0)
             CreateBrowserTabState("about:blank");
 
-        int index = Math.Clamp(_settings.BrowserActiveTabIndex, 0, _browserTabs.Count - 1);
-        _activeBrowserTab = _browserTabs[index];
-
-        if (!_activeBrowserTab.IsBlank)
-            await EnsureBrowserTabInitializedAsync(_activeBrowserTab);
-
-        foreach (BrowserTabState candidate in _browserTabs)
-            candidate.WebView.Visibility = candidate == _activeBrowserTab && !candidate.IsBlank
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-
-        UpdateBrowserTabStrip();
-        UpdateBrowserNavigationUi();
-        UpdateBrowserNewTabOverlay();
-        UpdateBrowserHealth("Ready", null);
-        AppLogger.Info("BROWSER", $"Browser surface initialized | tabs={_browserTabs.Count} | activeIndex={index} | activeBlank={_activeBrowserTab.IsBlank}");
+        _activeBrowserTab = _browserTabs[Math.Clamp(_settings.BrowserActiveTabIndex, 0, _browserTabs.Count - 1)];
     }
 
     private BrowserTabState CreateBrowserTabState(string? url, bool pinned = false)
@@ -210,6 +226,7 @@ public partial class MainWindow
         ConfigureBrowserDownloadExperience(core);
         AttachBrowserCoreHandlers(core);
         core.IsMuted = !_settings.BackgroundAudioEnabled;
+        _selfTestCoreSetup?.Invoke(core);
 
         bool restoringFromHibernation = tab.Hibernated;
         tab.Initialized = true;
@@ -367,14 +384,15 @@ public partial class MainWindow
         await ActivateBrowserTabAsync(reopened);
     }
 
-    private async Task CloseBrowserTabAsync(BrowserTabState tab)
+    private async Task CloseBrowserTabAsync(BrowserTabState tab, bool remember = true)
     {
         int oldIndex = _browserTabs.IndexOf(tab);
         if (oldIndex < 0 || tab.Closing)
             return;
 
         var closeTimer = System.Diagnostics.Stopwatch.StartNew();
-        RememberClosedBrowserTab(tab);
+        if (remember)
+            RememberClosedBrowserTab(tab);
         tab.Closing = true;
         tab.RecoveryPending = false;
         bool wasActive = tab == _activeBrowserTab;
@@ -603,11 +621,18 @@ public partial class MainWindow
         if (tab.Closing)
             return;
 
+        // An address WorkChat itself asked for (address bar, bookmark, restore) is not a followed link.
+        // WebView2 reports those as user initiated too.
+        bool ownAddress = tab.HostRequestedNavigationExpiresUtc >= DateTimeOffset.UtcNow &&
+            UrlsEquivalent(tab.HostRequestedNavigationUrl, e.Uri);
         bool hostRequested = ConsumeBrowserNavigationPermit(tab, e.Uri);
         if (AdBlockNuisanceGuard.ShouldSuppressAutoNavigation(
                 e.Uri, _settings.SelectedAdBlocker, e.IsUserInitiated, hostRequested))
         {
-            e.Cancel = true;
+            if (tab.WebView.CoreWebView2 is { } blocked)
+                StopNavigation(blocked, e);
+            else
+                e.Cancel = true;
             tab.NavigationInProgress = false;
             LogAdBlockAutoPageSuppressed("Web", e.Uri, e.IsUserInitiated, hostRequested);
             if (tab == _activeBrowserTab)
@@ -617,6 +642,11 @@ public partial class MainWindow
             }
             return;
         }
+
+        // A link that belongs elsewhere leaves this tab exactly as it was.
+        if (tab.WebView.CoreWebView2 is { } core &&
+            TryRouteNavigation(LinkSurface.WebTab, MiniSite.Web, core, tab, e, ownAddress))
+            return;
 
         tab.NavigationInProgress = true;
         tab.Url = e.Uri ?? tab.Url;
@@ -634,7 +664,7 @@ public partial class MainWindow
 
     private void Browser_NavigationCompleted(BrowserTabState tab, CoreWebView2NavigationCompletedEventArgs e)
     {
-        if (tab.Closing)
+        if (tab.Closing || ConsumeHandledNavigation(tab.WebView.CoreWebView2, e.NavigationId))
             return;
 
         tab.NavigationInProgress = false;
@@ -674,125 +704,6 @@ public partial class MainWindow
         // another visit every time a page changes its unread-count title.
         UpdateBrowserHistoryTitle(tab);
         RefreshBrowserTabVisual(tab);
-    }
-
-    private async void Browser_NewWindowRequested(BrowserTabState source, CoreWebView2NewWindowRequestedEventArgs e)
-    {
-        if (AdBlockNuisanceGuard.IsKnownNuisancePage(e.Uri))
-        {
-            e.Handled = true;
-            LogAdBlockAutoPageSuppressed("WebPopup", e.Uri, e.IsUserInitiated, hostRequested: false);
-            return;
-        }
-        if (source.Closing)
-        {
-            e.Handled = true;
-            return;
-        }
-
-        string uri = e.Uri ?? string.Empty;
-
-        // WebView2 intentionally leaves popup blocking to the host. Match normal browser
-        // expectations by accepting user-clicked popups while suppressing script/ad popups.
-        if (!e.IsUserInitiated)
-        {
-            e.Handled = true;
-            AppLogger.Info("BROWSER", $"Popup blocked | tab={source.Id} | host={SafeHost(uri)} | userInitiated=false");
-            return;
-        }
-
-        if (PageUriPolicy.Classify(uri) is not (PageUriKind.Web or PageUriKind.PageContent))
-        {
-            // App links go through the existing CoreWebView2 so the runtime's
-            // LaunchingExternalUriScheme flow can apply its native safety/prompt behavior.
-            e.Handled = true;
-            try
-            {
-                bool handedOver = PageUriPolicy.TryHandToWebView2(uri, target => source.WebView.CoreWebView2?.Navigate(target));
-                AppLogger.Info(
-                    "BROWSER",
-                    $"{(handedOver ? "Popup external URI routed to native handler" : "Popup blocked by URI policy")} | tab={source.Id} | scheme={SafeUriScheme(uri)} | userInitiated={e.IsUserInitiated}");
-            }
-            catch (Exception ex)
-            {
-                AppLogger.Warn("BROWSER", $"External popup routing failed | tab={source.Id} | scheme={SafeUriScheme(uri)} | {ex.Message}");
-            }
-            return;
-        }
-
-        CoreWebView2Deferral deferral = e.GetDeferral();
-        BrowserTabState? popupTab = null;
-        bool popupAttached = false;
-        try
-        {
-            e.Handled = true;
-            if (_browserTabs.Count < MaxBrowserTabs)
-            {
-                popupTab = CreateBrowserTabState(uri);
-                // about:blank is intentionally normalized to an empty URL for ordinary new tabs.
-                // A real window.open("about:blank") is different: it needs a live controller so
-                // the opener can write/navigate the child window. Mark it as browser content here
-                // so activation shows the WebView instead of the lightweight new-tab overlay.
-                if (popupTab.IsBlank)
-                {
-                    popupTab.Url = uri;
-                    popupTab.Title = BrowserTitleFromUrl(uri);
-                }
-                UpdateBrowserTabStrip();
-
-                Task initialization = InitializeBrowserTabCoreAsync(popupTab, navigate: false);
-                popupTab.InitializationTask = initialization;
-                try
-                {
-                    await initialization;
-                }
-                finally
-                {
-                    if (ReferenceEquals(popupTab.InitializationTask, initialization))
-                        popupTab.InitializationTask = null;
-                }
-
-                CoreWebView2? popupCore = popupTab.Initialized ? popupTab.WebView.CoreWebView2 : null;
-                if (popupCore is null)
-                    throw new InvalidOperationException("Popup WebView2 controller did not initialize.");
-
-                // Preserve real window.open semantics (WindowProxy/opener relationship) instead
-                // of merely navigating a normal tab to e.Uri.
-                e.NewWindow = popupCore;
-                e.Handled = true;
-                popupAttached = true;
-                await ActivateBrowserTabAsync(popupTab);
-                QueuePersistBrowserTabs();
-                AppLogger.Info(
-                    "BROWSER",
-                    $"Popup attached to WorkChat tab | tab={popupTab.Id} | host={SafeHost(uri)} | userInitiated={e.IsUserInitiated}");
-            }
-            else if (!source.Closing)
-            {
-                // With all five slots occupied there is nowhere to host a second CoreWebView2.
-                // Reuse the source tab rather than creating a separate unmanaged Edge window.
-                source.LastUsedAt = DateTimeOffset.UtcNow;
-                source.WebView.CoreWebView2?.Navigate(uri);
-                AppLogger.Info("BROWSER", $"Popup reused current tab because max tabs reached | tab={source.Id} | host={SafeHost(uri)}");
-            }
-        }
-        catch (Exception ex)
-        {
-            if (!popupAttached && popupTab is not null && _browserTabs.Remove(popupTab))
-            {
-                popupTab.Closing = true;
-                BrowserWebViewHost.Children.Remove(popupTab.WebView);
-                try { popupTab.WebView.Dispose(); } catch { }
-                UpdateBrowserTabStrip();
-                UpdateBrowserNavigationUi();
-                UpdateBrowserNewTabOverlay();
-            }
-            AppLogger.Warn("BROWSER", $"Popup handling failed | tab={source.Id} | host={SafeHost(uri)} | {ex.Message}");
-        }
-        finally
-        {
-            deferral.Complete();
-        }
     }
 
     private void UpdateBrowserNavigationUi()

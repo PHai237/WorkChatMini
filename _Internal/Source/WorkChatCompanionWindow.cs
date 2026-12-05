@@ -102,6 +102,18 @@ internal sealed class WorkChatCompanionWindow : Window
 
     internal event EventHandler? BrowserReady;
 
+    // The main window attaches link and download handling before the first page loads.
+    internal event Action<CoreWebView2>? CoreCreated;
+
+    internal event Action<CoreWebView2, CoreWebView2NewWindowRequestedEventArgs>? PopupRequested;
+
+    internal void ShowStatus(string message)
+    {
+        if (_closed) return;
+        _status.Text = message;
+        _status.ToolTip = message;
+    }
+
     internal async Task InitializeAsync()
     {
         var timer = Stopwatch.StartNew();
@@ -129,18 +141,11 @@ internal sealed class WorkChatCompanionWindow : Window
             };
             core.NewWindowRequested += (_, e) =>
             {
+                // Handled first: WebView2 must never open an unmanaged window of its own.
                 e.Handled = true;
-                if (!_closed && WorkChatCompanionPolicy.IsSafeWebNavigation(e.Uri))
-                {
-                    // Avoid calling WebView2 navigation synchronously in its
-                    // NewWindowRequested callback (browser-process reentrancy).
-                    string target = e.Uri;
-                    _ = Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        if (!_closed) core.Navigate(target);
-                    }), System.Windows.Threading.DispatcherPriority.Background);
-                }
+                if (!_closed) PopupRequested?.Invoke(core, e);
             };
+            CoreCreated?.Invoke(core);
             _view.Source = _home;
             // WebView is initialized AFTER the window becomes active; its initial
             // mute state is supplied by the host in the completion callback.

@@ -41,8 +41,11 @@ records which control held the focus; the test window must be the active window 
 Exit code: 0 passed, 1 at least one FAIL, 2 BLOCKED without FAIL. The report summary line keeps the
 `PASS / FAIL / WARN` form for older installed runners; WARN counts BLOCKED cases.
 
-A Quick or Full run without `--case` fails unless the data safety, security, hover and call
-protection cases listed in `Run-WorkChatSelfTest.ps1` all report PASS.
+A Quick or Full run without `--case` fails unless the data safety, security, link routing, hover
+and call protection cases listed in `Run-WorkChatSelfTest.ps1` all report PASS.
+
+In PowerShell a list of ids needs inner quotes, or the batch file splits it at the commas:
+`--case '"links.rules,links.web-tabs"'`.
 
 ## Groups
 
@@ -58,6 +61,7 @@ Source: `_Internal/Source/SelfTest/`. The id prefix is the group.
 | `data.` | settings recovery, damaged history, benchmark privacy, data of retired features | `MainWindow.SelfTest.DataSecurity.cs` |
 | `security.` | URI policy, popups, alert origins, Vencord manifest, update feed | `MainWindow.SelfTest.DataSecurity.cs` |
 | `e2e.` | short user journeys | `MainWindow.SelfTest.DataSecurity.cs` |
+| `links.` | link routing between app views, Web tabs and companion windows, sign-in popups, other-program links, tab limit | `MainWindow.SelfTest.Links.cs` |
 
 ## Adding a case
 
@@ -69,23 +73,18 @@ Source: `_Internal/Source/SelfTest/`. The id prefix is the group.
 - Do not depend on free RAM (memory pressure is pinned), on the internet or on a signed-in account.
 - Use `SelfTestSkipException` or `SelfTestBlockedException` instead of passing without a check.
 
+## Link fixtures
+
+The `links.` cases answer every HTTPS request from memory inside the test process, so app addresses
+are routed without reaching the internet. Custom schemes used there are made up; no case gives
+Windows an address it could open with another program. The launch confirmation that WebView2 raises
+for a frame could not be produced offline, so only the earlier frame navigation is exercised.
+
 ## Planned cases (not implemented)
 
-Behaviour wanted from two backlog tasks. None of these cases exists yet: nothing below runs, and
+Behaviour wanted from a backlog task. None of these cases exists yet: nothing below runs, and
 nothing below may be reported as PASS. When written they follow "Adding a case"; checks that need a
 real site or account stay manual.
-
-### Link routing (WCM-008)
-
-- Facebook, Messenger, Discord, YouTube and Zalo links reach their own app, look-alike hosts do not,
-  and any other website reaches a Web tab.
-- A popup, a same-window navigation and a valid redirect to the same address end in the same place,
-  without bouncing between views.
-- A sign-in (OAuth) flow stays in the view that started it and keeps the session.
-- A page that tries to open an external application falls back to a safe HTTPS page when one exists,
-  without Windows showing an application chooser.
-- The existing `security.` URI cases keep passing unchanged.
-- Manual: real Shopee and TikTok links, real sign-in.
 
 ### Downloads and Discord stability (WCM-009)
 
@@ -102,6 +101,8 @@ real site or account stay manual.
 - Manual: a real Discord file download, with Vencord on and off, and during a call.
 
 ## Not covered by automation
+
+Link routing on real sites (Shopee and TikTok links, real sign-in) also needs a person.
 
 Needs a person, and is listed again by `--release` as NOT RUN: sign-in on a real profile, chat
 alerts while hidden, Discord calls, YouTube background audio, Vencord toggling, visual checks at

@@ -1,3 +1,4 @@
+using Microsoft.Web.WebView2.Core;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,6 +14,7 @@ public partial class MainWindow
     // WebView2 inside WorkChat untouched, so active playback/calls cannot be
     // broken by a cross-HWND reparent. Maximum two to bound extra RAM use.
     private readonly Dictionary<MiniSite, WorkChatCompanionWindow> _companions = new();
+    private readonly Dictionary<CoreWebView2, WorkChatCompanionWindow> _companionCores = new();
     private bool HasActiveCompanion => _companions.Values.Any(w => w.IsActive);
     private MiniSite? _dragCompanionSite;
     private WpfPoint _dragCompanionStart;
@@ -118,7 +120,7 @@ public partial class MainWindow
                 "WorkChat · Companion windows", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        var companion = new WorkChatCompanionWindow(site.ToString(), home, _webEnvironment, (Style)FindResource("UtilityIconButtonStyle"));
+        WorkChatCompanionWindow companion = CreateCompanion(site, home);
         _companions.Add(site, companion);
         companion.Activated += (_, _) => UpdateAudioState();
         companion.Deactivated += (_, _) => UpdateAudioState();
@@ -150,6 +152,34 @@ public partial class MainWindow
             AppLogger.Error("COMPANION", $"Window open failed | site={site}", ex);
             try { companion.Close(); } catch { }
         }
+    }
+
+    // A companion window with link handling attached; it is not shown or counted yet.
+    private WorkChatCompanionWindow CreateCompanion(MiniSite site, Uri home)
+    {
+        var companion = new WorkChatCompanionWindow(site.ToString(), home,
+            _webEnvironment ?? throw new InvalidOperationException("WebView2 environment is not ready."),
+            (Style)FindResource("UtilityIconButtonStyle"));
+        CoreWebView2? wired = null;
+        companion.CoreCreated += core =>
+        {
+            wired = core;
+            _companionCores[core] = companion;
+            core.NavigationStarting += (_, e) => TryRouteNavigation(LinkSurface.Companion, site, core, null, e);
+            core.NavigationCompleted += (_, e) => ConsumeHandledNavigation(core, e.NavigationId);
+            core.LaunchingExternalUriScheme += (_, e) => HandleExternalSchemeLaunch(LinkSurface.Companion, core, e);
+            core.FrameNavigationStarting += (sender, e) => HandleFrameNavigation(LinkSurface.Companion, sender, e);
+            _selfTestCoreSetup?.Invoke(core);
+        };
+        companion.PopupRequested += (core, e) => HandleAppPopup(LinkSurface.Companion, site, core, e);
+        companion.Closed += (_, _) =>
+        {
+            if (wired is null)
+                return;
+            _companionCores.Remove(wired);
+            ForgetLinkState(wired);
+        };
+        return companion;
     }
 
     private void CloseCompanionWindows()
