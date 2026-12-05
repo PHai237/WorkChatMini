@@ -25,7 +25,7 @@ public partial class MainWindow
             foreach (int id in ids)
             {
                 if (!TryReadWithProcessClass(id, out ProcessCounterSample reference) ||
-                    !ProcessCounters.TryRead(id, out ProcessCounterSample native))
+                    ProcessCounters.Read(id, out ProcessCounterSample native) != ProcessReadStatus.Ok)
                     continue; // A WebView process may exit while the test runs.
                 compared++;
                 nativeTotal += native.PrivateBytes;
@@ -41,22 +41,22 @@ public partial class MainWindow
                 throw new InvalidOperationException(
                     $"Private bytes disagree: processes={compared}, native={nativeTotal}, reference={referenceTotal}.");
 
-            double nativeMs = MedianMilliseconds(15, () => { foreach (int id in ids) ProcessCounters.TryRead(id, out _); });
+            double nativeMs = MedianMilliseconds(15, () => { foreach (int id in ids) ProcessCounters.Read(id, out _); });
             double referenceMs = MedianMilliseconds(5, () => { foreach (int id in ids) TryReadWithProcessClass(id, out _); });
             if (nativeMs * 5 > referenceMs)
                 throw new InvalidOperationException($"Counter capture is not cheaper: {nativeMs:0.00} ms vs {referenceMs:0.00} ms.");
             _processCounterDetails = FormattableString.Invariant(
                 $"processes={ids.Length}; captureMedianMs={nativeMs:0.00}; processClassMedianMs={referenceMs:0.00}");
 
-            if (ProcessCounters.TryRead(int.MaxValue, out _))
-                throw new InvalidOperationException("A process id that cannot exist returned counters.");
+            if (ProcessCounters.Read(int.MaxValue, out _) != ProcessReadStatus.Exited)
+                throw new InvalidOperationException("A process id that cannot exist must read as exited.");
             using Process exited = Process.Start(new ProcessStartInfo(
                 Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c exit") { UseShellExecute = false, CreateNoWindow = true })
                 ?? throw new InvalidOperationException("Probe process did not start.");
             exited.WaitForExit(5000);
             // The Process object still holds a handle, so the id still resolves.
-            if (!exited.HasExited || ProcessCounters.TryRead(exited.Id, out _))
-                throw new InvalidOperationException("An exited process was reported as live.");
+            if (!exited.HasExited || ProcessCounters.Read(exited.Id, out _) != ProcessReadStatus.Exited)
+                throw new InvalidOperationException("An exited process was not reported as exited.");
         });
     }
 

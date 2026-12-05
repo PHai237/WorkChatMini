@@ -406,6 +406,9 @@ public partial class MainWindow
             await RunCase("Process counters: same numbers, cheaper capture", VerifyProcessCountersSelfTest,
                 () => _processCounterDetails);
 
+            await RunCase("Unmeasured processes never lower totals or pressure", VerifyUnmeasuredProcessSelfTest,
+                () => _unreadableProcessDetails);
+
             await RunCase("Adaptive sleeping sync backoff", () =>
             {
                 const MiniSite site = MiniSite.Discord;
@@ -729,6 +732,8 @@ public partial class MainWindow
             });
 
             await RunCase("UI heartbeat disarmed while hidden or minimised", VerifyIdleHeartbeatSelfTest);
+            // Attaches the hover handlers, so it runs after the cases that do not expect them.
+            await RunCase("Hover never creates an app unless opted in", VerifyHoverPrewarmSelfTest);
 
             await RunCase("Retired Reading Hub: no surface, old data untouched",
                 () => VerifyRetiredReadingHubSelfTest(retiredReadingData));

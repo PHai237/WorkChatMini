@@ -151,6 +151,11 @@ if ($shellUi -notmatch 'if \(site == MiniSite\.Story\)' -or
 if ($shellWake -notmatch '_memoryPressureLevel != MemoryPressureLevel\.Normal') {
     $errors.Add('Passive Smart Wake must respect memory pressure.')
 }
+if ($shellWake -notmatch 'private bool ShouldPrewarmOnIntent\(MiniSite site\)\s*=>\s*_settings\.FastAppSwitchingEnabled' -or
+    [regex]::Matches($shellWake, 'StartIntentPrewarmAsync\(site').Count -ne
+        [regex]::Matches($shellWake, 'ShouldPrewarmOnIntent\(site(\.Value)?\)\)\s*_ = StartIntentPrewarmAsync').Count) {
+    $errors.Add('Hover and press may only create an app through the opt-in Fast app switching check.')
+}
 
 # 2.51 pixel rail: avoid a second top toolbar and accidental replacement of
 # the user's custom PNG art by vector glyphs. Keep these layout checks simple;
@@ -433,10 +438,15 @@ if ($historyBody -notmatch 'preserveDamagedFile' -or
 # whole machine for each memory lookup), and the UI heartbeat sleeps while the window is hidden.
 $telemetryBody = [IO.File]::ReadAllText((Join-Path $source 'ResourceTelemetry.cs'))
 $heartbeatBody = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.Performance.cs'))
-if ($telemetryBody -notmatch 'ProcessCounters\.TryRead' -or
+if ($telemetryBody -notmatch 'ProcessCounters\.Read' -or
     $telemetryBody -match 'Process\.GetProcessById|PrivateMemorySize64|WorkingSet64' -or
     $testCaseSource -notmatch 'VerifyProcessCountersSelfTest') {
     $errors.Add('Resource sampling must use ProcessCounters and keep its equivalence self-test.')
+}
+if ($telemetryBody -notmatch 'UnmeasuredProcessCount' -or
+    $testCaseSource -notmatch 'VerifyUnmeasuredProcessSelfTest' -or
+    $testCaseSource -notmatch 'VerifyHoverPrewarmSelfTest') {
+    $errors.Add('Incomplete resource samples must stay marked, with the counter and hover self-tests.')
 }
 if ($heartbeatBody -notmatch '_uiHeartbeatTimer\?\.SetRunning\(IsWindowPresented\)' -or
     $heartbeatBody -match 'new System\.Threading\.Timer' -or

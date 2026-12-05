@@ -346,6 +346,8 @@ public partial class MainWindow
                     value => { BackgroundAudioButton_Click(this, new RoutedEventArgs());
                         Dispatcher.BeginInvoke(new Action(() => ShowSettingsPage("playback"))); });
                 SettingsSection("PERFORMANCE");
+                SettingsSwitch("Fast app switching", _settings.FastAppSwitchingEnabled, SetFastAppSwitching);
+                SettingsHint("Loads an app when you point at its icon. Uses more RAM.");
                 if (_activeSite is MiniSite.YouTube or MiniSite.Web)
                     SettingsHint("Resource policy is managed automatically for this app.");
                 else SettingsAction("Resource policy", () => ShowSettingsPage("resource"), next: true,
@@ -488,7 +490,7 @@ public partial class MainWindow
         "Chat alerts" => "\uE7F4", "Zoom" => "\uE71E", "Playback" => "\uE768",
         "Window" => "\uE73F", "Tools" => "\uE90F", "Updates" => "\uE896",
         "Exit" => "\uE7E8", "Size" => "\uE740", "Position" => "\uE81D",
-        "Background audio" => "\uE8D6", "Always on top" => "\uE840",
+        "Background audio" => "\uE8D6", "Always on top" => "\uE840", "Fast app switching" => "\uE945",
         "Resource policy" => "\uE9CE", "VPN" => "\uE774", "Health" => "\uE9D9",
         "Ad blocker" => "\uE7BA", "Keyboard shortcuts" => "\uE765",
         "Discord + Vencord" or "Enable Vencord" or "Disable Vencord" => "\uE7FC",

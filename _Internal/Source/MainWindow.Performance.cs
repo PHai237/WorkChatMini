@@ -89,7 +89,7 @@ public partial class MainWindow
         ResourceSnapshot? snapshot = _lastResourceSnapshot;
         string memory = snapshot is null
             ? "unknown"
-            : $"{snapshot.AppPrivateMiB:0}MiB/{snapshot.SystemAvailableGiB:0.0}GiB-free";
+            : $"{(snapshot.IsComplete ? string.Empty : ">=")}{snapshot.AppPrivateMiB:0}MiB/{snapshot.SystemAvailableGiB:0.0}GiB-free";
 
         AppLogger.Warn(
             "PERF",
@@ -136,6 +136,8 @@ public partial class MainWindow
         foreach (ResourceProcessSample sample in snapshot.ProcessSamples)
         {
             alive.Add(sample.ProcessId);
+            if (sample.TotalProcessorTimeTicks < 0)
+                continue;
             if (!_cpuBaselines.TryGetValue(sample.ProcessId, out CpuProcessBaseline? baseline) || baseline is null)
             {
                 _cpuBaselines[sample.ProcessId] = new CpuProcessBaseline

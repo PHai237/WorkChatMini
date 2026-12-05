@@ -36,6 +36,14 @@ internal static class ResourceBenchmarkSelfTest
                 "awake", "unloaded", "suspended", "awake", "unloaded",
                 1, 0, 0, 1, true, false, false, true, true, true);
             recorder.Record(snapshot, state);
+            recorder.Record(new ResourceSnapshot
+            {
+                CapturedTimestamp = Stopwatch.GetTimestamp(),
+                AppPrivateBytes = 111 * 1048576L,
+                HostPrivateBytes = 62 * 1048576L,
+                HostProcessorTimeTicks = 10 * TimeSpan.TicksPerSecond,
+                UnmeasuredProcessCount = 3
+            }, state);
             recorder.RecordEvent("TAB-HIBERNATE");
             recorder.RecordEvent("https://private.example/secret"); // must not be exported
             await recorder.StopAsync();
@@ -50,6 +58,10 @@ internal static class ResourceBenchmarkSelfTest
                 !eventsContent.Contains(",\"TAB-HIBERNATE\"", StringComparison.Ordinal) ||
                 (summaryContent + processesContent + eventsContent).Contains("private.example", StringComparison.Ordinal))
                 throw new InvalidOperationException("Resource CSV schema or data-minimization policy regressed.");
+            string partial = summaryContent.Split('\n', StringSplitOptions.RemoveEmptyEntries)[^1].TrimEnd('\r');
+            if (summaryContent.Contains(",111,", StringComparison.Ordinal) ||
+                !partial.Contains(",1,,,,,62,", StringComparison.Ordinal) || !partial.EndsWith(",3", StringComparison.Ordinal))
+                throw new InvalidOperationException("An incomplete sample was exported as a full memory total.");
         }
         finally
         {

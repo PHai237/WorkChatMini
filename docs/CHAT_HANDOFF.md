@@ -1,10 +1,10 @@
 # CHAT HANDOFF — WorkChat Mini
 
-Cập nhật: 2026-12-05, sau WCM-006.
+Cập nhật: 2026-12-05, sau WCM-006.1.
 
 ## Checkpoint
 - Version 2.60.11. `main` = `origin/main` = `bf1b2390` (tag local `wcm-002/baseline`).
-- Branch local `wcm-006-performance`, tách từ `b837ba9` (branch `wcm-005-remove-reading-hub`). Các branch `wcm-002` → `wcm-005` giữ nguyên. **Chưa push branch nào.**
+- Branch local `wcm-006.1-resource-efficiency`, tách từ `14cae7f` (branch `wcm-006-performance`). Các branch `wcm-002` → `wcm-006` giữ nguyên. **Chưa push branch nào.**
 - Working copy chính thức: thư mục Git `WorkChatMini-git`. Thư mục giải nén cũ `Workchat` chỉ để tham chiếu.
 - Thư mục nào đọc, bỏ qua, là generated hay riêng tư: xem `CODEBASE_MAP.md`, mục "Folders: what to read".
 - Backlog, bằng chứng, audit và archive: `../WorkChatMini-private/` (máy owner, ngoài repo). Không chép vào repo.
@@ -17,15 +17,42 @@ Cập nhật: 2026-12-05, sau WCM-006.
 - Reading Hub và AI Story đã retired. Dữ liệu cũ trên máy người dùng (`Reading\`, `AI\`) không được mở, sửa hay xoá.
 - File retired ngoài `_Internal/Source` phải ghi đúng đường dẫn vào `_Internal/Tools/retired-paths.txt`; không thêm cơ chế xoá theo folder hay wildcard.
 - Đọc bộ đếm process định kỳ qua `ProcessCounters.cs`, không dùng `System.Diagnostics.Process` (nó chụp toàn bộ process của máy mỗi lần đọc). SOURCE-CHECK giữ luật này.
-- Giữ tạo sẵn WebView khi rê chuột/nhấn chuột: tắt đi làm mở app chậm hơn. Chờ owner quyết (xem Backlog).
+- Rê chuột hay nhấn chuột lên icon app không tạo WebView mới. Chỉ tạo sẵn khi bật Settings → Playback → **Fast app switching** (mặc định tắt) và máy không thiếu RAM.
+- Mẫu tài nguyên thiếu process không được coi là 0 và không bao giờ làm giảm mức pressure.
 
 ## Task hiện tại
-**WCM-006 — Hiệu năng: xong, chờ review.**
-- Lấy mẫu tài nguyên (mỗi 10–30 giây và ở các checkpoint) đọc counter qua handle của từng process. Số liệu CSV/log giữ nguyên ý nghĩa.
-- Heartbeat phát hiện UI stall (500 ms) tắt hẳn khi cửa sổ ẩn hoặc thu nhỏ, chạy lại ngay khi hiện (`PausableTimer.cs`).
-- Không đổi ngưỡng Memory Saver, suspend/hibernate, notification, call, audio, WebView2 flags hay profile.
+**WCM-006.1 — Resource efficiency: xong.** Tiếp theo: WCM-006.2 (cải tổ hệ thống test), rồi WCM-007 (UI "Quiet Workspace"), mỗi việc một branch và commit riêng.
 
-## Số liệu
+- Hover/nhấn chuột chỉ đổi giao diện; app chưa load chỉ được tạo khi click. Smart Wake, notification KeepAlive, audio, call và Split View giữ nguyên.
+- `ProcessCounters` phân biệt process đã thoát với process không đọc được; process không đọc được dùng snapshot hệ thống làm phương án dự phòng. Mẫu còn thiếu được đánh dấu (CSV có cột `unmeasuredProcesses`, để trống tổng).
+- Đánh giá pressure vẫn xét RAM trống thật của Windows. Không đổi ngưỡng Memory Saver.
+
+## Benchmark WCM-006.1 (WCM-006 → WCM-006.1)
+Bản publish của hai checkpoint, profile test mới, trang đăng nhập ẩn danh, mức pressure cố định Normal, hover giả lập qua mọi icon. 2 vòng cặp xen kẽ; vòng 3 không hoàn tất do máy test khởi động lại.
+
+| Sau khi rê chuột qua mọi icon (hai giá trị đo) | Trước | Sau |
+|---|---|---|
+| Private RAM, bật chat alerts | 840 / 879 MiB, 10 process WebView2 | 602 / 657 MiB, 8 process |
+| Private RAM, tắt chat alerts | 899 / 935 MiB, 10 process | 268 / 274 MiB, 5 process |
+| Ẩn xuống tray sau đó, bật chat alerts | 807 / 867 MiB | 592 / 623 MiB |
+| Ẩn xuống tray sau đó, tắt chat alerts | 780 / 871 MiB | 263 / 267 MiB |
+| Host private RAM | 64–68 MiB | 63–67 MiB |
+
+Đánh đổi ở lần mở đầu tiên (click → view hiện): Facebook 118/119 → 142/158 ms; YouTube 111/175 → 312/381 ms.
+
+Không kết luận được: thời gian tải xong trang (780–4817 ms), khởi động (1,6–3,9 s), CPU idle khi bật chat alerts (0,7–23% một lõi), chuyển app đã load (median 47–56 ms cả hai bản). RAM lúc mới khởi động và sau khi đã mở đủ app như nhau. Khi tắt chat alerts, CPU WebView2 sau hover và khi ẩn thấp hơn ở cả hai vòng (1,7–5,5% → 0,2–0,4% một lõi), nhưng chỉ có 2 mẫu.
+
+Không đo: tài khoản thật, chat alert tới khi ẩn, call, audio, RAM máy thiếu.
+
+## Kết quả test WCM-006.1
+| Kiểm tra | Kết quả |
+|---|---|
+| SOURCE-CHECK trước và sau BUILD | PASS |
+| BUILD.bat | PASS, 0 warning/error |
+| AUTO-TEST Quick / Stress | 46/0/0 và 46/0/0 |
+| `Test-ReleaseGate.ps1`, publish inventory dry-run, `git diff --check` | PASS |
+
+## Số liệu WCM-006 (nền so sánh)
 **Baseline trước thay đổi (bản 2.60.11, dùng thật, máy owner):**
 | Chỉ số | Median | p95 |
 |---|---|---|
@@ -87,7 +114,7 @@ Thứ tự đề xuất, mỗi bước một thay đổi riêng:
 7. **Kiểm chứng:** ảnh chụp ở 100/150/200% DPI và checklist bàn phím trước khi gọi là đạt.
 
 ## Backlog
-- Tạo sẵn WebView khi rê chuột: log cho thấy khoảng một nửa lần rê chuột tạo WebView mà không mở app đó. Tắt đi tiết kiệm RAM tạm thời nhưng lần mở thật mất phần chạy trước (median hơn 1 s). Owner quyết.
+- Cửa sổ thu nhỏ (không ẩn): WebView đang chọn vẫn visible nên Memory Saver không suspend nó. Quan sát, chưa sửa; cần benchmark trước.
 - Hibernate YouTube khi để lâu: có thể giảm private RAM, đổi lại mất vị trí xem và wake chậm. Cần benchmark A/B trước.
 - UI stall ≥180 ms có xuất hiện trong log dùng thật; chưa xác định nguyên nhân.
 - Khởi động: phần lớn thời gian là tạo WebView Messenger sau khi environment sẵn sàng; chưa có phương án an toàn đã đo.
@@ -103,4 +130,4 @@ Thứ tự đề xuất, mỗi bước một thay đổi riêng:
 - Release workflow từ chối trùng tag `v2.60.11`: lần publish tới cần tăng version cùng lúc.
 
 ## Bước tiếp theo
-Dừng để ChatGPT review WCM-005 và WCM-006. Sau đó: WCM-007 (UI) theo đề xuất trên.
+WCM-006.2, rồi WCM-007. Dừng sau WCM-007 để ChatGPT và owner review giao diện.

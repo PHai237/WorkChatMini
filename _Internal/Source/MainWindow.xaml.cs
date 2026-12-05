@@ -129,7 +129,8 @@ public partial class MainWindow : Window
     private long _systemLowMemoryExitBytes = 2899L * 1024L * 1024L;
     private static readonly TimeSpan ResourceLogInterval = TimeSpan.FromMinutes(5);
 
-    // Smart Wake: hover/click intent can pre-wake a sleeping or not-yet-created app.
+    // Smart Wake: hover/click intent resumes a sleeping app. It creates a missing one only when
+    // Fast app switching is on.
     // Chat WebView notifications are permitted only for Messenger/Discord/Zalo when enabled; other sites stay silent.
     private static readonly TimeSpan SmartWakeHoverDelay = TimeSpan.FromMilliseconds(275);
     private static readonly TimeSpan IntentPrewarmHoverDelay = TimeSpan.FromMilliseconds(450);
@@ -193,6 +194,7 @@ public partial class MainWindow : Window
             _settings.BrowserTabPinned = new List<bool> { false };
             _settings.BrowserActiveTabIndex = 0;
             _settings.BackgroundAudioEnabled = false;
+            _settings.FastAppSwitchingEnabled = false;
             _settings.AlwaysOnTop = false;
         }
         // Always start on Messenger. Other site choices are session-only navigation, so there

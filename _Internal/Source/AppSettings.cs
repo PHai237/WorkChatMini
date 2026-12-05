@@ -32,6 +32,8 @@ public sealed class AppSettings
     public bool AlwaysOnTop { get; set; } = false;
     public bool ToolbarCollapsed { get; set; } = false;
     public bool BackgroundAudioEnabled { get; set; } = false;
+    // Opt-in: load an app as soon as the pointer rests on its icon. Costs RAM for apps never opened.
+    public bool FastAppSwitchingEnabled { get; set; } = false;
     // Allow service-origin notifications while WorkChat stays running (including tray).
     public bool ChatNotificationsEnabled { get; set; } = true;
     // Separate chat alerts. The legacy global flag is preserved for downgrade

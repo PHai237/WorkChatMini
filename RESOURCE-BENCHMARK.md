@@ -32,6 +32,12 @@ The report's before/after deltas are **whole-environment** differences; they can
 
 Each sample reads memory and CPU counters from one handle per process (`ProcessCounters.cs`). The values mean the same as before, so older and newer CSVs can be compared; only the cost of taking a sample changed.
 
+A live process that cannot be read through its handle is taken from one system-wide snapshot. If that also fails it counts as unmeasured: the summary CSV leaves its total columns blank, `unmeasuredProcesses` says how many were missing, and the report excludes that row instead of treating the missing memory as zero.
+
+## Fast app switching
+
+Since the build after 2.60.11, pointing at an app icon does not create its WebView unless **Settings > Playback > Fast app switching** is on. Keep that option the same in both sessions you compare, and note it with the results. With chat alerts on, Messenger, Discord and Zalo are loaded shortly after startup either way.
+
 ## Benchmarks still needed on a real session
 
 Automated tests use an isolated profile and offline pages. Record these with the steps above, once on 2.60.11 and once on the newer build, same apps, tabs, alert and audio settings, and similar free system RAM. Repeat each at least twice.

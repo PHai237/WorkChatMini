@@ -4,6 +4,8 @@
 - Moved retired documents and two one-off tools out of the repository; publishing removes exactly the paths listed in `_Internal/Tools/retired-paths.txt`.
 - Routine resource sampling now reads per-process handles instead of snapshotting every process on the PC, so each sweep costs far less CPU. Reported values are unchanged.
 - The UI stall detector's 500 ms timer is switched off while the window is hidden or minimised.
+- Pointing at or pressing an app icon no longer creates its WebView. The new Settings > Playback > Fast app switching option (off by default) restores loading on hover. Sleeping apps are still resumed on hover.
+- A process whose counters cannot be read is recovered from a system snapshot or reported as unmeasured; it no longer lowers memory totals or ends memory pressure.
 
 # WorkChat Core 2.60.11 — Resource benchmark, safer CPU measurement
 

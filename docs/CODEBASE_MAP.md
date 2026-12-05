@@ -33,7 +33,7 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | URI rules for popups and companion windows | `PageUriPolicy.cs` | `MainWindow.SelfTest.UriPolicy.cs`, `MainWindow.Browser.cs` (`Browser_NewWindowRequested`), `WorkChatCompanionWindow.cs` |
 | Rail context menu, Back/Reload, YouTube recents | `MainWindow.SiteNavigation.cs` | `YouTubeLinks.cs` |
 | Memory Saver, pressure, suspend, hibernate | `MainWindow.MemorySaver.cs`, `MainWindow.ResourceProfiles.cs` | `MainWindow.MemoryTrim.cs`, `ProcessMemoryTrimmer.cs` |
-| Smart Wake / hover prewarm, user-away | `MainWindow.SmartWake.cs`, `MainWindow.UserAway.cs` | `UserIdleDetector.cs` |
+| Smart Wake, opt-in Fast app switching (`FastAppSwitchingEnabled`, off by default), user-away | `MainWindow.SmartWake.cs`, `MainWindow.UserAway.cs` | `UserIdleDetector.cs`, `MainWindow.SelfTest.Efficiency.cs` |
 | YouTube playback guard, keep PC awake | `MainWindow.SystemAwake.cs` | |
 | Discord call protection | `MainWindow.DiscordCallGuard.cs` | `MainWindow.WebViews.cs` |
 | Chat notifications | `MainWindow.Notifications.cs` | `MainWindow.ChatAlertSettings.cs` |
@@ -47,7 +47,7 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | Window geometry, monitors, DPI | `MainWindow.Windowing.cs` | `MainWindow.MonitorGeometry.cs`, `MonitorMemoryEntry.cs`, `MainWindow.Chrome.cs` |
 | Settings persistence | `AppSettings.cs` (schema, normalize, migrate) | `SettingsStore.cs` (background writer, backup, recovery, write protection), `SettingsPersistenceSelfTest.cs` |
 | Logging, crash, perf diagnostics | `AppLogger.cs`, `CrashDiagnostics.cs` | `MainWindow.Performance.cs` (UI heartbeat via `PausableTimer.cs`), `MainWindow.InteractivePerformance.cs`, `PerformanceFlightRecorder.cs`, `PerformanceBaseline.cs` |
-| Resource telemetry and benchmark | `ResourceTelemetry.cs`, `ProcessCounters.cs`, `ResourceBenchmarkRecorder.cs` | `MainWindow.ResourceBenchmark.cs`, `MainWindow.SelfTest.Performance.cs`, `_Internal/Tools/Analyze-ResourceBenchmark.ps1` |
+| Resource telemetry and benchmark | `ResourceTelemetry.cs`, `ProcessCounters.cs`, `ResourceBenchmarkRecorder.cs` | `MainWindow.ResourceBenchmark.cs`, `MainWindow.SelfTest.Performance.cs`, `MainWindow.SelfTest.Efficiency.cs`, `_Internal/Tools/Analyze-ResourceBenchmark.ps1` |
 | App update | `AppUpdateFeed.cs`, `AppUpdatePackage.cs`, `_Internal/Updater/Apply-WorkChatUpdate.ps1` (embedded resource) | `AppUpdateWindow.cs`, `MainWindow.Updates.cs` |
 | Self-test | `MainWindow.SelfTest*.cs`, `*SelfTest.cs` | `_Internal/Updater/Run-WorkChatSelfTest.ps1` |
 | VPN (WARP) | `MainWindow.Vpn.cs` | |

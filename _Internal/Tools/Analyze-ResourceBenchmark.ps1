@@ -8,7 +8,8 @@ if (-not $SummaryFile) {
     $SummaryFile = $latest.FullName
 }
 if (-not (Test-Path -LiteralPath $SummaryFile -PathType Leaf)) { throw "Missing file: $SummaryFile" }
-$samples = @(Import-Csv -LiteralPath $SummaryFile | Where-Object { $_.privateMiB -and $_.residentSumMiB })
+$rows = @(Import-Csv -LiteralPath $SummaryFile)
+$samples = @($rows | Where-Object { $_.privateMiB -and $_.residentSumMiB })
 if ($samples.Count -lt 2) { Write-Host 'At least 2 memory samples are needed; record longer before generating a report.'; exit 1 }
 $culture = [Globalization.CultureInfo]::InvariantCulture
 function Number($row, [string]$key) {
@@ -38,6 +39,8 @@ $report = New-Object System.Collections.Generic.List[string]
 $report.Add('WORKCHAT MINI RESOURCE BENCHMARK')
 $report.Add("Source: $SummaryFile")
 $report.Add("Samples: $($samples.Count)")
+$incomplete = $rows.Count - $samples.Count
+if ($incomplete -gt 0) { $report.Add("Excluded incomplete samples (some processes not measured): $incomplete") }
 $report.Add("Window: $($samples[0].utc) to $($samples[-1].utc)")
 $report.Add('RAM is the sum across host and shared WebView2 processes; it is NOT RAM per website.')
 $report.Add('Resident sum double-counts shared pages and is not identical to Task Manager Memory.')
