@@ -73,6 +73,21 @@ Workload offline cố định, pressure cố định Normal, GPU của WebView2 
 - Trang lỗi tải web là trang của Edge/WebView2.
 - Lần chạy đầu ngay sau khi build có lúc không ra report: .NET không giải nén được bundle single-file vào thư mục tạm (Event Log, .NET Runtime 1023). Chạy lại thì qua; runner không tự retry.
 
+## Backlog từ owner — chưa implement
+Lỗi gặp khi dùng thật, owner ghi nhận ngày 2026-12-05. Chưa tái hiện, chưa sửa. Hành vi cần kiểm: `TESTING.md`, mục "Planned cases".
+
+### WCM-008 — Unified Link Router
+- Link Facebook, Messenger, Discord, YouTube, Zalo mở trong đúng app tương ứng; website không có app riêng mở trong Web tab.
+- Xử lý cả popup, same-window navigation và redirect hợp lệ.
+- Link Shopee/TikTok hiện làm Windows hiện bảng chọn ứng dụng ngoài. Ưu tiên fallback sang trang HTTPS an toàn.
+- Ràng buộc: không phá URI security của WCM-004; không phá OAuth hay session đăng nhập; chưa thêm TikTok thành app riêng.
+
+### WCM-009 — Download & Discord Stability
+- Owner báo tải file từ Discord hay bị reset.
+- Xác minh nguyên nhân thực tế, không suy đoán. Kiểm tra `DownloadStarting`, navigation, vòng đời WebView, `ProcessFailed`, Memory Saver và Vencord.
+- Download Manager cần hỗ trợ tất cả app.
+- Không suspend/hibernate gây gián đoạn download đang chạy; không reload Discord khi không cần; giữ nguyên trạng thái trang và đoạn chat.
+
 ## WCM-006.2 — Test system (xong)
 - Test nằm ở `_Internal/Source/SelfTest/` theo nhóm; mỗi case độc lập, có timeout, trạng thái PASS/FAIL/SKIP/BLOCKED. Pressure bộ nhớ được cố định, Web tab dùng server loopback.
 - Chế độ: `AUTO-TEST.bat --built --quick | (mặc định full) | --benchmark | --capture | --release`. Cách dùng: `TESTING.md`.
@@ -146,7 +161,7 @@ Làm theo `RESOURCE-BENCHMARK.md`, mục "Benchmarks still needed": CPU idle/n�
 - Chưa có công cụ reset settings an toàn.
 - Quyết định có cho `mailto:`/`tel:` từ popup app ghim (qua hộp xác nhận) hay không.
 - `Ship-GitHub.ps1` dừng nếu inventory publish dưới 120 file.
-- Animation loading chuyên sâu: để WCM-008.
+- Animation loading chuyên sâu: chưa xếp số task (số WCM-008 đã dùng cho Link Router).
 - Xem lại bảng màu cửa sổ update khi được phép sửa updater.
 - Kiểm tra 100/150/200% DPI và High Contrast trên máy phù hợp.
 - Updater Security: owner tạm hoãn.
@@ -158,4 +173,4 @@ Làm theo `RESOURCE-BENCHMARK.md`, mục "Benchmarks still needed": CPU idle/n�
 - Release workflow từ chối trùng tag `v2.60.11`: lần publish tới cần tăng version cùng lúc.
 
 ## Bước tiếp theo
-ChatGPT và owner review giao diện WCM-007. Chỉ publish khi owner yêu cầu (cần tăng version).
+ChatGPT và owner review giao diện WCM-007. WCM-008 và WCM-009 chờ owner yêu cầu mới bắt đầu. Chỉ publish khi owner yêu cầu (cần tăng version).

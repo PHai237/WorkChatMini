@@ -69,6 +69,38 @@ Source: `_Internal/Source/SelfTest/`. The id prefix is the group.
 - Do not depend on free RAM (memory pressure is pinned), on the internet or on a signed-in account.
 - Use `SelfTestSkipException` or `SelfTestBlockedException` instead of passing without a check.
 
+## Planned cases (not implemented)
+
+Behaviour wanted from two backlog tasks. None of these cases exists yet: nothing below runs, and
+nothing below may be reported as PASS. When written they follow "Adding a case"; checks that need a
+real site or account stay manual.
+
+### Link routing (WCM-008)
+
+- Facebook, Messenger, Discord, YouTube and Zalo links reach their own app, look-alike hosts do not,
+  and any other website reaches a Web tab.
+- A popup, a same-window navigation and a valid redirect to the same address end in the same place,
+  without bouncing between views.
+- A sign-in (OAuth) flow stays in the view that started it and keeps the session.
+- A page that tries to open an external application falls back to a safe HTTPS page when one exists,
+  without Windows showing an application chooser.
+- The existing `security.` URI cases keep passing unchanged.
+- Manual: real Shopee and TikTok links, real sign-in.
+
+### Downloads and Discord stability (WCM-009)
+
+- A download from a loopback page starts, completes and is listed from every kind of view: pinned
+  app, Web tab and companion window.
+- While a download is active its view is not suspended, hibernated, reloaded or disposed: memory
+  saver sweep at pinned Critical pressure, app switching, hiding to the tray, closing a tab.
+- An interrupted download is recorded with its reason.
+- Starting or finishing a download neither navigates nor reloads the page; a marker set in the page
+  survives.
+- Process failure during a download has a defined, observed recovery.
+- Discord is never reloaded without a logged reason.
+- An update waits for downloads in every view.
+- Manual: a real Discord file download, with Vencord on and off, and during a call.
+
 ## Not covered by automation
 
 Needs a person, and is listed again by `--release` as NOT RUN: sign-in on a real profile, chat
