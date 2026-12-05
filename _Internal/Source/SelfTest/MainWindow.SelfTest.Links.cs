@@ -172,10 +172,19 @@ public partial class MainWindow
         core.WebResourceRequested += (_, e) =>
         {
             var uri = new Uri(e.Request.Uri);
+            if (uri.AbsolutePath.EndsWith("/wcm-server-error", StringComparison.Ordinal))
+            {
+                // An empty error reply makes the browser show its own error page.
+                e.Response = _webEnvironment!.CreateWebResourceResponse(null, 500, "Server Error", string.Empty);
+                return;
+            }
             bool attachment = uri.AbsolutePath.Contains("/attachments/", StringComparison.Ordinal);
+            string script = uri.AbsolutePath.EndsWith("/wcm-auto", StringComparison.Ordinal)
+                ? "<script>setTimeout(()=>location.href='https://shop.example.test/by-script',150)</script>"
+                : string.Empty;
             byte[] body = Encoding.UTF8.GetBytes(attachment
                 ? "fixture file"
-                : $"<!doctype html><meta charset=utf-8><title>WCM {uri.Host}{uri.AbsolutePath}</title><p>fixture");
+                : $"<!doctype html><meta charset=utf-8><title>WCM {uri.Host}{uri.AbsolutePath}</title><p>fixture{script}");
             string headers = attachment
                 ? "Content-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"wcm-fixture.bin\""
                 : "Content-Type: text/html; charset=utf-8";
@@ -333,6 +342,11 @@ public partial class MainWindow
         await ClickLinkAsync(facebook, "https://accounts.google.com/o/oauth2/auth?client_id=0");
         await WaitForAppPageAsync(MiniSite.Facebook, "WCM accounts.google.com");
         Require(_browserTabs.Count == 1, "A same-app or sign-in link opened another tab.");
+
+        // A page moving itself, with nothing the user did, stays in its view.
+        facebook.Navigate("https://m.facebook.com/wcm-auto");
+        await WaitForAppPageAsync(MiniSite.Facebook, "WCM shop.example.test/by-script");
+        Require(_browserTabs.Count == 1, "A page's own script navigation was moved to a Web tab.");
     }
 
     private async Task VerifyWebTabRoutingSelfTest()

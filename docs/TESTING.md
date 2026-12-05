@@ -41,8 +41,8 @@ records which control held the focus; the test window must be the active window 
 Exit code: 0 passed, 1 at least one FAIL, 2 BLOCKED without FAIL. The report summary line keeps the
 `PASS / FAIL / WARN` form for older installed runners; WARN counts BLOCKED cases.
 
-A Quick or Full run without `--case` fails unless the data safety, security, link routing, hover
-and call protection cases listed in `Run-WorkChatSelfTest.ps1` all report PASS.
+A Quick or Full run without `--case` fails unless the data safety, security, link routing,
+download, hover and call protection cases listed in `Run-WorkChatSelfTest.ps1` all report PASS.
 
 In PowerShell a list of ids needs inner quotes, or the batch file splits it at the commas:
 `--case '"links.rules,links.web-tabs"'`.
@@ -62,6 +62,7 @@ Source: `_Internal/Source/SelfTest/`. The id prefix is the group.
 | `security.` | URI policy, popups, alert origins, Vencord manifest, update feed | `MainWindow.SelfTest.DataSecurity.cs` |
 | `e2e.` | short user journeys | `MainWindow.SelfTest.DataSecurity.cs` |
 | `links.` | link routing between app views, Web tabs and companion windows, sign-in popups, other-program links, tab limit | `MainWindow.SelfTest.Links.cs` |
+| `downloads.` | downloads from every kind of view, protection from sleep and release, cancel, failure and browser retries, pages kept in place | `MainWindow.SelfTest.Downloads.cs` |
 
 ## Adding a case
 
@@ -80,29 +81,17 @@ are routed without reaching the internet. Custom schemes used there are made up;
 Windows an address it could open with another program. The launch confirmation that WebView2 raises
 for a frame could not be produced offline, so only the earlier frame navigation is exercised.
 
-## Planned cases (not implemented)
+## Download fixtures
 
-Behaviour wanted from a backlog task. None of these cases exists yet: nothing below runs, and
-nothing below may be reported as PASS. When written they follow "Adding a case"; checks that need a
-real site or account stay manual.
-
-### Downloads and Discord stability (WCM-009)
-
-- A download from a loopback page starts, completes and is listed from every kind of view: pinned
-  app, Web tab and companion window.
-- While a download is active its view is not suspended, hibernated, reloaded or disposed: memory
-  saver sweep at pinned Critical pressure, app switching, hiding to the tray, closing a tab.
-- An interrupted download is recorded with its reason.
-- Starting or finishing a download neither navigates nor reloads the page; a marker set in the page
-  survives.
-- Process failure during a download has a defined, observed recovery.
-- Discord is never reloaded without a logged reason.
-- An update waits for downloads in every view.
-- Manual: a real Discord file download, with Vencord on and off, and during a call.
+The `downloads.` cases save only inside the self-test profile. The loopback server sends half of a
+file and waits until the case completes or drops it. A script run by a test counts as the user's own
+action, so downloads in app views and companion windows are asked for by a hidden frame. A real
+browser process failure is not produced; the replacement of a failed tab is called directly.
 
 ## Not covered by automation
 
-Link routing on real sites (Shopee and TikTok links, real sign-in) also needs a person.
+Link routing on real sites (Shopee and TikTok links, real sign-in) and real file downloads
+(Discord with Vencord on and off, and during a call) also need a person.
 
 Needs a person, and is listed again by `--release` as NOT RUN: sign-in on a real profile, chat
 alerts while hidden, Discord calls, YouTube background audio, Vencord toggling, visual checks at

@@ -35,7 +35,7 @@ public partial class MainWindow
 
     private IEnumerable<SelfTestCase> RegisteredSelfTests() =>
         SmokeCases().Concat(CoreCases()).Concat(ResourceCases()).Concat(PerformanceCases())
-            .Concat(UiCases()).Concat(DataCases()).Concat(SecurityCases()).Concat(LinkCases()).Concat(EndToEndCases());
+            .Concat(UiCases()).Concat(DataCases()).Concat(SecurityCases()).Concat(LinkCases()).Concat(DownloadCases()).Concat(EndToEndCases());
 
     private async Task RunSelfTestAfterEnvironmentAsync()
     {

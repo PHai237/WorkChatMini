@@ -320,6 +320,8 @@ public partial class MainWindow
         core.LaunchingExternalUriScheme += ConfiguredCore_LaunchingExternalUriScheme;
         core.FrameNavigationStarting += ConfiguredCore_FrameNavigationStarting;
         core.ProcessFailed += ConfiguredCore_ProcessFailed;
+        core.DownloadStarting += ConfiguredCore_DownloadStarting;
+        core.ContentLoading += ConfiguredCore_ContentLoading;
         if (site is MiniSite.YouTube or MiniSite.Discord)
             core.IsDocumentPlayingAudioChanged += ConfiguredCore_IsDocumentPlayingAudioChanged;
 
@@ -370,11 +372,27 @@ public partial class MainWindow
         if (sender is CoreWebView2 core && TryRouteNavigation(LinkSurface.PinnedApp, site, core, null, e))
             return;
 
+        MarkSiteNavigationStarted(site, e.Uri);
+    }
+
+    private void ConfiguredCore_ContentLoading(object? sender, CoreWebView2ContentLoadingEventArgs e)
+    {
+        if (sender is not CoreWebView2 core || !TryGetConfiguredSite(sender, out MiniSite site))
+            return;
+
+        _shownPages[core] = (e.NavigationId, e.IsErrorPage);
+        // Reset only when the document is really being replaced: a navigation that turns into a
+        // download leaves the call or the video running.
         if (site == MiniSite.Discord)
             ResetDiscordCallStateForNavigation();
         else if (site == MiniSite.YouTube)
             ResetYouTubePlaybackStateForNavigation();
-        MarkSiteNavigationStarted(site, e.Uri);
+    }
+
+    private void ConfiguredCore_DownloadStarting(object? sender, CoreWebView2DownloadStartingEventArgs e)
+    {
+        if (sender is CoreWebView2 core && TryGetConfiguredSite(sender, out MiniSite site))
+            TrackDownload(core, e, site.ToString(), _ => _lastSiteUsedAt[site] = DateTimeOffset.UtcNow);
     }
 
     private void ConfiguredCore_FrameNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e) =>
@@ -410,6 +428,10 @@ public partial class MainWindow
             core.FrameNavigationStarting -= ConfiguredCore_FrameNavigationStarting;
             ForgetLinkState(core);
             core.ProcessFailed -= ConfiguredCore_ProcessFailed;
+            core.DownloadStarting -= ConfiguredCore_DownloadStarting;
+            core.ContentLoading -= ConfiguredCore_ContentLoading;
+            _shownPages.Remove(core);
+            ForgetDownloads(core);
             if (_configuredCoreSites.TryGetValue(core, out MiniSite configuredSite))
             {
                 if (configuredSite is MiniSite.YouTube or MiniSite.Discord)

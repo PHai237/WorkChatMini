@@ -44,8 +44,9 @@
             <RowDefinition Height="4" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <Border x:Name="SidebarRail" Grid.Row="0" Grid.RowSpan="6" Grid.Column="0"
+        <Border x:Name="SidebarRail" Grid.Row="0" Grid.RowSpan="7" Grid.Column="0"
                 Background="{StaticResource ShellRailBrush}" BorderBrush="{StaticResource ShellLineBrush}"
                 BorderThickness="0,0,1,0" Panel.ZIndex="21">
             <Grid>
@@ -507,7 +508,20 @@
             <Button x:Name="SplitHandleButton" Style="{StaticResource ToolbarToggleButtonStyle}" Width="30" Height="18" HorizontalAlignment="Right" Margin="0,0,8,0" Visibility="Collapsed" Click="SplitButton_Click" ToolTip="Split screen (Ctrl+Shift+2)"><TextBlock Text="◫" FontSize="13"/></Button>
         </Grid>
 
-        <!-- Short status line for links and downloads. It has its own row: nothing can be drawn over a WebView. -->
+        <!-- One download status line for every view, including views that are not on screen. -->
+        <Border x:Name="DownloadBar" Grid.Column="1" Grid.Row="6" Panel.ZIndex="20" Visibility="Collapsed" Background="{StaticResource ShellSurfaceBrush}" BorderBrush="{StaticResource ShellLineBrush}" BorderThickness="0,1,0,0" Padding="12,4,6,4">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="DownloadText" TextTrimming="CharacterEllipsis" Margin="0,2" Foreground="{StaticResource ShellTextBrush}" FontSize="{StaticResource TextCaptionSize}" AutomationProperties.LiveSetting="Polite"/>
+                    <ProgressBar x:Name="DownloadProgress" Style="{StaticResource ShellProgressBarStyle}" Maximum="100" Margin="0,1,0,2" AutomationProperties.Name="Download progress"/>
+                </StackPanel>
+                <Button x:Name="DownloadActionButton" Grid.Column="1" Style="{StaticResource PanelActionButtonStyle}" Padding="10,4" Margin="8,0,0,0" VerticalAlignment="Center" Click="DownloadActionButton_Click"/>
+                <Button x:Name="DownloadCloseButton" Grid.Column="2" Style="{StaticResource UtilityIconButtonStyle}" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="28" Height="28" Margin="4,0,0,0" VerticalAlignment="Center" ToolTip="Hide download status" AutomationProperties.Name="Hide download status" Click="DownloadCloseButton_Click"/>
+            </Grid>
+        </Border>
+
+        <!-- Short status line for links. It has its own row: nothing can be drawn over a WebView. -->
         <Border x:Name="NoticeBar" Grid.Column="1" Grid.Row="5" Panel.ZIndex="20" Visibility="Collapsed" Background="{StaticResource ShellSurfaceBrush}" BorderBrush="{StaticResource ShellLineBrush}" BorderThickness="0,1,0,0" Padding="12,4,6,4">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

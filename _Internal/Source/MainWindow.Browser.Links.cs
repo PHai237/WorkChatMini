@@ -242,8 +242,9 @@ public partial class MainWindow
     private void BrowserCore_ContentLoading(object? sender, CoreWebView2ContentLoadingEventArgs e)
     {
         BrowserTabState? tab = FindBrowserTabForCore(sender);
-        if (tab is null)
+        if (tab is null || sender is not CoreWebView2 core)
             return;
+        _shownPages[core] = (e.NavigationId, e.IsErrorPage);
         tab.HasShownPage = true;
         if (!tab.RevealWhenShown)
             return;

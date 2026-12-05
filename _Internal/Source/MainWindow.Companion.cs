@@ -96,6 +96,8 @@ public partial class MainWindow
         }
         if (_companions.TryGetValue(site, out WorkChatCompanionWindow? previous))
         {
+            if (!previous.IsVisible)
+                previous.Show();
             if (previous.WindowState == WindowState.Minimized)
                 previous.WindowState = WindowState.Normal;
             previous.Activate();
@@ -168,6 +170,7 @@ public partial class MainWindow
             core.NavigationStarting += (_, e) => TryRouteNavigation(LinkSurface.Companion, site, core, null, e);
             core.NavigationCompleted += (_, e) => ConsumeHandledNavigation(core, e.NavigationId);
             core.LaunchingExternalUriScheme += (_, e) => HandleExternalSchemeLaunch(LinkSurface.Companion, core, e);
+            core.DownloadStarting += (_, e) => TrackDownload(core, e, $"companion-{site}");
             core.FrameNavigationStarting += (sender, e) => HandleFrameNavigation(LinkSurface.Companion, sender, e);
             _selfTestCoreSetup?.Invoke(core);
         };
@@ -178,8 +181,29 @@ public partial class MainWindow
                 return;
             _companionCores.Remove(wired);
             ForgetLinkState(wired);
+            ForgetDownloads(wired);
+        };
+        // Closing during a download only hides the window; it closes once the file is done.
+        companion.Closing += (_, e) =>
+        {
+            if (_isExiting || wired is null || !HasActiveDownload(wired))
+                return;
+            e.Cancel = true;
+            companion.Hide();
+            ShowNotice($"The {site} window will close when its download finishes.");
+            _ = CloseCompanionAfterDownloadsAsync(companion, wired);
         };
         return companion;
+    }
+
+    private async Task CloseCompanionAfterDownloadsAsync(WorkChatCompanionWindow companion, CoreWebView2 core)
+    {
+        await WaitForDownloadsBeforeReleaseAsync(core, "companion");
+        // Reopened by the user in the meantime: it is theirs again.
+        if (_isExiting || companion.IsVisible)
+            return;
+        ForgetDownloads(core);
+        companion.Close();
     }
 
     private void CloseCompanionWindows()

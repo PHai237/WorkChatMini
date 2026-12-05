@@ -18,7 +18,8 @@ if ($TimeoutSeconds -eq 0) { $TimeoutSeconds = @{ quick = 150; full = 420; bench
 $requiredCases = @(
     'smoke.environment', 'smoke.shell', 'smoke.web-page',
     'data.settings-recovery', 'data.history-corrupt', 'data.benchmark-csv-privacy', 'data.retired-features-untouched',
-    'security.uri-policy', 'security.popup-blocked', 'links.rules', 'links.app-popups', 'links.custom-schemes', 'security.alert-origins', 'security.vencord-manifest', 'security.update-feed',
+    'security.uri-policy', 'security.popup-blocked', 'links.rules', 'links.app-popups', 'links.custom-schemes',
+    'downloads.web-tab', 'downloads.app-view', 'downloads.page-kept', 'downloads.cancel-and-fail', 'security.alert-origins', 'security.vencord-manifest', 'security.update-feed',
     'resource.hover-creates-nothing', 'resource.unmeasured-never-lowers', 'core.call-protection',
     'ui.accessible-names', 'ui.settings-save-notice')
 

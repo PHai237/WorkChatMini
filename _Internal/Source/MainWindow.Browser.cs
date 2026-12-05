@@ -681,7 +681,8 @@ public partial class MainWindow
             SetBrowserAddressText(DisplayAddressForTab(tab));
             UpdateBrowserAddressPlaceholder();
             UpdateBrowserNavigationUi();
-            UpdateBrowserHealth(e.IsSuccess ? "Ready" : "Error", e.IsSuccess ? null : e.WebErrorStatus.ToString());
+            bool fine = e.IsSuccess || LeftPageUnchanged(tab.WebView.CoreWebView2, e);
+            UpdateBrowserHealth(fine ? "Ready" : "Error", fine ? null : e.WebErrorStatus.ToString());
         }
         RefreshBrowserTabVisual(tab);
         if (e.IsSuccess)

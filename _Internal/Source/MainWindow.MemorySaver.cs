@@ -98,7 +98,7 @@ public partial class MainWindow
             if (_hibernatedSites.Contains(site) || !IsSiteInitialized(site))
                 continue;
 
-            if (IsForegroundSite(site))
+            if (IsForegroundSite(site) || HasActiveDownload(site))
                 continue;
 
             // Voice calls are real-time activity even while the user switches to Messenger,
@@ -201,7 +201,7 @@ public partial class MainWindow
         const MiniSite site = MiniSite.YouTube;
         if (!IsSiteInitialized(site) || _hibernatedSites.Contains(site))
             return;
-        if (IsYouTubePlaybackProtectionActive())
+        if (IsYouTubePlaybackProtectionActive() || HasActiveDownload(site))
             return;
 
         bool activeVisible = IsForegroundSite(site);
@@ -306,7 +306,7 @@ public partial class MainWindow
 
                 bool foreground = IsForegroundSite(site);
                 bool realtimeCall = site == MiniSite.Discord && IsDiscordCallProtectionActive();
-                CoreWebView2MemoryUsageTargetLevel desired = foreground || realtimeCall
+                CoreWebView2MemoryUsageTargetLevel desired = foreground || realtimeCall || HasActiveDownload(core)
                     ? CoreWebView2MemoryUsageTargetLevel.Normal
                     : CoreWebView2MemoryUsageTargetLevel.Low;
 
@@ -620,6 +620,12 @@ public partial class MainWindow
 
             if (_isExiting || GetWebView(site).IsVisible)
                 return true;
+            if (HasActiveDownload(site))
+            {
+                _sleepingSites.Remove(site);
+                UpdateToolbarState();
+                return true;
+            }
 
             bool suspendedAgain = await core.TrySuspendAsync();
             if (suspendedAgain)
@@ -650,7 +656,7 @@ public partial class MainWindow
     private void HibernateFacebook(string reason = "idle-timeout")
     {
         const MiniSite site = MiniSite.Facebook;
-        if (!IsSiteInitialized(site) || _hibernatedSites.Contains(site))
+        if (!IsSiteInitialized(site) || _hibernatedSites.Contains(site) || HasActiveDownload(site))
             return;
 
         try

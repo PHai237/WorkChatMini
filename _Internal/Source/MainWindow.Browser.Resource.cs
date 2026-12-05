@@ -43,9 +43,9 @@ public partial class MainWindow
         core.ContentLoading -= BrowserCore_ContentLoading;
         core.WindowCloseRequested -= BrowserCore_WindowCloseRequested;
         core.DocumentTitleChanged -= BrowserCore_DocumentTitleChanged;
-        core.DownloadStarting -= BrowserCore_DownloadStarting;
         core.ProcessFailed -= BrowserCore_ProcessFailed;
         ForgetLinkState(core);
+        _shownPages.Remove(core);
     }
 
     private BrowserTabState? FindBrowserTabForCore(object? sender)
@@ -271,7 +271,11 @@ public partial class MainWindow
 
             RecordPerformanceEvent("RECOVERY", $"browser recreate tab={tab.Id}; reason={reason}");
             AppLogger.Warn("BROWSER", $"Recreating failed browser tab | tab={tab.Id} | reason={reason} | host={SafeHost(tab.Url)}");
-            await DisposeBrowserWebViewDeferredAsync(oldWebView, tab.Id, $"recovery-{reason}");
+            // A failed renderer does not end its downloads; the old view is released after them
+            // without holding up the replacement.
+            Task release = DisposeBrowserWebViewDeferredAsync(oldWebView, tab.Id, $"recovery-{reason}");
+            if (!HasActiveDownload(oldCore))
+                await release;
 
             if (tab.Closing || !_browserTabs.Contains(tab))
                 return;
@@ -498,6 +502,12 @@ public partial class MainWindow
             // must stay on the WPF dispatcher, but ApplicationIdle moves the expensive work off
             // the input path so close/switch clicks remain responsive.
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            // Releasing a view strands its downloads, so whatever the reason it waits for them.
+            CoreWebView2? core = webView.CoreWebView2;
+            await WaitForDownloadsBeforeReleaseAsync(core, $"tab-{tabId}");
+            if (core is not null)
+                core.DownloadStarting -= BrowserCore_DownloadStarting;
+            ForgetDownloads(core);
             var sw = System.Diagnostics.Stopwatch.StartNew();
             webView.Dispose();
             sw.Stop();
@@ -565,7 +575,10 @@ public partial class MainWindow
             try
             {
                 if (tab.Initialized && tab.WebView.CoreWebView2 is { } core)
+                {
                     DetachBrowserCoreHandlers(core);
+                    ForgetDownloads(core);
+                }
                 tab.WebView.Dispose();
             }
             catch { }

@@ -31,6 +31,7 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | Startup, shutdown, tray, hotkey, keyboard, audio mute, restart | `MainWindow.xaml.cs`, `MainWindow.Shell.cs` | `App.xaml.cs` |
 | Site init, switching, process failure, recovery | `MainWindow.WebViews.cs` | `MainWindow.Ui.cs` (`GetWebView`, site health) |
 | Where a link or popup opens (see "Link routing") | `LinkRouter.cs` (rules), `MainWindow.LinkRouting.cs` | `MainWindow.Browser.Links.cs`, `MainWindow.Notice.cs`, `SelfTest/MainWindow.SelfTest.Links.cs` |
+| Downloads of every view, their protection and status line | `MainWindow.Downloads.cs` | `MainWindow.Browser.Downloads.cs`, `MainWindow.Companion.cs`, `SelfTest/MainWindow.SelfTest.Downloads.cs` |
 | URI safety rules | `PageUriPolicy.cs` | `SelfTest/MainWindow.SelfTest.UriPolicy.cs`, `WorkChatCompanionWindow.cs` |
 | Rail context menu, Back/Reload, YouTube recents | `MainWindow.SiteNavigation.cs` | `YouTubeLinks.cs` |
 | Memory Saver, pressure, suspend, hibernate | `MainWindow.MemorySaver.cs`, `MainWindow.ResourceProfiles.cs` | `MainWindow.MemoryTrim.cs`, `ProcessMemoryTrimmer.cs` |
@@ -59,6 +60,12 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 - Sign-in, consent and payment addresses and sized popups stay with the page that opened them.
 - Hosts are compared label by label (never by substring). File servers of the apps are not app pages.
 - Nothing is handed to the Windows shell. Only `mailto:` and `tel:` keep WebView2's confirmation; other program schemes are stopped, with an HTTPS fallback used only when an `intent:` link declares one.
+
+## Downloads
+- Every view subscribes `DownloadStarting` and calls `TrackDownload`; a new kind of view must too. WebView2's own download UI, prompts and folder are left unchanged, and nothing is opened or run.
+- While `HasActiveDownload` is true a view is not suspended, hibernated or released: releasing a view strands its download without any final state. Anything that disposes a view goes through that check.
+- When the browser retries a broken transfer it announces a new operation and never ends the old one; the new one replaces it.
+- A failed navigation that never replaced the page (a download, an abandoned load) must not reload the view.
 
 ## UI design system (Quiet Workspace)
 - Colours come only from the `Shell*` tokens in `WorkChatTheme.xaml`; code reads them with `ThemeBrush(key)`. SOURCE-CHECK rejects gradients in the theme and literal colours in the main XAML and `.cs` files. Exception: `AppUpdateWindow.cs` keeps its own palette.

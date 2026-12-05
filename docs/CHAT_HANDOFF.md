@@ -1,10 +1,10 @@
 # CHAT HANDOFF — WorkChat Mini
 
-Cập nhật: 2026-12-05, sau WCM-008.
+Cập nhật: 2026-12-05, sau WCM-009.
 
 ## Checkpoint
 - Version 2.60.11. `main` = `origin/main` = `bf1b2390` (tag local `wcm-002/baseline`).
-- Branch local `wcm-008-link-router`, tách từ `858462a` ← `878e07f` (WCM-007) ← `4a127f1` (WCM-006.2) ← `b676a43` (WCM-006.1) ← `14cae7f` (WCM-006). Các branch trước giữ nguyên. **Chưa push branch nào.**
+- Branch local `wcm-009-download-stability`, tách từ `53405cc` (WCM-008, branch `wcm-008-link-router`) ← `858462a` ← `878e07f` (WCM-007) ← `4a127f1` (WCM-006.2) ← `b676a43` (WCM-006.1) ← `14cae7f` (WCM-006). Các branch trước giữ nguyên. **Chưa push branch nào.**
 - Working copy chính thức: thư mục Git `WorkChatMini-git`. Thư mục giải nén cũ `Workchat` chỉ để tham chiếu.
 - Thư mục nào đọc, bỏ qua, là generated hay riêng tư: xem `CODEBASE_MAP.md`, mục "Folders: what to read".
 - Backlog, bằng chứng, audit, ảnh chụp giao diện và archive: `../WorkChatMini-private/` (ngoài repo). Không chép vào repo.
@@ -22,7 +22,44 @@ Cập nhật: 2026-12-05, sau WCM-008.
 - Mẫu tài nguyên thiếu process không được coi là 0 và không bao giờ làm giảm mức pressure.
 
 ## Task hiện tại
-**WCM-008 — Unified Link Router: xong trên branch local.** Tiếp theo là WCM-009 (branch riêng), rồi dừng để review.
+**WCM-009 — Download & Discord Stability: xong trên branch local. Dừng chờ ChatGPT và owner review WCM-008, WCM-009 (và giao diện WCM-007).**
+
+### Nguyên nhân Discord bị reset khi tải file (đã tái hiện offline)
+- Một navigation biến thành download kết thúc bằng `ConnectionAborted` mà trang cũ vẫn còn nguyên. App coi đó là lỗi tải trang và reload view sau khoảng 2 giây.
+- Metadata log trên máy owner có đúng chuỗi này (link file → `ConnectionAborted` → recovery → reload). Trước khi sửa, fixture offline cho cùng kết quả: view bị reload, dấu đặt trong trang mất.
+- Chưa tải thử bằng tài khoản Discord thật; nếu owner còn gặp reset thì cần log mới, vì có thể còn nguyên nhân khác.
+
+### Đã đổi
+- Navigation thất bại nhưng không thay trang (download, bị bỏ dở) không còn gây reload. Trang lỗi thật vẫn được tự tải lại như trước.
+- Trạng thái call Discord và phát YouTube chỉ reset khi trang thật sự bị thay, không còn reset khi bấm link file.
+- Download được theo dõi ở app ghim, Web tab và companion (`MainWindow.Downloads.cs`). Giữ nguyên UI download, hộp hỏi và thư mục của WebView2; thêm một dòng trạng thái chung (tiến trình, Cancel, kết quả, Show in folder). Không tự mở hay chạy file.
+- View đang tải không bị suspend, hibernate hay dispose. Đóng tab hoặc companion khi đang tải: ẩn trước, giải phóng sau khi xong (giới hạn 2 giờ). Update chờ mọi download.
+- Đã quan sát: dispose view đang tải làm download kẹt, không có trạng thái kết thúc. Đã quan sát: khi trình duyệt tự thử lại một download đứt, nó báo operation mới và bỏ operation cũ ở trạng thái đang chạy; operation cũ được thay thế để không giữ view mãi.
+- Tab hỏng renderer được thay ngay, view cũ chỉ giải phóng sau khi download của nó xong.
+
+### Không đổi
+- Cách phục hồi khi process lỗi của app ghim (kể cả `FrameRenderProcessExited`): chưa có log hay phép tái hiện cho thấy nó gây lỗi.
+- Ngưỡng Memory Saver. Browser process thoát vẫn khởi động lại app, download đang chạy khi đó mất.
+
+### Đánh đổi RAM
+Giữ view của tab đã đóng trong lúc tải: đo trong self-test 241 MiB so với 179 MiB sau khi giải phóng (7 so với 5 process WebView2), trang fixture rất nhẹ, GPU tắt. Trang thật nặng hơn; **chưa đo với trang thật**. App ghim đang tải cũng giữ nguyên RAM của nó cho đến khi xong.
+
+### Giới hạn
+- Thoát WorkChat khi đang tải thì download mất, chưa hỏi lại.
+- Download bị đứt nhưng còn resume được: view không được giữ cho đến khi nó chạy lại.
+- Chưa kiểm: file Discord/Messenger/Zalo thật, Vencord, call, hộp hỏi "tải nhiều file", chọn nơi lưu thủ công, file lớn, nút Show in folder với Explorer thật, GPU bật, DPI.
+
+### Kiểm tra WCM-009
+| Kiểm tra | Kết quả |
+|---|---|
+| `AUTO-TEST.bat --release` trên source cuối (source check, publish script tests, build, source check sau build, Full, package, release gate, publish inventory dry-run, whitespace) | PASS cả 9 bước |
+| Quick | 46/46 |
+| Full thứ tự xáo trộn (seed 9009) | 70/70 |
+| Link router, URI security, Settings recovery, resource lifecycle, download lifecycle | nằm trong Full, PASS |
+
+GPU của WebView2 test **tắt**: runtime bật GPU chưa được xác minh. Chỉ dùng fixture offline và server loopback; không dùng tài khoản thật.
+
+## WCM-008 — Unified Link Router (xong, chờ review)
 
 ### Nguyên nhân mở link sai (đọc code, đối chiếu metadata log)
 - Popup từ app ghim chỉ được chia theo host: link bọc `l.facebook.com` mở trang ngoài ngay trong view Facebook; file trên `cdn.discordapp.com` bị coi là trang Discord.
@@ -103,15 +140,6 @@ Workload offline cố định, pressure cố định Normal, GPU của WebView2 
 - Nội dung `AppUpdateWindow` còn bảng màu navy cũ.
 - Trang lỗi tải web là trang của Edge/WebView2.
 - Lần chạy đầu ngay sau khi build có lúc không ra report: .NET không giải nén được bundle single-file vào thư mục tạm (Event Log, .NET Runtime 1023). Chạy lại thì qua; runner không tự retry.
-
-## Backlog từ owner — chưa implement
-Lỗi gặp khi dùng thật, owner ghi nhận ngày 2026-12-05. Hành vi cần kiểm: `TESTING.md`, mục "Planned cases".
-
-### WCM-009 — Download & Discord Stability
-- Owner báo tải file từ Discord hay bị reset.
-- Xác minh nguyên nhân thực tế, không suy đoán. Kiểm tra `DownloadStarting`, navigation, vòng đời WebView, `ProcessFailed`, Memory Saver và Vencord.
-- Download Manager cần hỗ trợ tất cả app.
-- Không suspend/hibernate gây gián đoạn download đang chạy; không reload Discord khi không cần; giữ nguyên trạng thái trang và đoạn chat.
 
 ## WCM-006.2 — Test system (xong)
 - Test nằm ở `_Internal/Source/SelfTest/` theo nhóm; mỗi case độc lập, có timeout, trạng thái PASS/FAIL/SKIP/BLOCKED. Pressure bộ nhớ được cố định, Web tab dùng server loopback.
@@ -196,4 +224,4 @@ Làm theo `RESOURCE-BENCHMARK.md`, mục "Benchmarks still needed": CPU idle/n�
 - Release workflow từ chối trùng tag `v2.60.11`: lần publish tới cần tăng version cùng lúc.
 
 ## Bước tiếp theo
-Làm WCM-009, sau đó dừng để ChatGPT và owner review (kể cả giao diện WCM-007). Chỉ publish khi owner yêu cầu (cần tăng version).
+ChatGPT và owner review WCM-008, WCM-009 và giao diện WCM-007. Owner dùng thử EXE với link và file thật. Chỉ publish khi owner yêu cầu (cần tăng version).

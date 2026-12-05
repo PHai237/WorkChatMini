@@ -14,6 +14,9 @@ internal sealed class SelfTestWebServer : IDisposable
 {
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly CancellationTokenSource _stop = new();
+    // Downloads that stop half way until the test decides how they end.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<bool>> _held = new();
+    private const int HeldHalf = 128 * 1024;
 
     internal SelfTestWebServer()
     {
@@ -22,6 +25,17 @@ internal sealed class SelfTestWebServer : IDisposable
     }
 
     internal string Url(string name) => $"http://127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}/{name}";
+
+    // A file of HeldHalf * 2 bytes: half is sent at once, the rest on Finish. Break drops the line,
+    // and every retry the browser makes for that name is dropped the same way.
+    internal string HeldFileUrl(string name) => Url("hold/" + name);
+
+    internal void Finish(string name) => Gate(name).TrySetResult(true);
+
+    internal void Break(string name) => Gate(name).TrySetResult(false);
+
+    private TaskCompletionSource<bool> Gate(string name) =>
+        _held.GetOrAdd(name, _ => new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously));
 
     internal static string TitleFor(string url) => $"WCM {new Uri(url).AbsolutePath.Trim('/')}";
 
@@ -63,6 +77,23 @@ internal sealed class SelfTestWebServer : IDisposable
                     string location = Uri.UnescapeDataString(target[(to + 4)..]);
                     await stream.WriteAsync(Encoding.ASCII.GetBytes(
                         $"HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"), _stop.Token);
+                    return;
+                }
+                if (path.StartsWith("/hold/", StringComparison.Ordinal))
+                {
+                    string name = path["/hold/".Length..];
+                    var half = new byte[HeldHalf];
+                    await stream.WriteAsync(Encoding.ASCII.GetBytes(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n" +
+                        $"Content-Disposition: attachment; filename=\"{name}.bin\"\r\nCache-Control: no-store\r\n" +
+                        $"Content-Length: {HeldHalf * 2}\r\nConnection: close\r\n\r\n"), _stop.Token);
+                    await stream.WriteAsync(half, _stop.Token);
+                    await stream.FlushAsync(_stop.Token);
+                    if (await Gate(name).Task.WaitAsync(_stop.Token))
+                    {
+                        await stream.WriteAsync(half, _stop.Token);
+                        _held.TryRemove(name, out _);
+                    }
                     return;
                 }
                 byte[] body = Encoding.UTF8.GetBytes(
@@ -133,6 +164,10 @@ public partial class MainWindow
     private void DisposeSelfTestBrowser()
     {
         _browserPersistTimer?.Stop();
+        // A case that failed part way must not leave protection behind for the next one.
+        foreach (DownloadEntry entry in _downloads.ToArray())
+            ForgetDownloads(entry.Core);
+        HideDownloadBar();
         foreach (BrowserTabState tab in _browserTabs.Concat(_linkCarriers).ToArray())
         {
             tab.Closing = true;

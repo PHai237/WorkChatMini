@@ -32,8 +32,8 @@ public partial class MainWindow
             return "A Discord call or Discord audio is active. End it before updating.";
         if (IsSitePlayingAudio(MiniSite.YouTube))
             return "YouTube audio/video is playing. Pause it before restarting for the update.";
-        if (_browserTabs.Any(tab => tab.ActiveDownloadCount > 0))
-            return "A Web download is active. Finish it before updating.";
+        if (AnyActiveDownload || _browserTabs.Any(tab => tab.ActiveDownloadCount > 0))
+            return "A download is active. Finish it before updating.";
         return null;
     }
 

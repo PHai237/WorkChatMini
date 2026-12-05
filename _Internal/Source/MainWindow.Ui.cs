@@ -160,7 +160,13 @@ public partial class MainWindow
         health.Host = source?.Host ?? health.Host;
         health.UpdatedAt = DateTimeOffset.Now;
 
-        if (e.IsSuccess)
+        if (LeftPageUnchanged(GetWebView(site).CoreWebView2, e))
+        {
+            health.State = "Ready";
+            health.Error = null;
+            AppLogger.Info("WEBVIEW", $"{site} navigation left the page in place | status={e.WebErrorStatus}");
+        }
+        else if (e.IsSuccess)
         {
             health.State = "Ready";
             health.Error = null;
