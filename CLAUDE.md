@@ -11,7 +11,7 @@ Native WPF / C# / .NET 8 / WebView2. No React, Electron, extra WebViews for UI, 
 ## Read only when the task needs it
 | Task | Read |
 |---|---|
-| Backlog, known issues, evidence | private audit outside this repo (owner machine, `../WorkChatMini-private/audit/`) |
+| Backlog, known issues, evidence | local-only `.git/owner-local/evidence/audit/` (never tracked or published) |
 | UI / XAML | `docs/UI_SKILLS_2.60.4.md`, `docs/UI_POLISH_2.60.5.md` |
 | RAM / CPU | `RESOURCE-BENCHMARK.md` |
 | Tests | `docs/TESTING.md` |
@@ -30,7 +30,7 @@ Historical and generated folders are listed in `docs/CODEBASE_MAP.md` ("Folders:
 - No commit, push, `PUSH.bat`, version bump or install over the running app unless the owner asks.
 - No `git reset/clean/stash` on the owner's files.
 - New files or folders at the repo root must be added to `$allowedRoots` in `_Internal/Tools/Ship-GitHub.ps1`, or `PUSH.bat` stops.
-- This repo is public (including preflight branches): no secrets, personal paths, account data or details of unfixed weaknesses. Keep audits in the private folder.
+- This repo is public (including preflight branches): no secrets, personal paths, account data or details of unfixed weaknesses. Owner evidence is local-only under `.git/owner-local/`; never copy it into tracked source or publish inventory.
 
 ## Validate
 `SOURCE-CHECK.bat --nopause` → `BUILD.bat --nopause` → `AUTO-TEST.bat --built --nopause`

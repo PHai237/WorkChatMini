@@ -1,5 +1,8 @@
-# Unreleased (after 2.60.11)
+# WorkChat Mini 2.60.12
 
+- Ship the WCM-001 through WCM-011 checkpoints, including settings recovery, unified link routing, download lifecycle protection, compact UI and editable New Tab shortcuts.
+- Keep the existing personal-owner updater trust model: HTTPS, SHA-256, version validation and optional feed signing. No signing key or mandatory client policy is introduced.
+- GitHub Windows publication runs the complete Release validation, including offline release-gate and publish-inventory checks, before uploading assets.
 - Retired the Reading Hub (UI, library, chapter checks, progress timer, asset). User data under `Reading\` is left on disk and never opened.
 - Moved retired documents and two one-off tools out of the repository; publishing removes exactly the paths listed in `_Internal/Tools/retired-paths.txt`.
 - Routine resource sampling now reads per-process handles instead of snapshotting every process on the PC, so each sweep costs far less CPU. Reported values are unchanged.

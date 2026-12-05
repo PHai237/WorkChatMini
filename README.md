@@ -1,5 +1,8 @@
-## Unreleased (after 2.60.11)
+## WorkChat Mini 2.60.12
 
+- Compact rail and browser tabs, editable New Tab shortcuts, and the in-session Downloads page with Pause/Resume handling.
+- Links use one router across apps, Web tabs and companion windows; downloads keep their source view alive.
+- Release publishing requires a reviewed, clean Git checkpoint. The personal-owner updater keeps HTTPS, SHA-256 and version checks; optional signing remains unchanged.
 - **Lighter in the background:** routine memory/CPU sampling costs far less, and the UI stall timer stops while the window is hidden or minimised. No sleep or hibernation thresholds changed.
 - **Apps load when you click them.** Pointing at an icon no longer starts an app. If you prefer the head start and accept the extra memory, turn on **Settings → Playback → Fast app switching**.
 - **Reading Hub has been retired.** Its rail icon, library, chapter tracking, MangaDex checks and background progress timer are gone. Data it saved in `%LOCALAPPDATA%\WorkChatMini\Reading` stays on disk and is no longer opened. Back it up yourself if you want to keep a copy elsewhere.

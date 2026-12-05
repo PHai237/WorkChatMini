@@ -1,6 +1,6 @@
-# WorkChat Mini — Codebase map (2.60.11)
+# WorkChat Mini — Codebase map (2.60.12)
 
-Official working copy: the Git folder `WorkChatMini-git` (sibling of `WorkChatMini-private`). The older extracted `Workchat` folder is reference only.
+Official working copy: `Workchat`. The complete repository and local owner evidence were consolidated here; see `CHAT_HANDOFF.md` for cleanup blockers.
 
 All paths are under `_Internal/Source/` unless stated. One WPF project (`WorkChatMini.csproj`, `net8.0-windows10.0.19041.0`, WPF + WinForms, warnings are errors). No separate test project.
 
@@ -12,8 +12,10 @@ All paths are under `_Internal/Source/` unless stated. One WPF project (`WorkCha
 | `RESOURCE-BENCHMARK.md`, `docs/UI_*`, `docs/ONE-CLICK-UPDATE.md`, `docs/UPDATE-FEED.md`, `docs/UPDATE-SIGNING.md`, `docs/VENCORD_WEB_2.60.10.md`, `docs/AGENT_TOOLKIT.md`, top of `README.md` | Current reference | Only for that topic |
 | `_Internal/Build/`, `_Internal/Releases/`, `_Internal/Reports/` | Generated, ignored by Git; `BUILD.bat` / `AUTO-TEST.bat` recreate them | Never read as source |
 | `docs/VERSION-HISTORY.md`, `_Internal/RELEASE-NOTES.md` | History (may be out of date) | Only for old behaviour |
-| `../WorkChatMini-private/archive/` | Retired documents and tools with a SHA-256 manifest, outside Git | Only if Git history is not enough |
-| `../WorkChatMini-private/` | Private audit and backlog, outside Git | Never copy into the repo |
+| `.git/owner-local/evidence/archive/` | Local retired documents and tools with a SHA-256 manifest | Only if Git history is not enough |
+| `.git/owner-local/evidence/` | Local audit, screenshots, benchmarks, WIP and owner preview; excluded from Git and publish inventory | Read by task; never copy into tracked source |
+| `.git/owner-local/old-source/` | Old extracted source, pending deletion because cleanup was blocked | Recovery/reference only; not active source |
+| `.git/owner-local/consolidation/` | Before/move manifests and consolidation record | Check migration evidence |
 | `%LOCALAPPDATA%\WorkChatMini` | Real user data | Never modify or delete |
 
 Retiring a file outside `_Internal/Source`: delete it and add its exact path to `_Internal/Tools/retired-paths.txt`, otherwise it stays on GitHub. There is no data reset tool; never delete the user data folder to reset settings.

@@ -1,19 +1,36 @@
 # CHAT HANDOFF — WorkChat Mini
 
-Cập nhật: 2026-12-05, sau WCM-010.
+Cập nhật: 2026-12-05, WCM-012.
 
-## WCM-011 ? release hardening (local, review pending)
-- Nh?nh `wcm-011-release-hardening` b?t ??u t? `6aed043`; kh?ng push ho?c publish.
-- Publish th?c t? gi? y?u c?u Git checkout s?ch, nh?p SHA ??y ?? v? ??i chi?u inventory/copy v?i commit; `-InventoryOnly` v?n d?ng offline cho source package. Source ZIP gi?i n?n kh?ng c?n publish tr?c ti?p ???c: c?n checkout Git ?? review.
-- C?c case heartbeat v? rail v?n c?n theo d?i: gi?i h?n ch? ph? thu?c event/layout Windows; ch?a ch?ng minh nguy?n nh?n flaky. GPU-enabled, t?i kho?n th?t v? release th?c t? ch?a ???c x?c minh.
-- Ki?m tra k?t qu? cu?i trong b?o c?o local v? x?c nh?n Owner tr??c release; kh?ng coi static/build l? x?c nh?n runtime.
+## WCM-012 — personal owner release 2.60.12
+- Owner cho phép commit các tài liệu local, PR WCM-011 vào main, merge giữ lịch sử, tag và phát hành 2.60.12. Source của bản này là 2.60.12; trạng thái publish phải đối chiếu [GitHub Release](https://github.com/PHai237/WorkChatMini/releases/tag/v2.60.12), Actions và feed thực tế.
+- Giữ mô hình tin cậy của 2.60.11: HTTPS, SHA-256 package/EXE và version validation. Nếu không cấu hình public key thì feed không ký vẫn tương thích. Không tạo key, thay Secrets/Variables hoặc thêm mandatory signing.
+- Owner chấp nhận rủi ro còn lại của feed không ký cho ứng dụng cá nhân: bên kiểm soát nơi phát hành có thể thay cả package và checksum; checksum không xác thực nhà phát hành. Signing không phải blocker của WCM-012.
+- Release validation đầy đủ chạy trên Windows GitHub Actions từ source đã merge. Kiểm chứng updater 2.60.11 dùng code nguyên bản từ tag cũ và dữ liệu thử trong thư mục báo cáo; không chạy installer hoặc ghi profile/AppData trên máy Owner.
+
+## Hợp nhất workspace
+- Working copy chính thức hiện là `Workchat`; toàn bộ `.git`, source và thay đổi local của `docs/CHAT_HANDOFF.md` đã được chuyển từ `WorkChatMini-git`, không checkout/reset/merge hoặc thay commit.
+- Audit, ảnh review, benchmark, WIP, tài liệu archive và preview WCM-011 nằm tại `.git/owner-local/evidence/`. Vùng này chỉ lưu trên máy, không tracked, không nằm trong inventory publish. Preview hiện tại: `.git/owner-local/evidence/wcm-011/owner-preview/WorkChatMini.exe`.
+- Manifest trước di chuyển và kiểm chứng hash ở `.git/owner-local/consolidation/`. Các tệp độc nhất từ source cũ và backup vẫn được giữ; không có source/tài liệu độc nhất nào bị bỏ.
+- Dọn dung lượng chưa hoàn thành: hệ thống chặn xóa build output. Source cũ tạm giữ trong `.git/owner-local/old-source/`; backup, EXE cũ, bin/obj và ZIP còn lại chưa bị xóa. Không dùng lại chúng làm working copy.
+- `WorkChatMini-private` đã chuyển hết vào vùng local trên. `WorkChatMini-git` chỉ còn vỏ `.git` rỗng mà Windows từ chối gỡ khi di chuyển; không còn là repository hoặc bản sao source.
+- Không push, đổi remote, tăng version, tạo release hoặc truy cập AppData trong task hợp nhất. Chỉ sửa tài liệu đường dẫn; lịch sử WCM-001 đến WCM-011 giữ nguyên.
+
+## Checkpoint trước WCM-012
+- WCM-001 đến WCM-011 đã thực hiện local; nhánh `wcm-011-release-hardening` đã có trên origin tại `712341b5c378767795f652bd66b04a3f2c7bedbb` (đã xác minh remote). Các checkpoint cũ vẫn giữ nguyên.
+- Các checkpoint chính: WCM-001 `fa09ca7`; WCM-002 `97e3183`; WCM-003 `dd668f1`; WCM-004 `2785bf7`; WCM-005 `b837ba9`; WCM-006 `14cae7f`; WCM-006.1 `b676a43`; WCM-006.2 `4a127f1`; WCM-007 `858462a`; WCM-008 `53405cc`; WCM-009 `964d846`; WCM-010 `6aed043`; WCM-011 `712341b`.
+- `origin/main` và tag `v2.60.11` tại `bf1b239`; bản phát hành mới nhất là 2.60.11. Source WCM-011 vẫn là 2.60.11; chưa tạo patch, merge hoặc release mới.
+- Cổng publish yêu cầu checkout Git sạch, SHA đầy đủ và đối chiếu inventory/copy với commit. `-InventoryOnly` dùng offline; source ZIP giải nén không publish trực tiếp được.
+- Feed 2.60.11 đang không ký. Owner đã xác nhận giữ hành vi này cho WCM-012; HTTPS, checksum và version checks vẫn bắt buộc. Chỉ xem lại kế hoạch khóa và kiểm tra cặp khóa khi Owner chọn bật optional signing trong tương lai.
+- Release local tại WCM-011: 9/9 bước PASS, Full 79/79, GPU tắt. Hai case heartbeat/rail từng flaky nhưng chưa chứng minh nguyên nhân; GPU bật, tài khoản thật, update và rollback thật chưa xác minh. Owner review preview, giao diện, đăng nhập, call, download và thông báo trước release.
+- Việc tiếp theo: hoàn tất WCM-012 theo mô hình Owner đã xác nhận; kiểm chứng Actions, package và feed; các case tài khoản thật và rollback cài đặt vẫn dành cho Owner. Không tiết lộ audit riêng hoặc dữ liệu người dùng.
 
 ## Checkpoint
 - Version 2.60.11. `main` = `origin/main` = `bf1b2390` (tag local `wcm-002/baseline`).
-- Branch local `wcm-010-ui-polish`, tách từ `964d846` (WCM-009, branch `wcm-009-download-stability`) ← `53405cc` (WCM-008, branch `wcm-008-link-router`) ← `858462a` ← `878e07f` (WCM-007) ← `4a127f1` (WCM-006.2) ← `b676a43` (WCM-006.1) ← `14cae7f` (WCM-006). Các branch trước giữ nguyên. **Chưa push branch nào.**
-- Working copy chính thức: thư mục Git `WorkChatMini-git`. Thư mục giải nén cũ `Workchat` chỉ để tham chiếu.
+- Chuỗi checkpoint WCM-006 đến WCM-010 được giữ ở các branch local tương ứng; WCM-011 đã có trên origin như ghi ở trên.
+- Working copy chính thức: `Workchat` (đã hợp nhất). Source giải nén cũ nằm ở vùng local nêu trên, chờ dọn.
 - Thư mục nào đọc, bỏ qua, là generated hay riêng tư: xem `CODEBASE_MAP.md`, mục "Folders: what to read".
-- Backlog, bằng chứng, audit, ảnh chụp giao diện và archive: `../WorkChatMini-private/` (ngoài repo). Không chép vào repo.
+- Backlog, bằng chứng, audit, ảnh chụp giao diện và archive: `.git/owner-local/evidence/`, chỉ lưu local. Không chép vào tracked source hoặc publish.
 
 ## Quyết định đã chốt
 - Native WPF + C# + WebView2; không rewrite; không React/Electron/GSAP/npm; không thêm UI framework nặng.
@@ -28,7 +45,7 @@ Cập nhật: 2026-12-05, sau WCM-010.
 - Mẫu tài nguyên thiếu process không được coi là 0 và không bao giờ làm giảm mức pressure.
 
 ## Task hiện tại
-**WCM-010 — Final UI Polish & Interaction Quality: xong trên branch local. Dừng chờ owner và ChatGPT review.** WCM-008 và WCM-009 đã được ChatGPT chấp nhận để tiếp tục phát triển local.
+**WCM-012 — chuẩn bị phát hành 2.60.12 từ WCM-011 theo mô hình updater cá nhân hiện tại.** Phần bên dưới ghi lịch sử WCM-010 và các task trước.
 
 Commit: `0d6eee5` (giao diện), `88960f1` (download follow-up), `8fbff28` (sửa sau khi xem ảnh), `a8a5268` (menu Downloads của Web). EXE dùng thử build từ `a8a5268`; commit tài liệu sau đó không đổi code.
 
