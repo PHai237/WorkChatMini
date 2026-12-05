@@ -1,7 +1,6 @@
 using System.Windows;
 using Grid = System.Windows.Controls.Grid;
 using Image = System.Windows.Controls.Image;
-using WpfPanel = System.Windows.Controls.StackPanel;
 using WpfPoint = System.Windows.Point;
 
 namespace WorkChatMini;
@@ -52,12 +51,11 @@ public partial class MainWindow
         Require(SidebarRail.IsVisible && AppSwitcherExpandedPanel.IsVisible && !TinyAppSwitcherPanel.IsVisible &&
             SidebarColumn.Width.Value == WorkChatResponsiveLayout.RailWidth(width), "The app rail is missing or mis-sized.");
         Require(!ToolbarBorder.IsVisible && ToolbarRow.Height.Value == 0, "The retired top toolbar takes space again.");
-        Require(SplitButton.IsVisible && MoreMenuButton.IsVisible && SplitButton.Parent is WpfPanel &&
+        Require(SplitButton.IsVisible && MoreMenuButton.IsVisible && !RailScroller.IsAncestorOf(SplitButton) &&
             ReferenceEquals(SplitButton.Parent, MoreMenuButton.Parent), "Split and Settings are not pinned in the rail footer.");
         foreach (var button in new[] { MessengerButton, FacebookButton, YouTubeButton, DiscordButton, ZaloButton, WebButton })
         {
-            Require(button.ActualWidth >= 40 && button.ActualHeight >= 40 &&
-                button.Content is Grid content && content.Children.OfType<Image>().Any(),
+            Require(button.ActualWidth >= 40 && button.ActualHeight >= 40 && button.Content is Image { Source: not null },
                 $"Rail button {button.Name} lost its artwork or click target.");
         }
         Require(_companions.Count == 0 && !_siteInitializationTasks.Any() &&

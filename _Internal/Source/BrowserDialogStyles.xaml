@@ -41,6 +41,36 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <Style x:Key="ModernDialogTextBox" TargetType="{x:Type TextBox}">
+        <Setter Property="Foreground" Value="{StaticResource ShellTextBrush}"/>
+        <Setter Property="Background" Value="{StaticResource ShellElevatedBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource ShellLineBrush}"/>
+        <Setter Property="CaretBrush" Value="{StaticResource ShellAccentBrush}"/>
+        <Setter Property="SelectionBrush" Value="{StaticResource ShellAccentBrush}"/>
+        <Setter Property="FontSize" Value="{StaticResource TextBodySize}"/>
+        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="Padding" Value="8,6"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TextBox}">
+                    <Border x:Name="Surface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="{StaticResource RadiusControl}">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource ShellLineStrongBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource ShellAccentBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="ModernDialogCheckBox" TargetType="{x:Type CheckBox}">
         <Setter Property="Foreground" Value="{StaticResource ShellTextBrush}"/>
         <Setter Property="Cursor" Value="Hand"/>

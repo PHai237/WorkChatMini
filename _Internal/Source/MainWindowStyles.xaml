@@ -162,6 +162,13 @@
         </Setter.Value>
     </Setter>
 </Style>
+<!-- Cut, copy and paste for the address bar, in the app's own menu look. -->
+<ContextMenu x:Key="BrowserTextMenu" x:Shared="False" Style="{StaticResource DarkContextMenuStyle}">
+    <MenuItem Header="Cut" Command="ApplicationCommands.Cut" Style="{StaticResource DarkMenuItemStyle}"/>
+    <MenuItem Header="Copy" Command="ApplicationCommands.Copy" Style="{StaticResource DarkMenuItemStyle}"/>
+    <MenuItem Header="Paste" Command="ApplicationCommands.Paste" Style="{StaticResource DarkMenuItemStyle}"/>
+    <MenuItem Header="Select all" Command="ApplicationCommands.SelectAll" Style="{StaticResource DarkMenuItemStyle}"/>
+</ContextMenu>
 <Style x:Key="ShellProgressBarStyle" TargetType="ProgressBar">
     <Setter Property="Height" Value="2"/>
     <Setter Property="BorderThickness" Value="0"/>

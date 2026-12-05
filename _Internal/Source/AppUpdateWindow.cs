@@ -8,18 +8,12 @@ using System.Windows.Media;
 using Button = System.Windows.Controls.Button;
 using Brush = System.Windows.Media.Brush;
 using FontFamily = System.Windows.Media.FontFamily;
-using BrushConverter = System.Windows.Media.BrushConverter;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 
 namespace WorkChatMini;
 
 internal sealed class AppUpdateWindow : Window
 {
-    private static readonly Brush BackgroundBrush = Brush("#0B1020");
-    private static readonly Brush PanelBrush = Brush("#19253A");
-    private static readonly Brush TextBrush = Brush("#F6F8FF");
-    private static readonly Brush MutedBrush = Brush("#B2C0D6");
-    private static readonly Brush AccentBrush = Brush("#86A7FF");
     private const string OfficialFeedUrl = "https://phai237.github.io/WorkChatMini/latest.json";
     private readonly Action _exitApp;
     private readonly Func<string?> _updateBlocker;
@@ -38,7 +32,8 @@ internal sealed class AppUpdateWindow : Window
     private bool _updaterLaunched;
     private CancellationTokenSource? _operation;
 
-    private static Brush Brush(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
+    private static Brush Theme(string key) => (Brush)System.Windows.Application.Current.FindResource(key);
+    private static double Number(string key) => (double)System.Windows.Application.Current.FindResource(key);
     private static string InstalledVersion => Regex.Match(AppRuntime.BuildText,
         @"^\d+\.\d+\.\d+(?:-preview\d+(?:\.\d+)?)?", RegexOptions.IgnoreCase).Value;
 
@@ -47,82 +42,85 @@ internal sealed class AppUpdateWindow : Window
         _exitApp = exitApp;
         _updateBlocker = updateBlocker;
         Title = "WorkChat Mini · Updates";
-        Width = 590;
-        Height = 515;
+        Width = 520;
+        Height = 420;
         MinWidth = 300;
         MinHeight = 190;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.CanResize;
-        Background = BackgroundBrush;
-        Foreground = TextBrush;
-        FontFamily = new FontFamily("Segoe UI");
+        Background = Theme("ShellCanvasBrush");
+        Foreground = Theme("ShellTextBrush");
+        FontFamily = new FontFamily("Segoe UI Variable, Segoe UI");
+        UseLayoutRounding = true;
         ShowInTaskbar = false;
 
-        var content = new StackPanel { Margin = new Thickness(22, 20, 22, 22) };
-        var heading = Label("Keep WorkChat up to date", 20, TextBrush, FontWeights.SemiBold);
-        content.Children.Add(heading);
-        content.Children.Add(Label($"Installed: {InstalledVersion}  ·  In-place updates preserve your WebView2 profile and settings.", 12, MutedBrush));
-        content.Children.Add(Label("Updates check the official GitHub release feed automatically. Installation always requires your confirmation.", 12, MutedBrush));
+        var content = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
+        content.Children.Add(Label("Keep WorkChat up to date", "TextDisplaySize", "ShellTextBrush", FontWeights.SemiBold, top: 0));
+        content.Children.Add(Label($"Installed: {InstalledVersion}  ·  Updating keeps your sign-ins and settings.",
+            "TextBodySize", "ShellMutedBrush"));
 
-        content.Children.Add(Label("GitHub updates · Recommended", 13, AccentBrush, FontWeights.SemiBold, top: 18));
-        var officialSource = Label("Source: PHai237/WorkChatMini · GitHub Pages", 12, MutedBrush);
+        content.Children.Add(Label("GitHub release", "TextCaptionSize", "ShellMutedBrush", FontWeights.SemiBold, top: 16));
+        var officialSource = Label("PHai237/WorkChatMini · GitHub Pages", "TextBodySize", "ShellTextBrush", top: 2);
         officialSource.ToolTip = OfficialFeedUrl;
         content.Children.Add(officialSource);
+
+        var statusPanel = new Border
+        {
+            Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(12),
+            CornerRadius = (CornerRadius)System.Windows.Application.Current.FindResource("RadiusControl"),
+            Background = Theme("ShellSurfaceBrush"), BorderBrush = Theme("ShellLineBrush"),
+            BorderThickness = new Thickness(1), MinHeight = 56
+        };
+        _status.TextWrapping = TextWrapping.Wrap;
+        _status.Foreground = Theme("ShellTextBrush");
+        _status.FontSize = Number("TextBodySize");
+        _status.Text = "Updates are installed only with your confirmation. Close active calls before restarting.";
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(_status, System.Windows.Automation.AutomationLiveSetting.Polite);
+        statusPanel.Child = _status;
+        content.Children.Add(statusPanel);
+
+        var actions = new WrapPanel { HorizontalAlignment = System.Windows.HorizontalAlignment.Right, Margin = new Thickness(0, 4, 0, 0) };
+        _cancelButton = MakeButton("Close");
         _checkButton = MakeButton("Check GitHub");
-        _checkButton.Margin = new Thickness(0, 9, 0, 0);
-        _checkButton.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
-        content.Children.Add(_checkButton);
+        _installButton = MakeButton("Download & verify");
+        _installButton.IsEnabled = false;
+        _restartButton = MakeButton("Restart & install", primary: true);
+        _restartButton.IsEnabled = false;
+        actions.Children.Add(_cancelButton);
+        actions.Children.Add(_checkButton);
+        actions.Children.Add(_installButton);
+        actions.Children.Add(_restartButton);
+        content.Children.Add(actions);
 
         // A local binary ZIP is a fallback for offline/failed-feed installs, not a
         // competing everyday update method. Keep it out of the normal visual flow.
         var manualSection = new Expander
         {
             Header = "Advanced · Update from a local binary ZIP",
-            Foreground = MutedBrush,
-            Margin = new Thickness(0, 17, 0, 0),
+            Foreground = Theme("ShellMutedBrush"),
+            Margin = new Thickness(0, 12, 0, 0),
             IsExpanded = false
         };
-        var manualContent = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-        manualContent.Children.Add(Label("Only choose WorkChat-Update.zip from a release you trust; WorkChat.zip is source code and cannot be installed here.", 11, MutedBrush));
-        var chooseRow = new DockPanel { Margin = new Thickness(0, 7, 0, 2) };
+        var manualContent = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+        manualContent.Children.Add(Label("Only choose WorkChat-Update.zip from a release you trust; WorkChat.zip is source code and cannot be installed here.",
+            "TextCaptionSize", "ShellMutedBrush"));
+        var chooseRow = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
         _chooseButton = MakeButton("Choose ZIP…");
         DockPanel.SetDock(_chooseButton, Dock.Right);
         chooseRow.Children.Add(_chooseButton);
         _packageLabel.Text = "No local update ZIP selected";
         _packageLabel.TextTrimming = TextTrimming.CharacterEllipsis;
-        _packageLabel.Foreground = MutedBrush;
+        _packageLabel.Foreground = Theme("ShellMutedBrush");
+        _packageLabel.FontSize = Number("TextBodySize");
         _packageLabel.VerticalAlignment = VerticalAlignment.Center;
-        _packageLabel.Margin = new Thickness(0, 0, 10, 0);
+        _packageLabel.Margin = new Thickness(0, 8, 8, 0);
         chooseRow.Children.Add(_packageLabel);
         manualContent.Children.Add(chooseRow);
         manualSection.Content = manualContent;
         content.Children.Add(manualSection);
 
-        var statusPanel = new Border
-        {
-            Margin = new Thickness(0, 17, 0, 12), Padding = new Thickness(12),
-            CornerRadius = new CornerRadius(9), Background = PanelBrush,
-            BorderBrush = Brush("#314357"), BorderThickness = new Thickness(1), MinHeight = 60
-        };
-        _status.TextWrapping = TextWrapping.Wrap;
-        _status.Foreground = MutedBrush;
-        _status.FontSize = 12;
-        _status.Text = "Updates are installed only with your confirmation. Close active calls before restarting.";
-        statusPanel.Child = _status;
-        content.Children.Add(statusPanel);
-
-        var actions = new WrapPanel { HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
-        _cancelButton = MakeButton("Close");
-        _installButton = MakeButton("Download & verify");
-        _installButton.IsEnabled = false;
-        _restartButton = MakeButton("Restart & install");
-        _restartButton.Background = Brush("#255D88");
-        _restartButton.IsEnabled = false;
-        actions.Children.Add(_cancelButton);
-        actions.Children.Add(_installButton);
-        actions.Children.Add(_restartButton);
-        content.Children.Add(actions);
-        content.Children.Add(Label("Security: Official HTTPS feed + SHA-256 validation. Binaries are not yet code-signed; use only trusted releases.", 11, MutedBrush, top: 13));
+        content.Children.Add(Label("The download is checked against the SHA-256 in the official HTTPS feed. The program is not code-signed.",
+            "TextCaptionSize", "ShellMutedBrush", top: 12));
 
         var scroll = new ScrollViewer
         {
@@ -149,46 +147,35 @@ internal sealed class AppUpdateWindow : Window
         {
             if (Owner is { } owner)
             {
-                Width = WorkChatResponsiveLayout.DialogWidth(owner.ActualWidth, 590);
-                Height = WorkChatResponsiveLayout.DialogHeight(owner.ActualHeight, 515);
+                Width = WorkChatResponsiveLayout.DialogWidth(owner.ActualWidth, 520);
+                Height = WorkChatResponsiveLayout.DialogHeight(owner.ActualHeight, 420);
             }
             if (AppUpdateFeed.IsHttps(OfficialFeedUrl) && !_working)
                 Check_Click(this, new RoutedEventArgs());
         };
     }
 
-    private static TextBlock Label(string text, double fontSize, Brush color, FontWeight? weight = null, double top = 6) => new()
+    private static TextBlock Label(string text, string size, string brush, FontWeight? weight = null, double top = 6) => new()
     {
-        Text = text, Foreground = color, FontSize = fontSize, FontWeight = weight ?? FontWeights.Normal,
+        Text = text, Foreground = Theme(brush), FontSize = Number(size), FontWeight = weight ?? FontWeights.Normal,
         TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, top, 0, 0)
     };
 
-    private static Button MakeButton(string label)
+    // The shared dialog button; the one action that replaces the program is filled.
+    private static Button MakeButton(string label, bool primary = false)
     {
-        var chrome = new FrameworkElementFactory(typeof(Border));
-        chrome.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
-        chrome.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
-        chrome.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Button.BorderBrushProperty));
-        chrome.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Button.BorderThicknessProperty));
-        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-        presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Center);
-        presenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-        presenter.SetValue(ContentPresenter.MarginProperty, new TemplateBindingExtension(Button.PaddingProperty));
-        chrome.AppendChild(presenter);
-        var template = new ControlTemplate(typeof(Button)) { VisualTree = chrome };
-        var hover = new Trigger { Property = Button.IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(Button.BackgroundProperty, Brush("#355572")));
-        template.Triggers.Add(hover);
-        var disabled = new Trigger { Property = Button.IsEnabledProperty, Value = false };
-        disabled.Setters.Add(new Setter(Button.OpacityProperty, 0.42));
-        template.Triggers.Add(disabled);
-        return new Button
+        var button = new Button
         {
-            Content = label, MinHeight = 33, MinWidth = 110, Padding = new Thickness(11, 6, 11, 6),
-            Margin = new Thickness(0, 0, 7, 0), Background = Brush("#263A50"),
-            Foreground = TextBrush, BorderBrush = Brush("#435A72"), BorderThickness = new Thickness(1),
-            Cursor = System.Windows.Input.Cursors.Hand, Template = template
+            Content = label, MinWidth = 94, Margin = new Thickness(8, 8, 0, 0),
+            Style = (Style)System.Windows.Application.Current.FindResource("ModernDialogButton")
         };
+        if (primary)
+        {
+            button.Background = Theme("ShellAccentBrush");
+            button.BorderBrush = Theme("ShellAccentBrush");
+            button.Foreground = Theme("ShellOnAccentBrush");
+        }
+        return button;
     }
 
     private void SetWorking(bool value)

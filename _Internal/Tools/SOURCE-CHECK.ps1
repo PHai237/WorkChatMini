@@ -450,8 +450,7 @@ foreach ($name in @('MainWindow.xaml', 'WorkChatControls.xaml', 'BrowserStyles.x
         $errors.Add("Hard-coded colour outside the theme: $name")
     }
 }
-# AppUpdateWindow keeps its own palette until the updater itself is next revised.
-Get-ChildItem -LiteralPath $source -File -Filter '*.cs' | Where-Object { $_.Name -ne 'AppUpdateWindow.cs' } | ForEach-Object {
+Get-ChildItem -LiteralPath $source -File -Filter '*.cs' | ForEach-Object {
     if ([IO.File]::ReadAllText($_.FullName) -match 'Color\.From(Rgb|Argb)\(|FrozenBrush\(') {
         $errors.Add("Hard-coded colour in code: $($_.Name)")
     }
@@ -470,12 +469,12 @@ if ($settingsFlyoutSource -match 'Width = 310' -or
     $errors.Add('Settings or original pixel icon contract regressed.')
 }
 
-# 2.59.0 R2: the Figma rail is 50/58 DIPs; Quick test must match production.
+# The rail is 46/52 DIPs in one column; the Quick test must match production.
 # The browser undo URL must remain available when WebView2 shows an internal page.
 $responsiveCode = [IO.File]::ReadAllText((Join-Path $source 'WorkChatResponsiveLayout.cs'))
 $browserCode = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.Browser.cs'))
 $browserUndoCode = Join-Path $source 'MainWindow.Browser.Reopen.cs'
-if ($responsiveCode -notmatch 'UseAppMenu\(width\) \? 50 : 58') {
+if ($responsiveCode -notmatch 'UseAppMenu\(width\) \? 46 : 52') {
     $errors.Add('Compact and normal rail widths changed.')
 }
 if (-not (Test-Path $browserUndoCode) -or

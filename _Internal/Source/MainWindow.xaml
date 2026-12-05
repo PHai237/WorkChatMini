@@ -34,7 +34,7 @@
     <Grid Background="{StaticResource ShellCanvasBrush}">
         <Grid x:Name="ExpandedShellGrid" Background="{StaticResource ShellCanvasBrush}" ClipToBounds="True">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="SidebarColumn" Width="58"/>
+            <ColumnDefinition x:Name="SidebarColumn" Width="52"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
@@ -48,90 +48,56 @@
         </Grid.RowDefinitions>
         <Border x:Name="SidebarRail" Grid.Row="0" Grid.RowSpan="7" Grid.Column="0"
                 Background="{StaticResource ShellRailBrush}" BorderBrush="{StaticResource ShellLineBrush}"
-                BorderThickness="0,0,1,0" Panel.ZIndex="21">
+                BorderThickness="0,0,1,0" Panel.ZIndex="21" SizeChanged="SidebarRail_SizeChanged">
             <Grid>
                 <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <ScrollViewer Grid.Row="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden"
-                          CanContentScroll="True" Focusable="False">
-                    <StackPanel x:Name="AppSwitcherExpandedPanel" Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0">
-                        <Button x:Name="MessengerButton" AutomationProperties.Name="Messenger"
-                                Margin="0,0,0,3"
-                                Style="{StaticResource AppIconButtonStyle}"
-                                Click="MessengerButton_Click"
-                                ToolTip="Messenger">
-                            <Grid Width="29" Height="29">
-                                <Image RenderOptions.BitmapScalingMode="NearestNeighbor" Source="{StaticResource MessengerPixelIcon}" Width="29" Height="29" Stretch="Uniform"
-                                       SnapsToDevicePixels="True"/>
-                            </Grid>
+            <!-- Rail geometry comes from WorkChatResponsiveLayout.Rail; see MainWindow.Rail.cs. -->
+            <ScrollViewer x:Name="RailScroller" Grid.Row="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden"
+                          ScrollChanged="RailScroller_ScrollChanged" Focusable="False">
+                    <WrapPanel x:Name="AppSwitcherExpandedPanel" Width="46" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0">
+                        <Button x:Name="MessengerButton" AutomationProperties.Name="Messenger" ToolTip="Messenger"
+                                Style="{StaticResource AppIconButtonStyle}" Click="MessengerButton_Click">
+                            <Image RenderOptions.BitmapScalingMode="NearestNeighbor" Source="{StaticResource MessengerPixelIcon}" Width="28" Height="28" SnapsToDevicePixels="True"/>
                         </Button>
-
-                        <Button x:Name="FacebookButton" AutomationProperties.Name="Facebook"
-                                Margin="0,0,0,3"
-                                Style="{StaticResource AppIconButtonStyle}"
-                                Click="FacebookButton_Click"
-                                ToolTip="Facebook">
-                            <Grid Width="29" Height="29">
-                                <Image RenderOptions.BitmapScalingMode="NearestNeighbor" Source="{StaticResource FacebookPixelIcon}" Width="29" Height="29" Stretch="Uniform"
-                                       SnapsToDevicePixels="True"/>
-                            </Grid>
+                        <Button x:Name="FacebookButton" AutomationProperties.Name="Facebook" ToolTip="Facebook"
+                                Style="{StaticResource AppIconButtonStyle}" Click="FacebookButton_Click">
+                            <Image RenderOptions.BitmapScalingMode="NearestNeighbor" Source="{StaticResource FacebookPixelIcon}" Width="28" Height="28" SnapsToDevicePixels="True"/>
                         </Button>
-
-                        <Button x:Name="YouTubeButton" AutomationProperties.Name="YouTube"
-                                Margin="0,0,0,3"
-                                Style="{StaticResource AppIconButtonStyle}"
-                                Click="YouTubeButton_Click"
-                                ToolTip="YouTube">
-                            <Grid Width="29" Height="29">
-                                <Image RenderOptions.BitmapScalingMode="NearestNeighbor" Source="{StaticResource YouTubePixelIcon}" Width="29" Height="29" Stretch="Uniform"
-                                       SnapsToDevicePixels="True"/>
-                            </Grid>
+                        <Button x:Name="YouTubeButton" AutomationProperties.Name="YouTube" ToolTip="YouTube"
+                                Style="{StaticResource AppIconButtonStyle}" Click="YouTubeButton_Click">
+                            <Image RenderOptions.BitmapScalingMode="NearestNeighbor" Source="{StaticResource YouTubePixelIcon}" Width="28" Height="28" SnapsToDevicePixels="True"/>
                         </Button>
-
-                        <Button x:Name="DiscordButton" AutomationProperties.Name="Discord"
-                                Margin="0,0,0,3"
-                                Style="{StaticResource AppIconButtonStyle}"
-                                Click="DiscordButton_Click"
-                                ToolTip="Discord">
-                            <Grid Width="29" Height="29">
-                                <Image RenderOptions.BitmapScalingMode="NearestNeighbor" Source="{StaticResource DiscordPixelIcon}" Width="29" Height="29" Stretch="Uniform"
-                                       SnapsToDevicePixels="True"/>
-                            </Grid>
+                        <Button x:Name="DiscordButton" AutomationProperties.Name="Discord" ToolTip="Discord"
+                                Style="{StaticResource AppIconButtonStyle}" Click="DiscordButton_Click">
+                            <Image RenderOptions.BitmapScalingMode="NearestNeighbor" Source="{StaticResource DiscordPixelIcon}" Width="28" Height="28" SnapsToDevicePixels="True"/>
                         </Button>
-
-                        <Button x:Name="ZaloButton" AutomationProperties.Name="Zalo"
-                                Margin="0,0,0,3"
-                                Style="{StaticResource AppIconButtonStyle}"
-                                Click="ZaloButton_Click"
-                                ToolTip="Zalo">
-                            <Grid Width="29" Height="29">
-                                <Image RenderOptions.BitmapScalingMode="NearestNeighbor" Source="{StaticResource ZaloPixelIcon}" Width="29" Height="29" Stretch="Uniform"
-                                       SnapsToDevicePixels="True"/>
-                            </Grid>
+                        <Button x:Name="ZaloButton" AutomationProperties.Name="Zalo" ToolTip="Zalo"
+                                Style="{StaticResource AppIconButtonStyle}" Click="ZaloButton_Click">
+                            <Image RenderOptions.BitmapScalingMode="NearestNeighbor" Source="{StaticResource ZaloPixelIcon}" Width="28" Height="28" SnapsToDevicePixels="True"/>
                         </Button>
-                        <Button x:Name="WebButton" AutomationProperties.Name="Web browser"
-                                Margin="0,0,0,3"
-                                Style="{StaticResource AppIconButtonStyle}"
-                                Click="WebButton_Click"
-                                ToolTip="Web browser">
-                            <Grid Width="29" Height="29">
-                                <Image RenderOptions.BitmapScalingMode="NearestNeighbor" Source="{StaticResource WebPixelIcon}" Width="29" Height="29" Stretch="Uniform"
-                                       SnapsToDevicePixels="True"/>
-                            </Grid>
+                        <Button x:Name="WebButton" AutomationProperties.Name="Web browser" ToolTip="Web browser"
+                                Style="{StaticResource AppIconButtonStyle}" Click="WebButton_Click">
+                            <Image RenderOptions.BitmapScalingMode="NearestNeighbor" Source="{StaticResource WebPixelIcon}" Width="28" Height="28" SnapsToDevicePixels="True"/>
                         </Button>
-                    </StackPanel>
-
+                    </WrapPanel>
             </ScrollViewer>
-            <StackPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,7,0,8">
-                <Border Width="28" Height="1" Background="{StaticResource ShellLineBrush}" Margin="0,0,0,8"/>
-                    <Button x:Name="SplitButton" Style="{StaticResource UtilityIconButtonStyle}" Width="40" Height="40" Margin="0,0,0,8" Click="SplitButton_Click" ToolTip="Split screen (Ctrl+Shift+2)" AutomationProperties.Name="Split screen"><TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" HorizontalAlignment="Center"/></Button>
+            <!-- Shown only while apps are scrolled out of a very low, narrow window. -->
+            <Button x:Name="RailScrollUpButton" Grid.Row="0" VerticalAlignment="Top" Style="{StaticResource RailScrollButtonStyle}"
+                    Content="&#xE70E;" ToolTip="More apps above" AutomationProperties.Name="Show apps above" Click="RailScrollUpButton_Click"/>
+            <Button x:Name="RailScrollDownButton" Grid.Row="0" VerticalAlignment="Bottom" Style="{StaticResource RailScrollButtonStyle}"
+                    Content="&#xE70D;" ToolTip="More apps below" AutomationProperties.Name="Show apps below" Click="RailScrollDownButton_Click"/>
+            <StackPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,4,0,6">
+                <Border Width="28" Height="1" Background="{StaticResource ShellLineBrush}" Margin="0,0,0,5"/>
+                <WrapPanel x:Name="RailCommandsPanel" Width="46" HorizontalAlignment="Center">
+                    <Button x:Name="SplitButton" Style="{StaticResource UtilityIconButtonStyle}" Width="40" Height="40" Margin="0,0,0,3" Click="SplitButton_Click" ToolTip="Split screen (Ctrl+Shift+2)" AutomationProperties.Name="Split screen"><TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Center"/></Button>
                     <Button x:Name="MoreMenuButton"
                             Style="{StaticResource UtilityIconButtonStyle}"
-                            Width="40" Height="40" Margin="0"
+                            Width="40" Height="40" Margin="0,0,0,3"
                             ToolTip="Settings"
                             AutomationProperties.Name="Open Settings"
                             ContextMenuService.IsEnabled="False"
                             Click="MoreMenuButton_Click">
-                        <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <Button.ContextMenu>
                             <ContextMenu Style="{StaticResource DarkContextMenuStyle}" Placement="Right">
                                 <MenuItem Header="Pop out" Style="{StaticResource DarkMenuItemStyle}" Click="OpenActiveCompanion_Click"/>
@@ -167,6 +133,7 @@
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
+                </WrapPanel>
             </StackPanel>
             </Grid>
         </Border>
@@ -551,19 +518,30 @@
                 </Grid.RowDefinitions>
 
                 <Border Grid.Row="0" Background="{StaticResource ShellCanvasBrush}" BorderBrush="{StaticResource ShellLineBrush}" BorderThickness="0,0,0,1" Padding="8,3,8,2">
-                    <Grid>
+                    <Grid x:Name="BrowserTabRow" SizeChanged="BrowserTabRow_SizeChanged">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <ScrollViewer x:Name="BrowserTabsScroller" Grid.Column="0"
                                       ScrollChanged="BrowserTabsScroller_ScrollChanged"
+                                      PreviewMouseWheel="BrowserTabsScroller_PreviewMouseWheel"
                                       HorizontalScrollBarVisibility="Hidden"
                                       VerticalScrollBarVisibility="Disabled">
                             <StackPanel x:Name="BrowserTabsPanel" Orientation="Horizontal" VerticalAlignment="Center"/>
                         </ScrollViewer>
-                        <Button x:Name="BrowserNewTabButton"
+                        <!-- Offered only while some tabs are scrolled out of sight. -->
+                        <Button x:Name="BrowserTabListButton"
                                 Grid.Column="1"
+                                Style="{StaticResource BrowserChromeButtonStyle}"
+                                Width="30" Height="30" Margin="4,0,0,0" Visibility="Collapsed"
+                                ToolTip="All tabs" AutomationProperties.Name="All tabs"
+                                Click="BrowserTabListButton_Click">
+                            <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="11"/>
+                        </Button>
+                        <Button x:Name="BrowserNewTabButton"
+                                Grid.Column="2"
                                 Style="{StaticResource BrowserChromeButtonStyle}"
                                 Width="30"
                                 Height="30"
@@ -575,7 +553,7 @@
                     </Grid>
                 </Border>
 
-                <Border Grid.Row="1" Background="{StaticResource ShellSurfaceBrush}" BorderBrush="{StaticResource ShellLineBrush}" BorderThickness="0,0,0,1" Padding="8,6">
+                <Border x:Name="BrowserToolbar" Grid.Row="1" Background="{StaticResource ShellSurfaceBrush}" BorderBrush="{StaticResource ShellLineBrush}" BorderThickness="0,0,0,1" Padding="8,6" SizeChanged="BrowserToolbar_SizeChanged">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -614,6 +592,8 @@
                                          TextChanged="BrowserAddressBox_TextChanged"
                                          GotKeyboardFocus="BrowserAddressBox_GotKeyboardFocus"
                                          KeyDown="BrowserAddressBox_KeyDown"
+                                         LostKeyboardFocus="BrowserAddressBox_LostKeyboardFocus"
+                                         ContextMenu="{StaticResource BrowserTextMenu}"
                                          ToolTip="Search or enter an address"/>
                             </Grid>
                         </Border>
@@ -629,12 +609,12 @@
                             <TextBlock Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
                             <Button.ContextMenu>
                                 <ContextMenu Style="{StaticResource DarkContextMenuStyle}" Placement="Bottom">
-                                    <MenuItem Header="ChatGPT" Tag="https://chatgpt.com/" Style="{StaticResource DarkMenuItemStyle}" Click="BrowserQuickLink_Click"/>
-                                    <MenuItem Header="Gemini" Tag="https://gemini.google.com/" Style="{StaticResource DarkMenuItemStyle}" Click="BrowserQuickLink_Click"/>
-                                    <MenuItem Header="Gmail" Tag="https://mail.google.com/" Style="{StaticResource DarkMenuItemStyle}" Click="BrowserQuickLink_Click"/>
-                                    <MenuItem Header="GitHub" Tag="https://github.com/" Style="{StaticResource DarkMenuItemStyle}" Click="BrowserQuickLink_Click"/>
-                                    <MenuItem Header="Figma" Tag="https://www.figma.com/" Style="{StaticResource DarkMenuItemStyle}" Click="BrowserQuickLink_Click"/>
-                                    <Separator/>
+                                    <!-- Narrow windows move these here from the toolbar. -->
+                                    <MenuItem x:Name="BrowserForwardMenuItem" Header="Forward" Style="{StaticResource DarkMenuItemStyle}" Visibility="Collapsed" Click="BrowserForwardButton_Click"/>
+                                    <MenuItem x:Name="BrowserReloadMenuItem" Header="Reload" Style="{StaticResource DarkMenuItemStyle}" Visibility="Collapsed" Click="BrowserReloadButton_Click"/>
+                                    <Separator x:Name="BrowserNavigationSeparator" Visibility="Collapsed"/>
+                                    <!-- The new tab shortcuts are listed above this line. -->
+                                    <Separator x:Name="BrowserShortcutSeparator"/>
                                     <MenuItem x:Name="BrowserReopenClosedTabMenuItem" Header="Reopen closed tab" Style="{StaticResource DarkMenuItemStyle}" IsEnabled="False" Click="BrowserReopenClosedTabMenuItem_Click"/>
                                     <MenuItem Header="Find on page" Style="{StaticResource DarkMenuItemStyle}" Click="BrowserFindMenuItem_Click"/>
                                     <MenuItem Header="Downloads" Style="{StaticResource DarkMenuItemStyle}" Click="BrowserDownloadsMenuItem_Click"/>
@@ -650,23 +630,28 @@
 
                     <Border x:Name="BrowserNewTabOverlay" Background="{StaticResource ShellCanvasBrush}"
                             Panel.ZIndex="30" Visibility="Collapsed">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                      Focusable="False">
-                            <StackPanel MaxWidth="520" VerticalAlignment="Center" Margin="24,24,24,24">
-                                <TextBlock Text="New tab" FontSize="{StaticResource TextDisplaySize}" FontWeight="SemiBold"
-                                           Foreground="{StaticResource ShellTextBrush}" Margin="0,0,0,16"/>
-                                <WrapPanel>
-                                    <Button Style="{StaticResource BrowserQuickLaunchButtonStyle}" Content="ChatGPT" Tag="https://chatgpt.com/" Click="BrowserNewTabQuickLink_Click"/>
-                                    <Button Style="{StaticResource BrowserQuickLaunchButtonStyle}" Content="Gemini" Tag="https://gemini.google.com/" Click="BrowserNewTabQuickLink_Click"/>
-                                    <Button Style="{StaticResource BrowserQuickLaunchButtonStyle}" Content="Gmail" Tag="https://mail.google.com/" Click="BrowserNewTabQuickLink_Click"/>
-                                    <Button Style="{StaticResource BrowserQuickLaunchButtonStyle}" Content="GitHub" Tag="https://github.com/" Click="BrowserNewTabQuickLink_Click"/>
-                                    <Button Style="{StaticResource BrowserQuickLaunchButtonStyle}" Content="Figma" Tag="https://www.figma.com/" Click="BrowserNewTabQuickLink_Click"/>
-                                </WrapPanel>
+                        <ScrollViewer x:Name="BrowserNewTabScroller" SizeChanged="BrowserNewTabScroller_SizeChanged" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <StackPanel x:Name="BrowserNewTabContent" MaxWidth="552" Margin="20,24,20,24">
+                                <Grid Margin="4,0,4,12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="New tab" FontSize="{StaticResource TextDisplaySize}" FontWeight="SemiBold"
+                                               Foreground="{StaticResource ShellTextBrush}" VerticalAlignment="Center"/>
+                                    <Button x:Name="BrowserShortcutsEditButton" Grid.Column="1" Style="{StaticResource BrowserTextButtonStyle}"
+                                            Click="BrowserShortcutsEditButton_Click"/>
+                                </Grid>
+                                <!-- Built from the saved shortcuts; see MainWindow.Browser.NewTab.cs. -->
+                                <WrapPanel x:Name="BrowserShortcutPanel" AutomationProperties.Name="Shortcuts"/>
                                 <!-- Filled from browsing history; hidden when there is none. -->
                                 <StackPanel x:Name="BrowserRecentPanel" Margin="0,16,0,0" Visibility="Collapsed">
-                                    <TextBlock Text="Recent" FontSize="{StaticResource TextCaptionSize}" FontWeight="SemiBold"
-                                               Foreground="{StaticResource ShellMutedBrush}" Margin="12,0,0,4"
-                                               AutomationProperties.HeadingLevel="Level2"/>
+                                    <Grid Margin="4,0,4,4">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="Recent" FontSize="{StaticResource TextCaptionSize}" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource ShellMutedBrush}" VerticalAlignment="Center"
+                                                   AutomationProperties.HeadingLevel="Level2"/>
+                                        <Button x:Name="BrowserRecentToggleButton" Grid.Column="1" Style="{StaticResource BrowserTextButtonStyle}"
+                                                Click="BrowserRecentToggleButton_Click"/>
+                                    </Grid>
                                     <StackPanel x:Name="BrowserRecentList"/>
                                 </StackPanel>
                             </StackPanel>
@@ -677,14 +662,18 @@
 
             <Border x:Name="LoadingOverlay" Background="{StaticResource ShellCanvasBrush}" Visibility="Visible"
                     IsVisibleChanged="LoadingOverlay_IsVisibleChanged">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="250" Margin="12">
-                    <Image x:Name="LoadingIcon" Source="{StaticResource MessengerPixelIcon}" Width="40" Height="40"
+                <StackPanel x:Name="LoadingContent" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="250" Margin="12">
+                    <Image x:Name="LoadingIcon" Source="{StaticResource MessengerPixelIcon}" Width="48" Height="48"
                            RenderOptions.BitmapScalingMode="NearestNeighbor" HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="LoadingText" Text="Opening Messenger..." Margin="0,12,0,0"
+                    <TextBlock x:Name="LoadingText" Text="Opening Messenger…" Margin="0,12,0,0"
                                Foreground="{StaticResource ShellMutedBrush}" FontSize="{StaticResource TextBodySize}"
                                TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
-                    <ProgressBar x:Name="LoadingProgress" Style="{StaticResource ShellProgressBarStyle}" Width="120"
-                                 Margin="0,12,0,0" HorizontalAlignment="Center"/>
+                    <!-- Square dots in the pixel style of the icons; see MainWindow.LoadingMotion.cs. -->
+                    <StackPanel x:Name="LoadingDots" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+                        <Rectangle Width="6" Height="6" Margin="3,0" Fill="{StaticResource ShellAccentBrush}" Opacity="0.3"/>
+                        <Rectangle Width="6" Height="6" Margin="3,0" Fill="{StaticResource ShellAccentBrush}" Opacity="0.6"/>
+                        <Rectangle Width="6" Height="6" Margin="3,0" Fill="{StaticResource ShellAccentBrush}" Opacity="1"/>
+                    </StackPanel>
                 </StackPanel>
             </Border>
         </Grid>

@@ -65,6 +65,17 @@ internal sealed class WorkChatCompanionWindow : Window
         reload.Click += (_, _) => { if (!_closed) _view.CoreWebView2?.Reload(); };
         DockPanel.SetDock(reload, Dock.Right);
         bar.Children.Add(reload);
+        if (System.Windows.Application.Current.TryFindResource($"{service}PixelIcon") is System.Windows.Media.ImageSource source)
+        {
+            var icon = new System.Windows.Controls.Image
+            {
+                Source = source, Width = 20, Height = 20, Margin = new Thickness(0, 0, 8, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            System.Windows.Media.RenderOptions.SetBitmapScalingMode(icon, System.Windows.Media.BitmapScalingMode.NearestNeighbor);
+            DockPanel.SetDock(icon, Dock.Left);
+            bar.Children.Add(icon);
+        }
         _status = new TextBlock
         {
             Text = $"{service} · Separate window",

@@ -70,6 +70,9 @@ public sealed class AppSettings
     // them. The list is positional and kept aligned with BrowserTabUrls (maximum two pins).
     public List<bool> BrowserTabPinned { get; set; } = new();
     public int BrowserActiveTabIndex { get; set; } = 0;
+    // New tab shortcuts. Null means the built-in set; an empty list means the user removed them all.
+    public List<BrowserShortcutEntry>? BrowserShortcuts { get; set; }
+    public bool BrowserRecentHidden { get; set; }
 
     // Story Companion foundation. API keys are never stored here; they live in DPAPI-protected
     // provider credential files under the user's WorkChat data directory.
@@ -195,6 +198,7 @@ public sealed class AppSettings
         settings.DiscordResourcePolicy = NormalizePolicy(settings.DiscordResourcePolicy, "Balanced");
         settings.ZaloResourcePolicy = NormalizePolicy(settings.ZaloResourcePolicy, "Balanced");
 
+        settings.BrowserShortcuts = WorkChatMini.BrowserShortcuts.Normalize(settings.BrowserShortcuts);
         settings.BrowserTabUrls ??= new List<string>();
         settings.BrowserTabPinned ??= new List<bool>();
 

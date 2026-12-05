@@ -147,6 +147,11 @@ public partial class MainWindow
         _sleepingSites.Clear();
         _hibernatedSites.Clear();
         _splitSecondarySite = null;
+        _loadNoticeSite = null;
+        _shortcutPrompt = null;
+        _editingShortcuts = false;
+        _settings.BrowserShortcuts = null;
+        _settings.BrowserRecentHidden = false;
         _activeSite = MiniSite.Messenger;
         _settings.ActiveSite = nameof(MiniSite.Messenger);
         ResetSelfTestLinkState();

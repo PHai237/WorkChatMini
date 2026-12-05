@@ -417,6 +417,7 @@ public partial class MainWindow
 
     private void Window_StateChanged(object sender, EventArgs e)
     {
+        UpdateLoadingMotion();
         // Minimize is a normal Windows taskbar action. Visibility is controlled explicitly by
         // Alt+Q (or the tray Show/Hide command), so minimizing must never silently hide the app.
         if (WindowState == WindowState.Minimized)

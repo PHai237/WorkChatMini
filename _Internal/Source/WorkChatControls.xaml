@@ -52,6 +52,10 @@
                         <Border x:Name="ActiveMarker" Width="3" Height="20" CornerRadius="0,2,2,0"
                                 Background="{StaticResource ShellAccentBrush}" HorizontalAlignment="Left"
                                 Visibility="Collapsed"/>
+                        <!-- The right Split View pane is marked on the right edge, with an outline only. -->
+                        <Border x:Name="RightPaneMarker" Width="3" Height="20" CornerRadius="2,0,0,2"
+                                Background="{StaticResource ShellAccentOutlineBrush}" HorizontalAlignment="Right"
+                                Visibility="Collapsed"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -71,8 +75,40 @@
                             <Setter TargetName="Root" Property="Background" Value="{StaticResource ShellAccentSoftBrush}"/>
                             <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource ShellAccentOutlineBrush}"/>
                         </MultiTrigger>
+                        <Trigger Property="Tag" Value="RightPane">
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource ShellAccentOutlineBrush}"/>
+                            <Setter TargetName="RightPaneMarker" Property="Visibility" Value="Visible"/>
+                        </Trigger>
                         <Trigger Property="Tag" Value="Sleeping"><Setter Property="Opacity" Value="0.55"/></Trigger>
                         <Trigger Property="Tag" Value="Hibernated"><Setter Property="Opacity" Value="0.38"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Thin scroll hints at the ends of a rail that cannot show every app. -->
+    <Style x:Key="RailScrollButtonStyle" TargetType="Button">
+        <Setter Property="Height" Value="14"/>
+        <Setter Property="Foreground" Value="{StaticResource ShellTextBrush}"/>
+        <Setter Property="Background" Value="{StaticResource ShellElevatedBrush}"/>
+        <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+        <Setter Property="FontSize" Value="9"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Visibility" Value="Collapsed"/>
+        <!-- Keyboard users move through the apps themselves, which scrolls them into view. -->
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Surface" Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Surface" Property="Background" Value="{StaticResource ShellHoverBrush}"/>
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

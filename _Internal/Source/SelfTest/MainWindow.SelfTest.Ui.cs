@@ -27,7 +27,12 @@ public partial class MainWindow
         new("ui.settings-save-notice", true, VerifySettingsSaveNoticeSelfTest),
         new("ui.new-tab-recent", true, VerifyNewTabRecentSelfTest),
         new("ui.tab-strip-follows-selection", true, VerifyTabStripFollowsSelectionSelfTest),
-        new("ui.loading-motion", true, VerifyLoadingMotionSelfTest)
+        new("ui.loading-motion", true, VerifyLoadingMotionSelfTest),
+        new("ui.rail-short-window", true, VerifyShortWindowRailSelfTest),
+        new("ui.browser-narrow", true, VerifyNarrowBrowserSelfTest),
+        new("ui.new-tab-shortcuts", true, VerifyShortcutsSelfTest),
+        new("ui.shortcut-settings", true, VerifyShortcutSettingsSelfTest),
+        new("ui.load-failure-notice", false, VerifyLoadFailureNoticeSelfTest, 60)
     };
 
     private WpfButton[] SettingsButtons(System.Windows.Controls.Panel? panel) =>
@@ -43,7 +48,7 @@ public partial class MainWindow
         Require(_settingsFlyout is not null && !_settingsFlyout.StaysOpen &&
             !System.Windows.Controls.ContextMenuService.GetIsEnabled(MoreMenuButton),
             "The gear must open the dismissible Settings popup.");
-        string[] desktopActions = { "Pop out", "New window", "Updates", "Exit" };
+        string[] desktopActions = { "Pop out", "Updates", "Exit" };
         string[] sidebarRoutes = { "Overview", "New window", "Chat alerts", "Zoom", "Playback", "Window", "Tools" };
         string[] compactActions = { "Pop out", "New window", "Chat alerts", "Zoom", "Playback", "Window", "Tools", "Updates", "Exit" };
         bool originalCompact = _settingsCompact;
@@ -57,6 +62,9 @@ public partial class MainWindow
                 $"Desktop commands changed: {string.Join(", ", desktop)} | {string.Join(", ", sidebar)}");
             Require(SettingsButtons(_settingsNavigation).Count(button => Equals(button.Tag, "Selected")) == 1,
                 "Exactly one sidebar destination must be marked selected.");
+            Require(_settingsFlyoutRows!.Children.OfType<ToggleButton>().Select(item => item.IsChecked)
+                .SequenceEqual(new bool?[] { _settings.BackgroundAudioEnabled, _settings.AlwaysOnTop }),
+                "The Overview switches do not show the current values.");
             SettingsButtons(_settingsNavigation)[2].RaiseEvent(new RoutedEventArgs(WpfButtonBase.ClickEvent));
             Require(_settingsPage == "chat-alerts" && _settingsFlyoutBack?.Visibility == Visibility.Visible,
                 "The sidebar did not open Chat alerts.");
@@ -164,6 +172,16 @@ public partial class MainWindow
             double rail = WorkChatResponsiveLayout.RailWidth(width);
             Require(rail is >= 46 and <= 64 && !(tiny && WorkChatResponsiveLayout.CanShowSplit(width)),
                 $"Rail or split rule broke at width {width:0}.");
+            // The title bar is not part of the rail. Split, Settings and at least one app always fit,
+            // and with width to spare every app is visible without scrolling.
+            RailPlan plan = WorkChatResponsiveLayout.Rail(width, height - 32);
+            Require(plan.Width is >= 46 and <= 80 && plan.ButtonWidth >= 36 && plan.ButtonHeight >= 34 &&
+                plan.CommandsHeight + plan.ButtonHeight + RailPlan.AppsTop <= height - 32 &&
+                (tiny || plan.FullHeight <= height - 32), $"The rail does not fit {width:0}x{height:0}.");
+            BrowserStripPlan strip = WorkChatResponsiveLayout.BrowserStrip(width - plan.Width - 16, 5);
+            Require(strip.CurrentWidth is >= 124 and <= 178 && strip.OtherWidth is >= 88 and <= 178 &&
+                (strip.Overflow || strip.CurrentWidth + 4 * strip.OtherWidth + 25 + 34 <= width - plan.Width - 16 + 0.5),
+                $"The tab strip rule broke at width {width:0}.");
             double panel = WorkChatResponsiveLayout.PanelHeight(height);
             Require(panel is >= 72 and <= 270 && panel <= height - 148, $"Panels cover the page at height {height:0}.");
             Require(WorkChatResponsiveLayout.DialogWidth(width, 590) <= width &&
@@ -199,7 +217,7 @@ public partial class MainWindow
         WpfButton[] rail = AppSwitcherExpandedPanel.Children.OfType<WpfButton>().ToArray();
         Require(rail.Length == 6 && AppSwitcherExpandedPanel.Children.Count == 6, "The rail must hold only the six apps.");
         foreach (WpfButton button in rail.Concat(new[] { SplitButton, MoreMenuButton, BrowserNewTabButton,
-            BrowserBackButton, BrowserForwardButton, BrowserReloadButton, BrowserQuickButton }))
+            BrowserBackButton, BrowserForwardButton, BrowserReloadButton, BrowserQuickButton, BrowserTabListButton }))
         {
             Require(!string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetName(button)),
                 $"Icon button without an accessible name: {button.Name}.");
@@ -293,6 +311,12 @@ public partial class MainWindow
                 rows.All(row => row.Tag is string url && url.StartsWith("https://example.com/recent", StringComparison.Ordinal)) &&
                 AccessibleNames(rows).All(name => name.StartsWith("Recent ", StringComparison.Ordinal)),
                 $"Recent pages were not offered correctly (rows={rows.Length}).");
+            BrowserRecentToggleButton_Click(BrowserRecentToggleButton, new RoutedEventArgs());
+            Require(_settings.BrowserRecentHidden && BrowserRecentList.Children.Count == 0 &&
+                BrowserRecentPanel.Visibility == Visibility.Visible && Equals(BrowserRecentToggleButton.Content, "Show"),
+                "Hiding Recent did not hide the pages while keeping a way back.");
+            BrowserRecentToggleButton_Click(BrowserRecentToggleButton, new RoutedEventArgs());
+            Require(BrowserRecentList.Children.Count == 5, "Showing Recent again lost the pages.");
         }
         finally
         {
@@ -332,16 +356,6 @@ public partial class MainWindow
             Width = width;
             UpdateLayout();
         }
-    }
-
-    // No progress animation runs while the loading overlay is hidden.
-    private async Task VerifyLoadingMotionSelfTest()
-    {
-        LoadingOverlay.Visibility = Visibility.Visible;
-        await WaitUntilAsync(() => LoadingProgress.IsIndeterminate == SystemParameters.ClientAreaAnimation,
-            "the loading animation to follow the Windows setting", 3000);
-        LoadingOverlay.Visibility = Visibility.Collapsed;
-        await WaitUntilAsync(() => !LoadingProgress.IsIndeterminate, "the loading animation to stop", 3000);
     }
 
     // The three chat services are independent; enabling one keeps only that one awake.

@@ -353,10 +353,10 @@ public partial class MainWindow
         bool canPopOut = _activeSite is not MiniSite.Web and not MiniSite.Story;
         SettingsAction("Pop out", () => OpenCompanionWindow(_activeSite), enabled: canPopOut,
             value: canPopOut ? _activeSite.ToString() : "Not for Web");
-        SettingsAction("New window", () => ShowSettingsPage("new-window"), next: true);
-        // The sidebar already lists these on wide windows; repeat them only when it is hidden.
         if (_settingsCompact)
         {
+            // The sidebar lists these on wide windows; they are repeated only when it is hidden.
+            SettingsAction("New window", () => ShowSettingsPage("new-window"), next: true);
             SettingsRule();
             SettingsAction("Chat alerts", () => ShowSettingsPage("chat-alerts"), next: true,
                 value: $"{AlertSites.Count(ChatAlertsKeepAlive)} of {AlertSites.Length} on");
@@ -365,6 +365,15 @@ public partial class MainWindow
             SettingsAction("Playback", () => ShowSettingsPage("playback"), next: true);
             SettingsAction("Window", () => ShowSettingsPage("window"), next: true, value: SizeSummary());
             SettingsAction("Tools", () => ShowSettingsPage("tools"), next: true);
+        }
+        else
+        {
+            // The two switches people reach for most, showing their live state.
+            SettingsRule();
+            SettingsSwitch("Background audio", _settings.BackgroundAudioEnabled,
+                _ => BackgroundAudioButton_Click(this, new RoutedEventArgs()));
+            SettingsSwitch("Always on top", _settings.AlwaysOnTop,
+                value => AlwaysOnTopCheckBox.IsChecked = value);
         }
         SettingsRule();
         SettingsAction("Updates", ShowUpdates);

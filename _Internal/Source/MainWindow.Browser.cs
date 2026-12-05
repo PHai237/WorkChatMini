@@ -460,7 +460,7 @@ public partial class MainWindow
 
                 var root = new Border
                 {
-                    MinWidth = 116,
+                    MinWidth = 88,
                     MaxWidth = 178,
                     Height = 30,
                     Margin = new Thickness(0, 0, 5, 0),
@@ -529,6 +529,12 @@ public partial class MainWindow
                 grid.Children.Add(pin);
                 grid.Children.Add(close);
                 root.Child = grid;
+                root.MouseDown += async (_, e) =>
+                {
+                    if (e.ChangedButton != MouseButton.Middle) return;
+                    e.Handled = true;
+                    await RunBrowserUiActionAsync(() => CloseBrowserTabAsync(tab), $"middle-close-tab-{tab.Id}");
+                };
 
                 tab.TabRoot = root;
                 tab.TabButton = button;
@@ -541,6 +547,7 @@ public partial class MainWindow
 
         foreach (BrowserTabState tab in _browserTabs)
             RefreshBrowserTabVisual(tab);
+        ArrangeBrowserTabs();
         // A strip that already overflows scrolls to the current tab after layout. Overflow that
         // appears only now (new tab, narrower window) arrives through ScrollChanged instead.
         if (BrowserTabsScroller.ScrollableWidth > 0)
@@ -731,7 +738,10 @@ public partial class MainWindow
             return;
         bool blank = _activeBrowserTab?.IsBlank == true;
         if (blank)
+        {
+            RefreshBrowserShortcuts();
             RefreshBrowserRecentPages();
+        }
         BrowserNewTabOverlay.Visibility = blank ? Visibility.Visible : Visibility.Collapsed;
     }
 

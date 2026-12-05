@@ -57,8 +57,8 @@ public partial class MainWindow
         {
             if (site == MiniSite.Story)
                 continue;
-            SetButtonState(GetSiteButton(site), site,
-                _activeSite == site || (IsSplitVisible && _splitSecondarySite == site));
+            SetButtonState(GetSiteButton(site), site, _activeSite == site,
+                IsSplitVisible && _splitSecondarySite == site && _activeSite != site);
         }
         if (ShellSiteTitle is not null)
         {
@@ -74,6 +74,7 @@ public partial class MainWindow
         UpdateMoreMenuState();
         UpdateCurrentAppIndicator();
         UpdateResponsiveCommandBar();
+        FollowActiveRailItem();
     }
 
     private void UpdateDropdownState()
@@ -171,12 +172,14 @@ public partial class MainWindow
             health.State = "Ready";
             health.Error = null;
             ResetSiteRecovery(site);
+            ClearSiteLoadNotice(site);
         }
         else
         {
             health.State = "Error";
             health.Error = e.WebErrorStatus.ToString();
             ScheduleSiteRecovery(site, $"Navigation failed: {e.WebErrorStatus}");
+            ReportSiteLoadFailure(site, e.WebErrorStatus);
         }
 
         UpdateHealthPanel();
@@ -250,6 +253,7 @@ public partial class MainWindow
         // Height-only resizes still need to bound open panels. Never queue a
         // costly WebView2 zoom pass for these layout-only adjustments.
         UpdateResponsivePanelBounds();
+        UpdateRailLayout();
         if (e.WidthChanged && _splitSecondarySite.HasValue)
         {
             bool wasSplit = _splitColumnsActive;
@@ -326,7 +330,7 @@ public partial class MainWindow
         bool tiny = WorkChatResponsiveLayout.UseAppMenu(width);
         // Keep exactly one navigation surface at all sizes: the left pixel-art rail.
         SidebarRail.Visibility = Visibility.Visible;
-        SidebarColumn.Width = new GridLength(WorkChatResponsiveLayout.RailWidth(width));
+        UpdateRailLayout();
         AppSwitcherExpandedPanel.Visibility = Visibility.Visible;
         TinyAppSwitcherPanel.Visibility = Visibility.Collapsed;
         shellSiteTitle.Visibility = Visibility.Collapsed;
@@ -584,11 +588,14 @@ public partial class MainWindow
         ApplyPositionPreset(ParsePositionMode(value));
     }
 
-    private void SetButtonState(System.Windows.Controls.Button button, MiniSite site, bool active)
+    private void SetButtonState(System.Windows.Controls.Button button, MiniSite site, bool active, bool rightPane)
     {
         // Let the XAML style own opacity/hover behavior; Tag carries only visual state.
         button.ClearValue(UIElement.OpacityProperty);
-        button.Tag = _hibernatedSites.Contains(site) ? "Hibernated" : _sleepingSites.Contains(site) ? "Sleeping" : active ? "Active" : null;
+        button.Tag = _hibernatedSites.Contains(site) ? "Hibernated" : _sleepingSites.Contains(site) ? "Sleeping"
+            : active ? "Active" : rightPane ? "RightPane" : null;
+        System.Windows.Automation.AutomationProperties.SetItemStatus(button,
+            active ? "Current app" : rightPane ? "Shown on the right" : string.Empty);
     }
 
     private System.Windows.Controls.Button GetSiteButton(MiniSite site) => site switch

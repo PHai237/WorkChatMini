@@ -193,6 +193,8 @@ public partial class MainWindow : Window
             _settings.BrowserTabUrls = new List<string> { "about:blank" };
             _settings.BrowserTabPinned = new List<bool> { false };
             _settings.BrowserActiveTabIndex = 0;
+            _settings.BrowserShortcuts = null;
+            _settings.BrowserRecentHidden = false;
             _settings.BackgroundAudioEnabled = false;
             _settings.FastAppSwitchingEnabled = false;
             _settings.AlwaysOnTop = false;

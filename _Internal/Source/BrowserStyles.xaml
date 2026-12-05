@@ -71,11 +71,31 @@
         </Setter>
     </Style>
 
+    <!-- New tab shortcut: an icon tile over its label. -->
+    <Style x:Key="BrowserShortcutTileStyle" TargetType="Button" BasedOn="{StaticResource BrowserQuickLaunchButtonStyle}">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="Width" Value="88"/>
+        <Setter Property="Height" Value="76"/>
+        <Setter Property="Margin" Value="0,0,4,4"/>
+        <Setter Property="Padding" Value="4,6"/>
+    </Style>
+
+    <!-- Quiet text command beside a heading. -->
+    <Style x:Key="BrowserTextButtonStyle" TargetType="Button" BasedOn="{StaticResource BrowserQuickLaunchButtonStyle}">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource ShellMutedBrush}"/>
+        <Setter Property="FontSize" Value="{StaticResource TextCaptionSize}"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Margin" Value="0"/>
+    </Style>
+
     <Style x:Key="BrowserRecentButtonStyle" TargetType="Button" BasedOn="{StaticResource BrowserQuickLaunchButtonStyle}">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
         <Setter Property="Margin" Value="0,0,0,2"/>
-        <Setter Property="Padding" Value="11,6"/>
+        <Setter Property="Padding" Value="8,5"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     </Style>
 

@@ -44,25 +44,16 @@ public partial class MainWindow
         LoadingOverlay.Visibility = Visibility.Visible;
     }
 
-    // The progress line only animates while it is on screen, and not at all when Windows
-    // animations are turned off.
-    private void LoadingOverlay_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
-    {
-        bool animate = LoadingOverlay.IsVisible && SystemParameters.ClientAreaAnimation;
-        LoadingProgress.IsIndeterminate = animate;
-        LoadingProgress.Visibility = animate ? Visibility.Visible : Visibility.Collapsed;
-    }
-
     private static string LoadingTextForSite(MiniSite site) => site switch
     {
-        MiniSite.Messenger => "Opening Messenger...",
-        MiniSite.Facebook => "Opening Facebook...",
-        MiniSite.YouTube => "Opening YouTube...",
-        MiniSite.Discord => "Opening Discord...",
-        MiniSite.Zalo => "Opening Zalo...",
-        MiniSite.Web => "Opening Web...",
-        MiniSite.Story => "Opening Story Companion...",
-        _ => "Opening..."
+        MiniSite.Messenger => "Opening Messenger…",
+        MiniSite.Facebook => "Opening Facebook…",
+        MiniSite.YouTube => "Opening YouTube…",
+        MiniSite.Discord => "Opening Discord…",
+        MiniSite.Zalo => "Opening Zalo…",
+        MiniSite.Web => "Opening Web…",
+        MiniSite.Story => "Opening Story Companion…",
+        _ => "Opening…"
     };
 
     private async Task EnsureMessengerInitializedAsync()
@@ -625,6 +616,7 @@ public partial class MainWindow
             _splitSecondarySite = null;
         ApplySplitSurfaces();
         UpdateToolbarState();
+        RefreshSiteLoadNotice();
         if (site != MiniSite.Story)
             ScheduleResponsiveZoom("site-switch", 45);
         UpdateAudioState();
