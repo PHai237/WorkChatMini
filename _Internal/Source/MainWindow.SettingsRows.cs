@@ -46,7 +46,7 @@ public partial class MainWindow
     {
         "Overview" => "", "Pop out" => "", "New window" => "",
         "Chat alerts" => "", "Zoom" => "", "Playback" => "",
-        "Window" => "", "Tools" => "", "Updates" => "",
+        "Window" => "", "Tools" => "", "Updates" => "",
         "Exit" => "", "Size" => "", "Position" => "",
         "Background audio" => "", "Always on top" => "", "Fast app switching" => "",
         "Resource policy" => "", "VPN" => "", "Health" => "",

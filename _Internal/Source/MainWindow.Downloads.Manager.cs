@@ -176,8 +176,9 @@ public partial class MainWindow
         for (int i = _downloadHistory.Count - 1; i >= 0; i--)
             _settingsFlyoutRows.Children.Add(CreateDownloadRow(_downloadHistory[i]));
         SettingsRule();
-        SettingsAction("Browser download list", OpenBrowserDownloadList, enabled: DownloadListCore() is not null,
-            subtitle: "WebView2's own list, with earlier files");
+        bool listAvailable = DownloadListCore() is not null;
+        SettingsAction("Browser download list", OpenBrowserDownloadList, enabled: listAvailable,
+            subtitle: listAvailable ? "WebView2's own list, with earlier files" : "Open a page first to use it");
     }
 
     private StackPanel CreateDownloadRow(DownloadRecord record)

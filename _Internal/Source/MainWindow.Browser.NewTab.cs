@@ -275,16 +275,28 @@ public partial class MainWindow
         }
         else
         {
-            System.Text.Rune first = name.EnumerateRunes().FirstOrDefault(System.Text.Rune.IsLetterOrDigit);
             inner = new TextBlock
             {
-                Text = first.Value == 0 ? "#" : System.Text.Rune.ToUpperInvariant(first).ToString(),
-                FontSize = side * 0.44, FontWeight = FontWeights.SemiBold, Foreground = ThemeBrush("ShellAccentBrush"),
+                Text = Monogram(name),
+                FontSize = side * 0.38, FontWeight = FontWeights.SemiBold, Foreground = ThemeBrush("ShellAccentBrush"),
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
                 VerticalAlignment = System.Windows.VerticalAlignment.Center
             };
         }
         return TileSurface(inner, side, "ShellElevatedBrush");
+    }
+
+    // Two letters, so that neighbours such as Gmail and GitHub stay apart without fetching icons.
+    private static string Monogram(string name)
+    {
+        System.Text.Rune[] letters = name.EnumerateRunes().Where(System.Text.Rune.IsLetterOrDigit).ToArray();
+        if (letters.Length == 0)
+            return "#";
+        System.Text.Rune[] capitals = letters.Where(System.Text.Rune.IsUpper).Take(2).ToArray();
+        if (capitals.Length == 2)
+            return $"{capitals[0]}{capitals[1]}";
+        return System.Text.Rune.ToUpperInvariant(letters[0]) +
+            (letters.Length > 1 ? System.Text.Rune.ToLowerInvariant(letters[1]).ToString() : string.Empty);
     }
 
     private FrameworkElement SymbolTile(string glyph) => TileSurface(SymbolText(glyph, 14, "ShellMutedBrush"), 36, "ShellSurfaceBrush");

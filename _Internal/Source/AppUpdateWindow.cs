@@ -42,7 +42,7 @@ internal sealed class AppUpdateWindow : Window
         _exitApp = exitApp;
         _updateBlocker = updateBlocker;
         Title = "WorkChat Mini · Updates";
-        Width = 520;
+        Width = 560;
         Height = 420;
         MinWidth = 300;
         MinHeight = 190;
@@ -94,14 +94,10 @@ internal sealed class AppUpdateWindow : Window
 
         // A local binary ZIP is a fallback for offline/failed-feed installs, not a
         // competing everyday update method. Keep it out of the normal visual flow.
-        var manualSection = new Expander
-        {
-            Header = "Advanced · Update from a local binary ZIP",
-            Foreground = Theme("ShellMutedBrush"),
-            Margin = new Thickness(0, 12, 0, 0),
-            IsExpanded = false
-        };
-        var manualContent = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+        Button manualToggle = MakeButton("Advanced: update from a ZIP file");
+        manualToggle.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
+        manualToggle.Margin = new Thickness(0, 12, 0, 0);
+        var manualContent = new StackPanel { Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
         manualContent.Children.Add(Label("Only choose WorkChat-Update.zip from a release you trust; WorkChat.zip is source code and cannot be installed here.",
             "TextCaptionSize", "ShellMutedBrush"));
         var chooseRow = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
@@ -116,8 +112,10 @@ internal sealed class AppUpdateWindow : Window
         _packageLabel.Margin = new Thickness(0, 8, 8, 0);
         chooseRow.Children.Add(_packageLabel);
         manualContent.Children.Add(chooseRow);
-        manualSection.Content = manualContent;
-        content.Children.Add(manualSection);
+        manualToggle.Click += (_, _) => manualContent.Visibility =
+            manualContent.IsVisible ? Visibility.Collapsed : Visibility.Visible;
+        content.Children.Add(manualToggle);
+        content.Children.Add(manualContent);
 
         content.Children.Add(Label("The download is checked against the SHA-256 in the official HTTPS feed. The program is not code-signed.",
             "TextCaptionSize", "ShellMutedBrush", top: 12));
@@ -147,7 +145,7 @@ internal sealed class AppUpdateWindow : Window
         {
             if (Owner is { } owner)
             {
-                Width = WorkChatResponsiveLayout.DialogWidth(owner.ActualWidth, 520);
+                Width = WorkChatResponsiveLayout.DialogWidth(owner.ActualWidth, 560);
                 Height = WorkChatResponsiveLayout.DialogHeight(owner.ActualHeight, 420);
             }
             if (AppUpdateFeed.IsHttps(OfficialFeedUrl) && !_working)

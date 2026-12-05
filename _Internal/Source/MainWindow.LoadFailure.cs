@@ -9,7 +9,7 @@ public partial class MainWindow
     private MiniSite? _loadNoticeSite;
     private string? _loadNoticeText;
 
-    private static string DescribeLoadError(CoreWebView2WebErrorStatus status) => status switch
+    private static string? DescribeLoadError(CoreWebView2WebErrorStatus status) => status switch
     {
         CoreWebView2WebErrorStatus.HostNameNotResolved => "the address was not found",
         CoreWebView2WebErrorStatus.Disconnected => "the network is disconnected",
@@ -19,7 +19,7 @@ public partial class MainWindow
         CoreWebView2WebErrorStatus.CertificateCommonNameIsIncorrect or CoreWebView2WebErrorStatus.CertificateExpired or
             CoreWebView2WebErrorStatus.CertificateIsInvalid or CoreWebView2WebErrorStatus.CertificateRevoked =>
             "the secure connection could not be verified",
-        _ => "the page did not load"
+        _ => null
     };
 
     private void ReportSiteLoadFailure(MiniSite site, CoreWebView2WebErrorStatus status)
@@ -36,15 +36,16 @@ public partial class MainWindow
         if (_loadNoticeSite is { } shown && !IsShownSite(shown))
             ClearSiteLoadNotice(shown);
         if (_activeSite is not MiniSite.Web and not MiniSite.Story && _siteHealth[_activeSite].State == "Error")
-            ShowSiteLoadNotice(_activeSite, "the page did not load");
+            ShowSiteLoadNotice(_activeSite, null);
     }
 
     private bool IsShownSite(MiniSite site) => site == _activeSite || IsSplitVisible && _splitSecondarySite == site;
 
-    private void ShowSiteLoadNotice(MiniSite site, string reason)
+    private void ShowSiteLoadNotice(MiniSite site, string? reason)
     {
         bool retrying = _recoveryScheduledSites.Contains(site);
-        string text = $"{site} could not load: {reason}." + (retrying ? " Trying again shortly." : string.Empty);
+        string text = $"{site} could not load" + (reason is null ? "." : $": {reason}.") +
+            (retrying ? " Trying again shortly." : string.Empty);
         _loadNoticeSite = site;
         _loadNoticeText = text;
         ShowNotice(text, "Retry", () =>

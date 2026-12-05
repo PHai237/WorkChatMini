@@ -9,7 +9,7 @@ internal sealed class ExitDownloadDialog : ThemedDialog
     private const int ListedFiles = 4;
 
     internal ExitDownloadDialog(Window owner, IReadOnlyList<string> files)
-        : base(owner, "A download is still running", 420)
+        : base(owner, files.Count == 1 ? "A download is still running" : "Downloads are still running", 420)
     {
         AddText(files.Count == 1 ? "Exiting now cancels this download:" : $"Exiting now cancels these {files.Count} downloads:",
             "ShellTextBrush", 6);
@@ -29,7 +29,8 @@ internal sealed class ExitDownloadDialog : ThemedDialog
         KeepButton.IsCancel = true;
         KeepButton.IsDefault = true;
         KeepButton.Click += (_, _) => Close();
-        ExitButton = AddAction("Cancel download and exit", "ShellDangerBrush");
+        ExitButton = AddAction(files.Count == 1 ? "Cancel download and exit" : "Cancel downloads and exit",
+            "ShellDangerBrush");
         ExitButton.Click += (_, _) =>
         {
             Confirmed = true;

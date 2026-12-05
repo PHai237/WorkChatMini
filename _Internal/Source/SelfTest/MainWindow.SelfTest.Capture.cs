@@ -67,6 +67,9 @@ public partial class MainWindow
         await CaptureAsync("tabs-960", this);
         await ResizeForCaptureAsync(330, 640);
         await CaptureAsync("tabs-330", this);
+        await CaptureMenuAsync("menu-tab-list-330", BuildBrowserTabListMenu(), BrowserTabListButton);
+        await ResizeForCaptureAsync(330, 220);
+        await CaptureAsync("rail-330x220", this);
         await ResizeForCaptureAsync(960, 640);
 
         Activate();
@@ -83,6 +86,8 @@ public partial class MainWindow
         _browserHistoryPopup.StaysOpen = false;
         SetBrowserAddressText(tabs[^1].Url);
 
+        RefreshShortcutMenu(); // The button does this before it opens the menu.
+        Activate();
         await CaptureMenuAsync("menu-web-tools-960", BrowserQuickButton.ContextMenu, BrowserQuickButton);
         if (DiscordButton.ContextMenu is { } railMenu)
         {
@@ -108,6 +113,8 @@ public partial class MainWindow
         await CaptureSettingsAsync();
         await CapturePanelsAndDialogsAsync();
         await CaptureSplitAsync();
+        await CaptureDownloadsAsync();
+        await CaptureShortcutsAndFailureAsync();
         SelfTestNote($"shots={Directory.GetFiles(CaptureDirectory, "*.png").Length}");
     }
 
@@ -190,6 +197,56 @@ public partial class MainWindow
         DisableSplitView();
     }
 
+    // A running, a paused and a finished download, then the question asked when exiting.
+    private async Task CaptureDownloadsAsync()
+    {
+        await ResizeForCaptureAsync(960, 640);
+        DisposeSelfTestBrowser();
+        BrowserTabState[] tabs = await OpenSelfTestTabsAsync(3, load: true);
+        var held = new List<(Microsoft.Web.WebView2.Core.CoreWebView2DownloadOperation Operation, string Name)>();
+        foreach ((BrowserTabState tab, string tag) in tabs.Zip(new[] { "report", "photos", "setup" }))
+        {
+            await ActivateBrowserTabAsync(tab);
+            held.Add(await StartHeldDownloadAsync(tab.WebView.CoreWebView2, tag));
+        }
+        _selfTestServer!.Finish(held[0].Name);
+        await WaitUntilAsync(() => _downloads.Count == 2, "the first download");
+        held[1].Operation.Pause();
+        await WaitUntilAsync(() => _downloads.Any(item => item.Paused), "the pause");
+        await ActivateBrowserTabAsync(_browserTabs[0]);
+        await CaptureAsync("download-bar-960", this);
+        ShowDownloadsPage();
+        await CaptureAsync("settings-downloads-960", this, _settingsFlyoutFrame!);
+        _settingsFlyout!.IsOpen = false;
+        await ResizeForCaptureAsync(330, 640);
+        ShowDownloadsPage();
+        await CaptureAsync("settings-downloads-330", this, _settingsFlyoutFrame!);
+        _settingsFlyout.IsOpen = false;
+        await ResizeForCaptureAsync(960, 640);
+
+        var exit = new ExitDownloadDialog(this, _downloads.Select(item => item.FileName).ToArray());
+        exit.Show();
+        await CaptureAsync("dialog-exit-downloads", exit);
+        exit.Close();
+        foreach (DownloadEntry entry in _downloads.ToArray())
+            CancelDownload(entry);
+        await WaitUntilAsync(() => !AnyActiveDownload, "the downloads to stop");
+        HideDownloadBar();
+    }
+
+    private async Task CaptureShortcutsAndFailureAsync()
+    {
+        var shortcut = new BrowserShortcutDialog(this, CurrentShortcuts()[0]);
+        shortcut.Show();
+        await CaptureAsync("dialog-shortcut", shortcut);
+        shortcut.Close();
+
+        _initialSiteUrls[MiniSite.Zalo] = "http://127.0.0.1:1/closed";
+        await SwitchToSiteAsync(MiniSite.Zalo);
+        await WaitUntilAsync(() => NoticeBar.IsVisible, "the load failure line", 15000);
+        await CaptureAsync("app-load-failure-960", this);
+    }
+
     // A ring can only be drawn while Windows gives this window the keyboard; say so when it did not,
     // so that a picture without a ring is not read as a missing focus style.
     private void NoteKeyboardFocus(string shot)
@@ -237,7 +294,7 @@ public partial class MainWindow
         }
         menu.PlacementTarget = target;
         // Rail menus normally open at the pointer, which is wherever the real mouse happens to be.
-        menu.Placement = ReferenceEquals(target, BrowserQuickButton)
+        menu.Placement = ReferenceEquals(target, BrowserQuickButton) || ReferenceEquals(target, BrowserTabListButton)
             ? System.Windows.Controls.Primitives.PlacementMode.Bottom
             : System.Windows.Controls.Primitives.PlacementMode.Right;
         menu.IsOpen = true;
