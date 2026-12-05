@@ -130,7 +130,7 @@ public partial class MainWindow
     }
 
     // The history is bounded and never written to the settings file.
-    private Task VerifyDownloadHistoryLimitSelfTest()
+    private async Task VerifyDownloadHistoryLimitSelfTest()
     {
         for (int i = 0; i < DownloadHistoryLimit + 5; i++)
             AddDownloadRecord($"file{i}.bin", "Discord", string.Empty).Outcome = DownloadOutcome.Completed;
@@ -144,6 +144,10 @@ public partial class MainWindow
             DownloadHistoryLimit && DownloadPageButtons("file24").Single().Content is "Show in folder",
             "The Downloads page does not list the history.");
         ShowSettingsPage("root");
-        return Task.CompletedTask;
+
+        // The Web tools menu leads to the same page.
+        BrowserDownloadsMenuItem_Click(this, new RoutedEventArgs());
+        await WaitUntilAsync(() => _settingsPage == "downloads" && _settingsFlyout!.IsOpen, "the Downloads page", 3000);
+        _settingsFlyout!.IsOpen = false;
     }
 }

@@ -29,22 +29,10 @@ public partial class MainWindow
         AppLogger.Info("BROWSER", $"Find UI opened | tab={tab.Id} | host={SafeHost(tab.Url)}");
     }
 
-    private void BrowserDownloadsMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-        BrowserTabState? tab = _activeBrowserTab;
-        CoreWebView2? core = tab?.Initialized == true ? tab.WebView.CoreWebView2 : null;
-        if (core is null)
-            return;
-        try
-        {
-            core.OpenDefaultDownloadDialog();
-            AppLogger.Info("BROWSER", $"Downloads UI opened | tab={tab!.Id}");
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Warn("BROWSER", $"Downloads UI failed | {ex.Message}");
-        }
-    }
+    // The same page as everywhere else; it offers the browser's own list too. Opened once the menu
+    // has closed, because a popup opened during that would be dismissed with it.
+    private void BrowserDownloadsMenuItem_Click(object sender, RoutedEventArgs e) =>
+        Dispatcher.BeginInvoke(new Action(ShowDownloadsPage), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
     private async void BrowserClearDataMenuItem_Click(object sender, RoutedEventArgs e)
     {
