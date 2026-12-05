@@ -275,6 +275,11 @@ public partial class MainWindow : Window
         {
             AppLogger.Error("APP", "Startup sequence failed", ex);
             LoadingOverlay.Visibility = Visibility.Collapsed;
+            if (AppRuntime.IsSelfTest)
+            {
+                ReportSelfTestStartupBlocked(ex); // A dialog would hang an unattended run.
+                return;
+            }
             System.Windows.MessageBox.Show(
                 "Không khởi tạo được WebView2.\n\n" +
                 "Hãy kiểm tra Microsoft Edge WebView2 Runtime đã được cài trên Windows, sau đó mở lại app.\n\n" +

@@ -1,10 +1,10 @@
 # CHAT HANDOFF — WorkChat Mini
 
-Cập nhật: 2026-12-05, sau WCM-006.1.
+Cập nhật: 2026-12-05, sau WCM-006.2.
 
 ## Checkpoint
 - Version 2.60.11. `main` = `origin/main` = `bf1b2390` (tag local `wcm-002/baseline`).
-- Branch local `wcm-006.1-resource-efficiency`, tách từ `14cae7f` (branch `wcm-006-performance`). Các branch `wcm-002` → `wcm-006` giữ nguyên. **Chưa push branch nào.**
+- Branch local `wcm-006.2-test-system`, tách từ `b676a43` (branch `wcm-006.1-resource-efficiency`). Các branch trước giữ nguyên. **Chưa push branch nào.**
 - Working copy chính thức: thư mục Git `WorkChatMini-git`. Thư mục giải nén cũ `Workchat` chỉ để tham chiếu.
 - Thư mục nào đọc, bỏ qua, là generated hay riêng tư: xem `CODEBASE_MAP.md`, mục "Folders: what to read".
 - Backlog, bằng chứng, audit và archive: `../WorkChatMini-private/` (máy owner, ngoài repo). Không chép vào repo.
@@ -21,7 +21,25 @@ Cập nhật: 2026-12-05, sau WCM-006.1.
 - Mẫu tài nguyên thiếu process không được coi là 0 và không bao giờ làm giảm mức pressure.
 
 ## Task hiện tại
-**WCM-006.1 — Resource efficiency: xong.** Tiếp theo: WCM-006.2 (cải tổ hệ thống test), rồi WCM-007 (UI "Quiet Workspace"), mỗi việc một branch và commit riêng.
+**WCM-006.2 — Cải tổ hệ thống test: xong.** Tiếp theo: WCM-007 (UI "Quiet Workspace"), branch và commit riêng.
+
+- Test nằm ở `_Internal/Source/SelfTest/`, 45 case theo nhóm; mỗi case độc lập, có timeout, trạng thái PASS/FAIL/SKIP/BLOCKED. Pressure bộ nhớ được cố định, Web tab dùng server loopback.
+- Chế độ: `AUTO-TEST.bat --built --quick | (mặc định full) | --benchmark | --release`. Cách dùng: `TESTING.md`.
+- CI vẫn gọi `AUTO-TEST.bat --built --nopause` (nay là Full). Runner cũ đã cài vẫn đọc được báo cáo của bản mới.
+- Sản phẩm chỉ đổi ở dòng lệnh self-test và việc báo lỗi khởi động bằng report thay vì hộp thoại khi đang self-test.
+
+| Kiểm tra WCM-006.2 | Kết quả |
+|---|---|
+| `AUTO-TEST.bat --release` (source check, build 0 warning, source check sau build, Full, package, release gate, inventory, whitespace) | PASS cả 9 bước |
+| Full 45 case / Quick 31 case, cả hai thứ tự xáo trộn | PASS, không SKIP/BLOCKED |
+| Benchmark 3 vòng; `--case`; case không tồn tại (BLOCKED, exit 2); ép timeout (dừng, không sót process) | đạt |
+| Runner của WCM-006.1 chạy trên bản mới | PASS |
+
+Thời gian: bộ cũ Quick + Stress khoảng 40 s; mới Quick 9–14 s, Full 23–36 s. Trên máy owner các run sau sự cố khởi động lại được chạy với GPU của WebView2 test tắt; chưa chạy bộ mới trên GitHub Actions.
+
+Một case chập chờn (`performance.heartbeat-disarmed`) đã sửa: đợi điều kiện thay vì một nhịp dispatcher.
+
+## WCM-006.1 — Resource efficiency (xong)
 
 - Hover/nhấn chuột chỉ đổi giao diện; app chưa load chỉ được tạo khi click. Smart Wake, notification KeepAlive, audio, call và Split View giữ nguyên.
 - `ProcessCounters` phân biệt process đã thoát với process không đọc được; process không đọc được dùng snapshot hệ thống làm phương án dự phòng. Mẫu còn thiếu được đánh dấu (CSV có cột `unmeasuredProcesses`, để trống tổng).
@@ -97,7 +115,7 @@ Case: 42 → 44, thêm "Process counters: same numbers, cheaper capture" và "UI
 - Popup từ app ghim chỉ mở `http`/`https`; popup bị chặn chỉ có log, chưa có thông báo UI.
 - Settings: thiếu `settings.json` nhưng còn `.bak` hợp lệ thì khôi phục. Muốn reset: đóng app rồi dời cả hai file đi.
 - Chỉ hỗ trợ một instance (mutex theo phiên đăng nhập Windows).
-- Self-test vẫn đọc RAM thật của máy ở các checkpoint; máy thiếu RAM thì self-test chạy ở mức Critical.
+- Self-test cố định mức pressure Normal; hành vi theo RAM thật không được tự kiểm ngoài các case policy.
 
 ## Đề xuất WCM-007 — UI redesign (chưa làm)
 Hướng: premium, gọn, tối, native WPF; giữ icon pixel-art; ít chữ, ít thành phần thừa; không framework web; chưa thêm animation phức tạp.
@@ -130,4 +148,4 @@ Thứ tự đề xuất, mỗi bước một thay đổi riêng:
 - Release workflow từ chối trùng tag `v2.60.11`: lần publish tới cần tăng version cùng lúc.
 
 ## Bước tiếp theo
-WCM-006.2, rồi WCM-007. Dừng sau WCM-007 để ChatGPT và owner review giao diện.
+WCM-007. Dừng sau WCM-007 để ChatGPT và owner review giao diện.

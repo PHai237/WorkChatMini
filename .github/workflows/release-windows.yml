@@ -133,7 +133,7 @@ jobs:
               if ($expected -notin $names) { throw "Installer missing: $expected" }
             }
           } finally { $zip.Dispose() }
-      - name: Quick and Stress on the BUILT EXE (release gate; no second BUILD)
+      - name: Full self-test on the BUILT EXE (release gate; no second BUILD)
         shell: cmd
         timeout-minutes: 25
         run: call AUTO-TEST.bat --built --nopause

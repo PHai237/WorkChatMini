@@ -17,7 +17,7 @@ powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%RUNNER
   -Executable "%APP%" -ReportDirectory "%LOCALAPPDATA%\WorkChatMini-SelfTest\Reports"
 if errorlevel 1 (
   echo.
-  echo SELF TEST FAILED. Send the reports under WorkChatMini-SelfTest\Reports.
+  echo SELF TEST DID NOT PASS. Send the reports under WorkChatMini-SelfTest\Reports.
   pause
   exit /b 1
 )

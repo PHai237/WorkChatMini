@@ -1,0 +1,73 @@
+# Testing WorkChat Mini
+
+All tests run against a built `WorkChatMini.exe` in an isolated profile
+(`%LOCALAPPDATA%\WorkChatMini-SelfTest`). The real profile is never opened, no account is
+needed, and Web tab cases use a page server on the loopback address.
+
+## Commands
+
+| Command | What it runs | Time limit |
+|---|---|---|
+| `SOURCE-CHECK.bat --nopause` | static checks, no build | – |
+| `AUTO-TEST.bat --built --quick --nopause` | essential cases | 150 s |
+| `AUTO-TEST.bat --built --nopause` | full suite (default mode, used by CI) | 420 s |
+| `AUTO-TEST.bat --built --benchmark --rounds 3 --nopause` | fixed performance workload | 240 s per round |
+| `AUTO-TEST.bat --release --nopause` | source check, build, full suite, package and publish checks | – |
+
+Other options: `--case "id,id"` runs selected cases, `--shuffle SEED` randomises the order,
+`--installed` tests the installed EXE. Without `--built` the installed EXE is used when present.
+
+If the graphics driver of the test machine is unstable, set
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--disable-gpu` in the test shell only, and say so in the report.
+
+Reports go to `_Internal/Reports` (`SELFTEST-REPORT-<MODE>.txt`, `BENCHMARK-REPORT.txt`,
+`RELEASE-CHECK-REPORT.txt`).
+
+## Statuses and exit codes
+
+| Status | Meaning |
+|---|---|
+| PASS | the behaviour was exercised and observed |
+| FAIL | wrong behaviour, error or time-out |
+| SKIP | the case does not apply on this run (for example WebView2 declined a best-effort suspend); nothing is claimed |
+| BLOCKED | the case could not be verified (environment problem, or an earlier case hung) |
+
+Exit code: 0 passed, 1 at least one FAIL, 2 BLOCKED without FAIL. The report summary line keeps the
+`PASS / FAIL / WARN` form for older installed runners; WARN counts BLOCKED cases.
+
+A Quick or Full run without `--case` fails unless the data safety, security, hover and call
+protection cases listed in `Run-WorkChatSelfTest.ps1` all report PASS.
+
+## Groups
+
+Source: `_Internal/Source/SelfTest/`. The id prefix is the group.
+
+| Prefix | Covers | File |
+|---|---|---|
+| `smoke.` | environment, shell, one web page | `MainWindow.SelfTest.Core.cs` |
+| `core.` | Web tabs, history, links, Split View, companion policy, calls, chat alerts | `MainWindow.SelfTest.Core.cs` |
+| `resource.` | WebView creation, sleep, suspend, hibernate, crash recovery, release of closed tabs | `MainWindow.SelfTest.Resource.cs` |
+| `performance.` | process counters, heartbeat | `MainWindow.SelfTest.Resource.cs` |
+| `ui.` | Settings navigation and placement, layout rules, icons, window presets | `MainWindow.SelfTest.Ui.cs` |
+| `data.` | settings recovery, damaged history, benchmark privacy, data of retired features | `MainWindow.SelfTest.DataSecurity.cs` |
+| `security.` | URI policy, popups, alert origins, Vencord manifest, update feed | `MainWindow.SelfTest.DataSecurity.cs` |
+| `e2e.` | short user journeys | `MainWindow.SelfTest.DataSecurity.cs` |
+
+## Adding a case
+
+- Register it in its group list with an id, whether Quick includes it, and a time limit if it needs
+  more than the default 30 s.
+- Do not depend on another case: the harness resets the shell before and after each one, and
+  `--shuffle` must stay green.
+- Wait for a condition with `WaitUntilAsync` or `WaitForPageAsync`, not a fixed delay.
+- Do not depend on free RAM (memory pressure is pinned), on the internet or on a signed-in account.
+- Use `SelfTestSkipException` or `SelfTestBlockedException` instead of passing without a check.
+
+## Not covered by automation
+
+Needs a person, and is listed again by `--release` as NOT RUN: sign-in on a real profile, chat
+alerts while hidden, Discord calls, YouTube background audio, Vencord toggling, visual checks at
+100/150/200% display scale and narrow or short windows, keyboard-only use, one-click update.
+
+Other script tests: `_Internal/Tools/Test-ReleaseGate.ps1` (offline release gate) and
+`Test-ShipGitHubRunDiscovery.ps1` (publish run discovery).

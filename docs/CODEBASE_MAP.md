@@ -20,7 +20,7 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 
 ## Architecture
 - `App.xaml.cs` — single-instance mutex, logging, crash handlers → `MainWindow`.
-- `AppRuntime.cs` — data directory, `--selftest quick|stress` (isolated data dir and mutex), version, update feed/key from assembly metadata.
+- `AppRuntime.cs` — data directory, `--selftest quick|full|benchmark` (isolated data dir and mutex), version, update feed/key from assembly metadata.
 - `MainWindow` is one class split into ~40 partial files. State fields are shared across partials; `MainWindow.xaml.cs` holds enums, core fields, constructor and startup.
 - One `CoreWebView2Environment` and one shared profile in `<data>\WebView2Profile`. Five pinned WebViews are declared in `MainWindow.xaml`; Web tabs (max 5) and companion windows (max 2) are created on demand.
 - `<data>` = `%LOCALAPPDATA%\WorkChatMini`: `settings.json` (+ `.bak`, `.corrupt-<hash>`), `browser-history.json`, `Extensions\`, `VencordWeb\`, `Logs\`, `CrashReports\`, `Benchmarks\`.
@@ -30,10 +30,10 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 |---|---|---|
 | Startup, shutdown, tray, hotkey, keyboard, audio mute, restart | `MainWindow.xaml.cs`, `MainWindow.Shell.cs` | `App.xaml.cs` |
 | Site init, switching, popups, process failure, recovery | `MainWindow.WebViews.cs` | `MainWindow.Ui.cs` (`GetWebView`, site health) |
-| URI rules for popups and companion windows | `PageUriPolicy.cs` | `MainWindow.SelfTest.UriPolicy.cs`, `MainWindow.Browser.cs` (`Browser_NewWindowRequested`), `WorkChatCompanionWindow.cs` |
+| URI rules for popups and companion windows | `PageUriPolicy.cs` | `SelfTest/MainWindow.SelfTest.UriPolicy.cs`, `MainWindow.Browser.cs` (`Browser_NewWindowRequested`), `WorkChatCompanionWindow.cs` |
 | Rail context menu, Back/Reload, YouTube recents | `MainWindow.SiteNavigation.cs` | `YouTubeLinks.cs` |
 | Memory Saver, pressure, suspend, hibernate | `MainWindow.MemorySaver.cs`, `MainWindow.ResourceProfiles.cs` | `MainWindow.MemoryTrim.cs`, `ProcessMemoryTrimmer.cs` |
-| Smart Wake, opt-in Fast app switching (`FastAppSwitchingEnabled`, off by default), user-away | `MainWindow.SmartWake.cs`, `MainWindow.UserAway.cs` | `UserIdleDetector.cs`, `MainWindow.SelfTest.Efficiency.cs` |
+| Smart Wake, opt-in Fast app switching (`FastAppSwitchingEnabled`, off by default), user-away | `MainWindow.SmartWake.cs`, `MainWindow.UserAway.cs` | `UserIdleDetector.cs`, `SelfTest/MainWindow.SelfTest.Resource.cs` |
 | YouTube playback guard, keep PC awake | `MainWindow.SystemAwake.cs` | |
 | Discord call protection | `MainWindow.DiscordCallGuard.cs` | `MainWindow.WebViews.cs` |
 | Chat notifications | `MainWindow.Notifications.cs` | `MainWindow.ChatAlertSettings.cs` |
@@ -45,24 +45,24 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | Rail, responsive layout, zoom | `MainWindow.xaml`, `MainWindow.Ui.cs` | `WorkChatResponsiveLayout.cs`, `MainWindowStyles.xaml` |
 | Theme, icons | `WorkChatTheme.xaml`, `WorkChatIcons.xaml`, `Assets/Icons/` | `MainWindow.Brushes.cs` |
 | Window geometry, monitors, DPI | `MainWindow.Windowing.cs` | `MainWindow.MonitorGeometry.cs`, `MonitorMemoryEntry.cs`, `MainWindow.Chrome.cs` |
-| Settings persistence | `AppSettings.cs` (schema, normalize, migrate) | `SettingsStore.cs` (background writer, backup, recovery, write protection), `SettingsPersistenceSelfTest.cs` |
-| Logging, crash, perf diagnostics | `AppLogger.cs`, `CrashDiagnostics.cs` | `MainWindow.Performance.cs` (UI heartbeat via `PausableTimer.cs`), `MainWindow.InteractivePerformance.cs`, `PerformanceFlightRecorder.cs`, `PerformanceBaseline.cs` |
-| Resource telemetry and benchmark | `ResourceTelemetry.cs`, `ProcessCounters.cs`, `ResourceBenchmarkRecorder.cs` | `MainWindow.ResourceBenchmark.cs`, `MainWindow.SelfTest.Performance.cs`, `MainWindow.SelfTest.Efficiency.cs`, `_Internal/Tools/Analyze-ResourceBenchmark.ps1` |
+| Settings persistence | `AppSettings.cs` (schema, normalize, migrate) | `SettingsStore.cs` (background writer, backup, recovery, write protection), `SelfTest/SettingsPersistenceSelfTest.cs` |
+| Logging, crash, perf diagnostics | `AppLogger.cs`, `CrashDiagnostics.cs` | `MainWindow.Performance.cs` (UI heartbeat via `PausableTimer.cs`), `MainWindow.InteractivePerformance.cs`, `PerformanceFlightRecorder.cs` |
+| Resource telemetry and benchmark | `ResourceTelemetry.cs`, `ProcessCounters.cs`, `ResourceBenchmarkRecorder.cs` | `MainWindow.ResourceBenchmark.cs`, `SelfTest/MainWindow.SelfTest.Resource.cs`, `SelfTest/MainWindow.SelfTest.Benchmark.cs`, `_Internal/Tools/Analyze-ResourceBenchmark.ps1` |
 | App update | `AppUpdateFeed.cs`, `AppUpdatePackage.cs`, `_Internal/Updater/Apply-WorkChatUpdate.ps1` (embedded resource) | `AppUpdateWindow.cs`, `MainWindow.Updates.cs` |
-| Self-test | `MainWindow.SelfTest*.cs`, `*SelfTest.cs` | `_Internal/Updater/Run-WorkChatSelfTest.ps1` |
+| Tests (`docs/TESTING.md`) | `SelfTest/MainWindow.SelfTest.cs` (harness), `SelfTest/MainWindow.SelfTest.Support.cs` | group files in `SelfTest/`, `_Internal/Updater/Run-WorkChatSelfTest.ps1`, `_Internal/Tools/Test-Release.ps1` |
 | VPN (WARP) | `MainWindow.Vpn.cs` | |
 
 ## Build, release, CI
 - Root: `SOURCE-CHECK.bat` → `_Internal/Tools/SOURCE-CHECK.ps1` (regex assertions on source text: renaming members can fail it). `BUILD.bat`, `AUTO-TEST.bat`, `PUSH.bat` → `_Internal/Tools/Ship-GitHub.ps1` (root-file allowlist; prunes stale files under `_Internal/Source` and the exact paths in `retired-paths.txt`).
 - `_Internal/Source/Directory.Build.props` redirects `bin/obj` to `_Internal/Build`. `_Internal/Tools/ReleaseGate.Common.ps1` refuses private audit files; `Test-ReleaseGate.ps1` is the offline regression test; `Ship-GitHub.ps1 -InventoryOnly` lists what would be published.
-- `.github/workflows/preflight-windows.yml` compiles only; `release-windows.yml` also runs self-tests, packages and publishes.
+- `.github/workflows/preflight-windows.yml` compiles only; `release-windows.yml` also runs the full self-test, packages and publishes.
 - Version lives in `_Internal/VERSION.txt`, the csproj and `BUILD.bat`.
 
 ## Dependencies
 `Microsoft.Web.WebView2` 1.0.4258.31. `System.Security.Cryptography.ProtectedData` 8.0.0 is referenced but unused.
 
 ## Legacy
-`MiniSite.Story` and `Story*` settings are retired but still present for old-settings compatibility. The Reading Hub is retired: `<data>\Reading\` may exist on user PCs and is never opened or deleted (`MainWindow.SelfTest.Retired.cs`). Do not delete user data.
+`MiniSite.Story` and `Story*` settings are retired but still present for old-settings compatibility. The Reading Hub is retired: `<data>\Reading\` may exist on user PCs and is never opened or deleted (case `data.retired-features-untouched`). Do not delete user data.
 
 ## Patterns to keep
 Epoch counters against stale async continuations (`_siteSwitchEpoch`, `_browserActivationEpoch`, `_splitRequestEpoch`, `_recoveryEpoch`); shared initialization tasks per site/tab; detach handlers before disposing a WebView; temp-file + move for writes; check `_isExiting` after every await.

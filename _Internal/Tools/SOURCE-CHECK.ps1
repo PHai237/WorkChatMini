@@ -276,30 +276,19 @@ foreach ($workflowFile in @(Get-ChildItem -LiteralPath $workflowDir -File | Wher
     }
 }
 
-# Core retired one legacy Story scenario. The runner must verify actual
-# case/result counts rather than requiring the old, fixed 22-case report.
+# The self-test runner must judge the real report and keep the cases that protect data,
+# logins and security. Behaviour is asserted by those cases, not by text matches here.
 $testRunner = [IO.File]::ReadAllText((Join-Path $root '_Internal/Updater/Run-WorkChatSelfTest.ps1'))
-if ($testRunner -match '22 PASS / 0 FAIL / 0 WARN' -or
-    $testRunner -notmatch 'passLines' -or
-    $testRunner -notmatch 'failed -ne 0' -or
-    $testRunner -notmatch 'process.ExitCode') {
-    $errors.Add('Self-test runner must validate real case counts, zero FAIL/WARN and process exit code (no fixed 22-PASS contract).')
+$testCaseSource = (@(Get-ChildItem -LiteralPath (Join-Path $source 'SelfTest') -File -Filter '*.cs' |
+    ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "`n")
+foreach ($id in @('data.settings-recovery', 'data.history-corrupt', 'data.retired-features-untouched',
+                  'security.uri-policy', 'security.popup-blocked', 'security.update-feed',
+                  'resource.hover-creates-nothing', 'resource.unmeasured-never-lowers', 'core.call-protection')) {
+    if ($testRunner -notmatch [regex]::Escape("'$id'")) { $errors.Add("Self-test runner no longer requires: $id") }
+    if ($testCaseSource -notmatch [regex]::Escape('"' + $id + '"')) { $errors.Add("Required self-test case is not registered: $id") }
 }
-$testCaseSource = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.SelfTest.cs'))
-$testCaseCount = [regex]::Matches($testCaseSource, 'await\s+RunCase\s*\(').Count
-if ($testCaseCount -lt 21) {
-    $errors.Add("Core self-test scenario count unexpectedly dropped to $testCaseCount (minimum 21).")
-}
-
-# WebView2 TrySuspendAsync is explicitly best-effort. Returning false is
-# permitted when an invisible page cannot suspend. Quick/Stress must preserve
-# a truthful diagnostic and must NOT mark the browser tab Sleeping or call
-# Resume as though suspension succeeded (2.50.0 release gate regression).
-if ($testCaseSource -match 'throw\s+new\s+InvalidOperationException\("TrySuspendAsync returned false\.' -or
-    $testCaseSource -notmatch 'WebView2 declined best-effort suspend' -or
-    $testCaseSource -notmatch 'suspendOutcome' -or
-    $testCaseSource -notmatch 'target.Sleeping = originalSleeping') {
-    $errors.Add('Suspend self-test must handle WebView2 best-effort decline without a false FAIL, preserving state and reporting the outcome.')
+if ($testRunner -notmatch 'ExitCode' -or $testRunner -notmatch 'WaitForExit\(' -or $testRunner -notmatch 'BLOCKED') {
+    $errors.Add('Self-test runner must check the exit code, time out and report blocked runs.')
 }
 
 $testBatch = [System.IO.File]::ReadAllText((Join-Path $root 'AUTO-TEST.bat'))
@@ -422,16 +411,14 @@ foreach ($old in @('MainWindow.Reading.cs', 'MainWindow.Reading.Progress.cs', 'M
         $errors.Add("Retired Reading Hub source still exists: $old")
     }
 }
-if ($shellXaml -match 'ReadingButton|ReadingHubOverlay' -or $pixelIcons -match 'reading\.png' -or
-    $testCaseSource -notmatch 'VerifyRetiredReadingHubSelfTest') {
-    $errors.Add('Retired Reading Hub surface returned, or its data-preservation self-test is missing.')
+if ($shellXaml -match 'ReadingButton|ReadingHubOverlay' -or $pixelIcons -match 'reading\.png') {
+    $errors.Add('Retired Reading Hub surface returned.')
 }
 
 # Browser history must never overwrite a damaged file.
 $historyBody = [IO.File]::ReadAllText((Join-Path $source 'BrowserHistoryStore.cs'))
-if ($historyBody -notmatch 'preserveDamagedFile' -or
-    $testCaseSource -notmatch 'BrowserHistoryStore\.VerifyCorruptFileProtection') {
-    $errors.Add('Damaged browser history protection or its self-test is missing.')
+if ($historyBody -notmatch 'preserveDamagedFile') {
+    $errors.Add('Damaged browser history protection is missing.')
 }
 
 # Routine resource sampling reads per-process handles (System.Diagnostics.Process snapshots the
@@ -439,31 +426,15 @@ if ($historyBody -notmatch 'preserveDamagedFile' -or
 $telemetryBody = [IO.File]::ReadAllText((Join-Path $source 'ResourceTelemetry.cs'))
 $heartbeatBody = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.Performance.cs'))
 if ($telemetryBody -notmatch 'ProcessCounters\.Read' -or
-    $telemetryBody -match 'Process\.GetProcessById|PrivateMemorySize64|WorkingSet64' -or
-    $testCaseSource -notmatch 'VerifyProcessCountersSelfTest') {
-    $errors.Add('Resource sampling must use ProcessCounters and keep its equivalence self-test.')
+    $telemetryBody -match 'Process\.GetProcessById|PrivateMemorySize64|WorkingSet64') {
+    $errors.Add('Resource sampling must use ProcessCounters.')
 }
-if ($telemetryBody -notmatch 'UnmeasuredProcessCount' -or
-    $testCaseSource -notmatch 'VerifyUnmeasuredProcessSelfTest' -or
-    $testCaseSource -notmatch 'VerifyHoverPrewarmSelfTest') {
-    $errors.Add('Incomplete resource samples must stay marked, with the counter and hover self-tests.')
+if ($telemetryBody -notmatch 'UnmeasuredProcessCount') {
+    $errors.Add('Incomplete resource samples must stay marked.')
 }
 if ($heartbeatBody -notmatch '_uiHeartbeatTimer\?\.SetRunning\(IsWindowPresented\)' -or
-    $heartbeatBody -match 'new System\.Threading\.Timer' -or
-    $testCaseSource -notmatch 'VerifyIdleHeartbeatSelfTest') {
-    $errors.Add('UI heartbeat must stay disarmed while hidden or minimised, with its self-test.')
-}
-
-# 2.60.5 Settings: desktop sidebar plus compact Overview both expose all commands.
-# An older self-test counted nine content buttons even when the sidebar owned five.
-$dashboardTest = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.SelfTest.SettingsDashboard.cs'))
-if ($testCaseSource -notmatch 'RunCase\("Settings root and critical commands", VerifySettingsRootCommandsSelfTest\)' -or
-    $testCaseSource -match 'Settings root must expose all nine commands' -or
-    $dashboardTest -notmatch 'private Task VerifySettingsRootCommandsSelfTest\(' -or
-    $dashboardTest -notmatch 'desktopActions' -or
-    $dashboardTest -notmatch 'sidebarRoutes' -or
-    $dashboardTest -notmatch 'compactActions') {
-    $errors.Add('Settings command self-test must verify desktop/sidebar AND compact Overview layouts.')
+    $heartbeatBody -match 'new System\.Threading\.Timer') {
+    $errors.Add('UI heartbeat must stay disarmed while hidden or minimised.')
 }
 
 # 2.60.5: cohesive native indigo shell with short-window Settings safety.
@@ -486,9 +457,8 @@ foreach ($token in @('#0E1120', '#191D30', '#252B41', '#B8A9FF', '#394057')) {
 # 2.60 native WPF hierarchy: blank tab surface, flat colours and original pixel icons.
 if ($shellXaml -notmatch 'x:Name="BrowserNewTabOverlay"' -or
     $shellXaml -notmatch 'Text="New tab"' -or
-    ([IO.File]::ReadAllText((Join-Path $source 'MainWindow.SelfTest.cs'))) -match 'LinearGradientBrush' -or
     $themeTokens -notmatch 'SolidColorBrush x:Key="ShellChromeGradientBrush"') {
-    $errors.Add('2.60 Quiet Workbench shell layout or flat-color test contract regressed.')
+    $errors.Add('2.60 Quiet Workbench shell layout regressed.')
 }
 if ($settingsFlyoutSource -match 'Width = 310' -or
     $alertSettingsSource -notmatch 'ShowSettingsPage\("chat-alerts"\)' -or
@@ -499,20 +469,15 @@ if ($settingsFlyoutSource -match 'Width = 310' -or
 # 2.59.0 R2: the Figma rail is 50/58 DIPs; Quick test must match production.
 # The browser undo URL must remain available when WebView2 shows an internal page.
 $responsiveCode = [IO.File]::ReadAllText((Join-Path $source 'WorkChatResponsiveLayout.cs'))
-$selftestCode = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.SelfTest.cs'))
 $browserCode = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.Browser.cs'))
 $browserUndoCode = Join-Path $source 'MainWindow.Browser.Reopen.cs'
-$browserUndoSelfTest = Join-Path $source 'MainWindow.SelfTest.BrowserUndo.cs'
-if ($responsiveCode -notmatch 'UseAppMenu\(width\) \? 50 : 58' -or
-    $selftestCode -notmatch 'tiny \? 50 : 58' -or
-    $selftestCode -match 'tiny \? 48 : 60') {
-    $errors.Add('Rail DPI contract mismatch between Figma runtime and Quick Self-Test.')
+if ($responsiveCode -notmatch 'UseAppMenu\(width\) \? 50 : 58') {
+    $errors.Add('Compact and normal rail widths changed.')
 }
-if (-not (Test-Path $browserUndoCode) -or -not (Test-Path $browserUndoSelfTest) -or
+if (-not (Test-Path $browserUndoCode) -or
     $browserCode -notmatch 'LastRestorableUrl' -or
-    $browserCode -notmatch 'GetRestorableBrowserUrl' -or
-    $selftestCode -notmatch 'VerifyBrowserUndoUrlSelection') {
-    $errors.Add('Browser close-tab undo lost its valid URL fallback or deterministic tests.')
+    $browserCode -notmatch 'GetRestorableBrowserUrl') {
+    $errors.Add('Browser close-tab undo lost its valid URL fallback.')
 }
 
 if ($errors.Count -gt 0) {

@@ -14,6 +14,7 @@ Native WPF / C# / .NET 8 / WebView2. No React, Electron, extra WebViews for UI, 
 | Backlog, known issues, evidence | private audit outside this repo (owner machine, `../WorkChatMini-private/audit/`) |
 | UI / XAML | `docs/UI_SKILLS_2.60.4.md`, `docs/UI_POLISH_2.60.5.md` |
 | RAM / CPU | `RESOURCE-BENCHMARK.md` |
+| Tests | `docs/TESTING.md` |
 | Updates, signing, release | `docs/ONE-CLICK-UPDATE.md`, `docs/UPDATE-SIGNING.md` |
 | Vencord | `docs/VENCORD_WEB_2.60.10.md` |
 | External skills / tools | `docs/AGENT_TOOLKIT.md` |
@@ -33,7 +34,10 @@ Historical and generated folders are listed in `docs/CODEBASE_MAP.md` ("Folders:
 
 ## Validate
 `SOURCE-CHECK.bat --nopause` → `BUILD.bat --nopause` → `AUTO-TEST.bat --built --nopause`
-(read-only check / writes `_Internal/Build` and `Releases` / opens test windows, isolated `WorkChatMini-SelfTest` data).
+(read-only check / writes `_Internal/Build` and `Releases` / full suite in test windows, isolated `WorkChatMini-SelfTest` data).
+While iterating use `AUTO-TEST.bat --built --quick --nopause` or `--case "id"`; do not rerun long suites when the related source did not change.
+Performance: `--built --benchmark`. Release candidate: `AUTO-TEST.bat --release --nopause`. Groups, statuses and rules: `docs/TESTING.md`.
+A SKIP or BLOCKED case is not a pass.
 Compiler output goes to `_Internal/Build` (`_Internal/Source/Directory.Build.props`); `bin|obj` or binaries inside `_Internal/Source` are errors.
 After touching release scripts also run `_Internal/Tools/Test-ReleaseGate.ps1`; preview publishing with `Ship-GitHub.ps1 -SourceRoot . -InventoryOnly` (offline).
 Static pass is not a build pass; a build pass is not UI verification.
