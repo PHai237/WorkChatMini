@@ -15,6 +15,12 @@ internal sealed class ResourceSnapshot
     public long SystemTotalBytes { get; init; }
     public long SystemAvailableBytes { get; init; }
     public int WebViewProcessCount { get; init; }
+    // Live processes that could not be measured. When above zero every App* total is a lower bound.
+    public int UnmeasuredProcessCount { get; init; }
+    // Processes whose counters came from the machine-wide snapshot instead of their own handle.
+    public int FallbackProcessCount { get; init; }
+    public bool HostMeasured { get; init; } = true;
+    public bool IsComplete => UnmeasuredProcessCount == 0;
     public IReadOnlyDictionary<string, long> WebViewPrivateBytesByKind { get; init; } = new Dictionary<string, long>();
     public IReadOnlyList<ResourceProcessSample> ProcessSamples { get; init; } = Array.Empty<ResourceProcessSample>();
 
@@ -46,6 +52,8 @@ internal sealed class ResourceCapturePlan
 
 internal static class ResourceTelemetry
 {
+    private const string HostKind = "Host";
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
     private struct MEMORYSTATUSEX
     {
@@ -65,7 +73,7 @@ internal static class ResourceTelemetry
     private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
 
     // WebView2 process enumeration belongs on the WebView/UI thread. Keep that step tiny and
-    // move the comparatively slower Process.PrivateMemorySize64 work to a worker thread.
+    // read the per-process counters on a worker thread.
     public static ResourceCapturePlan CreateCapturePlan(CoreWebView2Environment? environment)
     {
         var descriptors = new List<ResourceProcessDescriptor>();
@@ -95,58 +103,95 @@ internal static class ResourceTelemetry
         };
     }
 
-    public static ResourceSnapshot Capture(ResourceCapturePlan plan)
-    {
-        long appPrivate = 0;
-        long appWorkingSet = 0;
-        long hostPrivate = 0;
-        long hostWorkingSet = 0;
-        long hostProcessorTicks = 0;
-        var seen = new HashSet<int>();
-        var byKind = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-        var processSamples = new List<ResourceProcessSample>();
+    public static ResourceSnapshot Capture(ResourceCapturePlan plan) =>
+        Capture(plan, ProcessCounters.Read, ProcessCounters.ReadFromSystemSnapshot);
 
+    // Readers are parameters so the self-test can exercise missing and exited processes.
+    internal static ResourceSnapshot Capture(
+        ResourceCapturePlan plan,
+        ProcessReader read,
+        Func<IReadOnlyCollection<int>, IReadOnlyDictionary<int, ProcessCounterSample>> fallback)
+    {
+        var targets = new List<ResourceProcessDescriptor>(plan.WebViewProcesses.Count + 1);
+        var seen = new HashSet<int>();
         foreach (ResourceProcessDescriptor descriptor in plan.WebViewProcesses)
         {
-            if (!seen.Add(descriptor.ProcessId))
+            if (descriptor.ProcessId != plan.HostProcessId && seen.Add(descriptor.ProcessId))
+                targets.Add(descriptor);
+        }
+        targets.Add(new ResourceProcessDescriptor(plan.HostProcessId, HostKind));
+
+        var measured = new Dictionary<int, ProcessCounterSample>(targets.Count);
+        List<int>? unreadable = null;
+        foreach (ResourceProcessDescriptor target in targets)
+        {
+            // A WebView2 process can exit between enumeration and this read; it then uses nothing.
+            switch (read(target.ProcessId, out ProcessCounterSample counters))
+            {
+                case ProcessReadStatus.Ok:
+                    measured[target.ProcessId] = counters;
+                    break;
+                case ProcessReadStatus.Unreadable:
+                    (unreadable ??= new List<int>()).Add(target.ProcessId);
+                    break;
+            }
+        }
+
+        int fallbackCount = 0;
+        int unmeasured = 0;
+        if (unreadable is not null)
+        {
+            IReadOnlyDictionary<int, ProcessCounterSample>? recovered = null;
+            try { recovered = fallback(unreadable); }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+            {
+                // Counted as unmeasured below.
+            }
+
+            foreach (int id in unreadable)
+            {
+                if (recovered is null)
+                    unmeasured++;
+                else if (!recovered.TryGetValue(id, out ProcessCounterSample counters))
+                    continue; // Gone by the time of the snapshot.
+                else if (counters.PrivateBytes <= 0)
+                    unmeasured++;
+                else
+                {
+                    measured[id] = counters;
+                    fallbackCount++;
+                }
+            }
+        }
+
+        long appPrivate = 0;
+        long appWorkingSet = 0;
+        ProcessCounterSample host = new(0, 0, -1);
+        bool hostMeasured = false;
+        var byKind = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        var processSamples = new List<ResourceProcessSample>(targets.Count);
+        foreach (ResourceProcessDescriptor target in targets)
+        {
+            if (!measured.TryGetValue(target.ProcessId, out ProcessCounterSample counters))
                 continue;
 
-            try
+            appPrivate += counters.PrivateBytes;
+            appWorkingSet += counters.WorkingSetBytes;
+            if (target.ProcessId == plan.HostProcessId)
             {
-                using Process process = Process.GetProcessById(descriptor.ProcessId);
-                long bytes = Math.Max(0, process.PrivateMemorySize64);
-                appPrivate += bytes;
-                long workingSet = Math.Max(0, process.WorkingSet64);
-                appWorkingSet += workingSet;
-                byKind[descriptor.Kind] = byKind.TryGetValue(descriptor.Kind, out long existing) ? existing + bytes : bytes;
-                processSamples.Add(new ResourceProcessSample(
-                    descriptor.ProcessId,
-                    descriptor.Kind,
-                    bytes,
-                    process.TotalProcessorTime.Ticks,
-                    workingSet));
+                host = counters;
+                hostMeasured = true;
+                continue;
             }
-            catch
-            {
-                // A WebView2 process can exit between enumeration and Process lookup.
-            }
-        }
 
-        try
-        {
-            if (seen.Add(plan.HostProcessId))
-            {
-                using Process host = Process.GetProcessById(plan.HostProcessId);
-                hostPrivate = Math.Max(0, host.PrivateMemorySize64);
-                hostWorkingSet = Math.Max(0, host.WorkingSet64);
-                hostProcessorTicks = host.TotalProcessorTime.Ticks;
-                appPrivate += hostPrivate;
-                appWorkingSet += hostWorkingSet;
-            }
-        }
-        catch
-        {
-            // Resource telemetry is diagnostic only and must never destabilize the app.
+            byKind[target.Kind] = byKind.TryGetValue(target.Kind, out long existing)
+                ? existing + counters.PrivateBytes : counters.PrivateBytes;
+            processSamples.Add(new ResourceProcessSample(
+                target.ProcessId,
+                target.Kind,
+                counters.PrivateBytes,
+                counters.TotalProcessorTimeTicks,
+                counters.WorkingSetBytes));
         }
 
         (long total, long available) = GetPhysicalMemory();
@@ -155,12 +200,15 @@ internal static class ResourceTelemetry
             CapturedTimestamp = Stopwatch.GetTimestamp(),
             AppPrivateBytes = appPrivate,
             AppWorkingSetBytes = appWorkingSet,
-            HostPrivateBytes = hostPrivate,
-            HostWorkingSetBytes = hostWorkingSet,
-            HostProcessorTimeTicks = hostProcessorTicks,
+            HostPrivateBytes = host.PrivateBytes,
+            HostWorkingSetBytes = host.WorkingSetBytes,
+            HostProcessorTimeTicks = host.TotalProcessorTimeTicks,
+            HostMeasured = hostMeasured,
             SystemTotalBytes = total,
             SystemAvailableBytes = available,
             WebViewProcessCount = processSamples.Count,
+            UnmeasuredProcessCount = unmeasured,
+            FallbackProcessCount = fallbackCount,
             WebViewPrivateBytesByKind = byKind,
             ProcessSamples = processSamples
         };

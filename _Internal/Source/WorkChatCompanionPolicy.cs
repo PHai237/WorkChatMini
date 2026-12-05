@@ -32,10 +32,5 @@ internal static class WorkChatCompanionPolicy
         return outside && dx * dx + dy * dy > 48 * 48;
     }
 
-    internal static bool IsSafeWebNavigation(string? target)
-    {
-        if (!Uri.TryCreate(target, UriKind.Absolute, out Uri? uri))
-            return false;
-        return uri.Scheme is "https" or "http";
-    }
+    internal static bool IsSafeWebNavigation(string? target) => PageUriPolicy.IsWeb(target);
 }

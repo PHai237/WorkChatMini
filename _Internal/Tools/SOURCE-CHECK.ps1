@@ -151,6 +151,11 @@ if ($shellUi -notmatch 'if \(site == MiniSite\.Story\)' -or
 if ($shellWake -notmatch '_memoryPressureLevel != MemoryPressureLevel\.Normal') {
     $errors.Add('Passive Smart Wake must respect memory pressure.')
 }
+if ($shellWake -notmatch 'private bool ShouldPrewarmOnIntent\(MiniSite site\)\s*=>\s*_settings\.FastAppSwitchingEnabled' -or
+    [regex]::Matches($shellWake, 'StartIntentPrewarmAsync\(site').Count -ne
+        [regex]::Matches($shellWake, 'ShouldPrewarmOnIntent\(site(\.Value)?\)\)\s*_ = StartIntentPrewarmAsync').Count) {
+    $errors.Add('Hover and press may only create an app through the opt-in Fast app switching check.')
+}
 
 # 2.51 pixel rail: avoid a second top toolbar and accidental replacement of
 # the user's custom PNG art by vector glyphs. Keep these layout checks simple;
@@ -271,30 +276,19 @@ foreach ($workflowFile in @(Get-ChildItem -LiteralPath $workflowDir -File | Wher
     }
 }
 
-# Core retired one legacy Story scenario. The runner must verify actual
-# case/result counts rather than requiring the old, fixed 22-case report.
+# The self-test runner must judge the real report and keep the cases that protect data,
+# logins and security. Behaviour is asserted by those cases, not by text matches here.
 $testRunner = [IO.File]::ReadAllText((Join-Path $root '_Internal/Updater/Run-WorkChatSelfTest.ps1'))
-if ($testRunner -match '22 PASS / 0 FAIL / 0 WARN' -or
-    $testRunner -notmatch 'passLines' -or
-    $testRunner -notmatch 'failed -ne 0' -or
-    $testRunner -notmatch 'process.ExitCode') {
-    $errors.Add('Self-test runner must validate real case counts, zero FAIL/WARN and process exit code (no fixed 22-PASS contract).')
+$testCaseSource = (@(Get-ChildItem -LiteralPath (Join-Path $source 'SelfTest') -File -Filter '*.cs' |
+    ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "`n")
+foreach ($id in @('data.settings-recovery', 'data.history-corrupt', 'data.retired-features-untouched',
+                  'security.uri-policy', 'security.popup-blocked', 'security.update-feed',
+                  'resource.hover-creates-nothing', 'resource.unmeasured-never-lowers', 'core.call-protection')) {
+    if ($testRunner -notmatch [regex]::Escape("'$id'")) { $errors.Add("Self-test runner no longer requires: $id") }
+    if ($testCaseSource -notmatch [regex]::Escape('"' + $id + '"')) { $errors.Add("Required self-test case is not registered: $id") }
 }
-$testCaseSource = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.SelfTest.cs'))
-$testCaseCount = [regex]::Matches($testCaseSource, 'await\s+RunCase\s*\(').Count
-if ($testCaseCount -lt 21) {
-    $errors.Add("Core self-test scenario count unexpectedly dropped to $testCaseCount (minimum 21).")
-}
-
-# WebView2 TrySuspendAsync is explicitly best-effort. Returning false is
-# permitted when an invisible page cannot suspend. Quick/Stress must preserve
-# a truthful diagnostic and must NOT mark the browser tab Sleeping or call
-# Resume as though suspension succeeded (2.50.0 release gate regression).
-if ($testCaseSource -match 'throw\s+new\s+InvalidOperationException\("TrySuspendAsync returned false\.' -or
-    $testCaseSource -notmatch 'WebView2 declined best-effort suspend' -or
-    $testCaseSource -notmatch 'suspendOutcome' -or
-    $testCaseSource -notmatch 'target.Sleeping = originalSleeping') {
-    $errors.Add('Suspend self-test must handle WebView2 best-effort decline without a false FAIL, preserving state and reporting the outcome.')
+if ($testRunner -notmatch 'ExitCode' -or $testRunner -notmatch 'WaitForExit\(' -or $testRunner -notmatch 'BLOCKED') {
+    $errors.Add('Self-test runner must check the exit code, time out and report blocked runs.')
 }
 
 $testBatch = [System.IO.File]::ReadAllText((Join-Path $root 'AUTO-TEST.bat'))
@@ -322,6 +316,27 @@ foreach ($name in @('BUILD.bat', 'AUTO-TEST.bat', 'SOURCE-CHECK.bat',
         $errors.Add("LF-only line in Windows batch: $name")
     }
 }
+# Build output must be redirected out of the source tree, otherwise the check
+# below fails after every build.
+$buildProps = Join-Path $source 'Directory.Build.props'
+if (-not (Test-Path -LiteralPath $buildProps -PathType Leaf) -or
+    [IO.File]::ReadAllText($buildProps) -notmatch '<BaseIntermediateOutputPath>[^<]*\\Build\\obj\\' -or
+    [IO.File]::ReadAllText($buildProps) -notmatch '<BaseOutputPath>[^<]*\\Build\\bin\\') {
+    $errors.Add('Directory.Build.props must keep bin/obj output under _Internal/Build.')
+}
+. (Join-Path $PSScriptRoot 'ReleaseGate.Common.ps1')
+try { [void](Read-WorkChatRetiredPaths -SourceRoot $root) }
+catch { $errors.Add($_.Exception.Message) }
+$shipBody = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Ship-GitHub.ps1'))
+if ($shipBody -notmatch 'Remove-WorkChatRetiredFiles') {
+    $errors.Add('Publishing must remove listed retired files from the GitHub checkout.')
+}
+$privateFiles = @(Get-ChildItem -LiteralPath $root -File -Force -Recurse | ForEach-Object {
+    $_.FullName.Substring($root.TrimEnd([char]92, [char]47).Length).TrimStart([char]92, [char]47)
+} | Where-Object { $_ -notmatch '^\.git[\\/]' -and (Test-WorkChatPrivatePath $_) })
+if ($privateFiles.Count -gt 0) {
+    $errors.Add('Private audit files must stay outside the source tree: ' + ($privateFiles -join ', '))
+}
 $badNames = @(Get-ChildItem -LiteralPath $source -File -Recurse | Where-Object {
     $_.FullName -match '[\\/](bin|obj)[\\/]' -or $_.Extension -in @('.exe','.dll','.pdb')
 })
@@ -331,14 +346,15 @@ Write-Host "Source: $checked C#/XAML files; $xmlCount XML files parsed; max $lar
 # uneven spacing. Settings MUST display a single styled flyout with page navigation.
 # We keep the legacy ContextMenu XAML objects temporarily for existing bindings,
 # but disable opening them directly from the gear button.
-$settingsFlyoutSource = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.SettingsFlyout.cs'))
+$settingsFlyoutSource = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.SettingsFlyout.cs')) +
+    [IO.File]::ReadAllText((Join-Path $source 'MainWindow.SettingsRows.cs'))
 $controlStyles = [IO.File]::ReadAllText((Join-Path $source 'WorkChatControls.xaml'))
 if ($shellXaml -notmatch 'ContextMenuService.IsEnabled="False"' -or
     $shellUi -notmatch 'ToggleSettingsFlyout\(' -or
     $settingsFlyoutSource -notmatch 'private void ShowSettingsPage\(' -or
     $settingsFlyoutSource -notmatch 'StaysOpen = false' -or
     $settingsFlyoutSource -notmatch 'SettingsAction\("Updates", ShowUpdates\)' -or
-    $settingsFlyoutSource -notmatch 'SettingsAction\("Exit", ExitApplication\)' -or
+    $settingsFlyoutSource -notmatch 'SettingsAction\("Exit", RequestExit\)' -or
     $settingsFlyoutSource -notmatch 'SettingsAction\("Chat alerts", \(\) => ShowSettingsPage\("chat-alerts"\)' -or
     $controlStyles -notmatch 'x:Key="SettingsFlyoutRowStyle"' -or
     $controlStyles -notmatch 'x:Key="SettingsFlyoutSwitchStyle"') {
@@ -380,177 +396,91 @@ if ($settingsFlyoutSource -notmatch '"chat-alerts" => "Chat alerts"' -or
     (Test-Path -LiteralPath (Join-Path $source 'MainWindow.ChatAlertsPopup.cs'))) {
     $errors.Add('Chat alerts must share the Settings navigation and retain three independent preferences.')
 }
-if ($controlStyles -notmatch 'Setter Property="Height" Value="39"' -or
+if ($controlStyles -notmatch 'Setter Property="MinHeight" Value="40"' -or
     $shellXaml -match 'Chat alerts \(Mess') {
     $errors.Add('Settings menu rows must be consistent and chat alert menu labels concise.')
 }
 
 
-# Reading Hub v2.56.0: source-independent shelf, virtual tabs, guarded saved links.
-$readerCs = Join-Path $source 'MainWindow.Reading.cs'
-$readerStoreCs = Join-Path $source 'ReadingLibraryStore.cs'
-$readerUi = Join-Path $source 'ReadingHubView.xaml'
-$readerUiCs = Join-Path $source 'ReadingHubView.xaml.cs'
-foreach ($path in @($readerCs, $readerStoreCs, $readerUi, $readerUiCs, (Join-Path $source 'Assets/Icons/reading.png'))) {
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $errors.Add("Reading Hub file missing: $path") }
-}
-if ((Test-Path $readerCs) -and (Test-Path $readerStoreCs) -and (Test-Path $readerUi)) {
-    $readerBody = [IO.File]::ReadAllText($readerCs)
-    $storeBody = [IO.File]::ReadAllText($readerStoreCs)
-    $readerMarkup = [IO.File]::ReadAllText($readerUi)
-    if ($readerBody -notmatch 'ReadingNavigationCompleted' -or
-        $readerBody -notmatch 'OpenReadingBookAsync' -or
-        $readerBody -notmatch 'ReadingHubOverlay\.AddForm\.Visibility' -or
-        $storeBody -notmatch 'File\.Move\(temp, _filePath, overwrite: true\)' -or
-        $storeBody -notmatch 'pre-migration\.bak' -or
-        $storeBody -notmatch 'IsSafeHttpUrl' -or
-        $readerMarkup -match 'Visibility="Collapsed".*Panel\.ZIndex="16"' -or
-        $shellXaml -notmatch 'local:ReadingHubView x:Name="ReadingHubOverlay"' -or
-        $pixelIcons -notmatch '/Assets/Icons/reading.png') {
-        $errors.Add('Reading Hub safe URL, virtual tab, XAML visibility or local persistence contract regressed.')
+# Reading Hub is retired: no source, shell surface or asset may return. The shelf
+# data left on user PCs is never opened; the self-test verifies it stays untouched.
+foreach ($old in @('MainWindow.Reading.cs', 'MainWindow.Reading.Progress.cs', 'MainWindow.Reading.Updates.cs',
+                   'ReadingHubView.xaml', 'ReadingHubView.xaml.cs', 'ReadingLibraryStore.cs',
+                   'ReadingScrollScripts.cs', 'ReadingUrlMatcher.cs', 'MangaDexChapterTracker.cs',
+                   'Assets/Icons/reading.png')) {
+    if (Test-Path -LiteralPath (Join-Path $source $old)) {
+        $errors.Add("Retired Reading Hub source still exists: $old")
     }
 }
-
-
-# Reading Hub 2.57: metadata-only chapter checks and single-tab scroll progress.
-$readerProgress = Join-Path $source 'MainWindow.Reading.Progress.cs'
-$readingScrollScripts = Join-Path $source 'ReadingScrollScripts.cs'
-$readerUpdates = Join-Path $source 'MainWindow.Reading.Updates.cs'
-$mangaClient = Join-Path $source 'MangaDexChapterTracker.cs'
-foreach ($path in @($readerProgress, $readerUpdates, $mangaClient, $readingScrollScripts)) {
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-        $errors.Add("Reading Hub enhancement missing: $path")
-    }
-}
-if ((Test-Path $readerProgress) -and (Test-Path $readerUpdates) -and (Test-Path $mangaClient)) {
-    $progressBody = [IO.File]::ReadAllText($readerProgress)
-    $updatesBody = [IO.File]::ReadAllText($readerUpdates)
-    $mangaBody = [IO.File]::ReadAllText($mangaClient)
-    if ($readerBody -notmatch 'CheckUpdatesButton.Click' -or
-        $readerBody -notmatch 'RestoreReadingProgressAsync' -or
-        $progressBody -notmatch 'CaptureReadingProgressAsync' -or
-        ($progressBody -notmatch 'ReadingScrollScripts' -or
-         [IO.File]::ReadAllText($readingScrollScripts) -notmatch 'window.scrollTo') -or
-        $updatesBody -notmatch 'Take\(8\)' -or
-        $updatesBody -notmatch 'MangaDexCheckCooldown' -or
-        $mangaBody -notmatch 'api.mangadex.org/manga/' -or
-        $mangaBody -match 'at-home/server' -or
-        $readerMarkup -notmatch 'CheckReadingUpdatesButton') {
-        $errors.Add('Reading Hub progress, rate-limited metadata checks or UI wiring regressed.')
-    }
+if ($shellXaml -match 'ReadingButton|ReadingHubOverlay' -or $pixelIcons -match 'reading\.png') {
+    $errors.Add('Retired Reading Hub surface returned.')
 }
 
-# Core 2.59: existing-book editing, favorite view and best-effort inner scroll reader.
-if ((Test-Path $readingScrollScripts) -and (Test-Path $readerCs) -and (Test-Path $readerUi)) {
-    $scrollBody = [IO.File]::ReadAllText($readingScrollScripts)
-    if ($readerBody -notmatch 'BeginEditReadingBook' -or
-        $readerBody -notmatch 'ToggleReadingFavorite' -or
-        $readerBody -notmatch 'ResetReadingForm' -or
-        $readerMarkup -notmatch 'ReadingFilterFavorites' -or
-        $readerMarkup -notmatch 'CancelReadingButton' -or
-        $readerMarkup -notmatch 'ReadingShowMoreButton' -or
-        $readerBody -notmatch 'ReadingShelfPageSize' -or
-        $scrollBody -notmatch 'NormalizeTarget' -or
-        $scrollBody -notmatch 'document.scrollingElement' -or
-        $progressBody -notmatch 'ScrollTarget') {
-        $errors.Add('Reading Hub 2.59 edit, favorites or scroll-target contract regressed.')
-    }
+# Browser history must never overwrite a damaged file.
+$historyBody = [IO.File]::ReadAllText((Join-Path $source 'BrowserHistoryStore.cs'))
+if ($historyBody -notmatch 'preserveDamagedFile') {
+    $errors.Add('Damaged browser history protection is missing.')
 }
 
-# Core 2.59.1: no same-host cross-book progress, no silent legacy shelf loss.
-$readerMatcher = Join-Path $source 'ReadingUrlMatcher.cs'
-$readerSafety = Join-Path $source 'ReadingSafetySelfTest.cs'
-$historyStore = Join-Path $source 'BrowserHistoryStore.cs'
-foreach ($path in @($readerMatcher, $readerSafety)) {
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-        $errors.Add("2.59.1 reading safety file missing: $path")
-    }
+# Routine resource sampling reads per-process handles (System.Diagnostics.Process snapshots the
+# whole machine for each memory lookup), and the UI heartbeat sleeps while the window is hidden.
+$telemetryBody = [IO.File]::ReadAllText((Join-Path $source 'ResourceTelemetry.cs'))
+$heartbeatBody = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.Performance.cs'))
+if ($telemetryBody -notmatch 'ProcessCounters\.Read' -or
+    $telemetryBody -match 'Process\.GetProcessById|PrivateMemorySize64|WorkingSet64') {
+    $errors.Add('Resource sampling must use ProcessCounters.')
 }
-if ((Test-Path $readerMatcher) -and (Test-Path $readerSafety)) {
-    $matcherBody = [IO.File]::ReadAllText($readerMatcher)
-    $safetyBody = [IO.File]::ReadAllText($readerSafety)
-    $historyBody = [IO.File]::ReadAllText($historyStore)
-    if ($progressBody -notmatch 'ReadingUrlMatcher\.BelongsToBook' -or
-        $matcherBody -notmatch 'GetBookIdentity' -or
-        $safetyBody -notmatch 'VerifyUrlIsolation' -or
-        $safetyBody -notmatch 'VerifyPersistence' -or
-        $historyBody -notmatch 'preserveDamagedFile' -or
-        $readerBody -notmatch 'LastReadAt') {
-        $errors.Add('2.59.1 reading data integrity, URL isolation or history guard regressed.')
-    }
+if ($telemetryBody -notmatch 'UnmeasuredProcessCount') {
+    $errors.Add('Incomplete resource samples must stay marked.')
+}
+if ($heartbeatBody -notmatch '_uiHeartbeatTimer\?\.SetRunning\(IsWindowPresented\)' -or
+    $heartbeatBody -match 'new System\.Threading\.Timer') {
+    $errors.Add('UI heartbeat must stay disarmed while hidden or minimised.')
 }
 
-# 2.60.5 Settings: desktop sidebar plus compact Overview both expose all commands.
-# An older self-test counted nine content buttons even when the sidebar owned five.
-$dashboardTest = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.SelfTest.SettingsDashboard.cs'))
-if ($testCaseSource -notmatch 'RunCase\("Settings root and critical commands", VerifySettingsRootCommandsSelfTest\)' -or
-    $testCaseSource -match 'Settings root must expose all nine commands' -or
-    $dashboardTest -notmatch 'private Task VerifySettingsRootCommandsSelfTest\(' -or
-    $dashboardTest -notmatch 'desktopActions' -or
-    $dashboardTest -notmatch 'sidebarRoutes' -or
-    $dashboardTest -notmatch 'compactActions') {
-    $errors.Add('Settings command self-test must verify desktop/sidebar AND compact Overview layouts.')
-}
-
-# 2.60.5: cohesive native indigo shell with short-window Settings safety.
-$designTokens = [IO.File]::ReadAllText((Join-Path $source 'WorkChatTheme.xaml'))
-$readingVisual = [IO.File]::ReadAllText((Join-Path $source 'ReadingHubView.xaml'))
-if ($designTokens -notmatch 'x:Key="ShellHeroBrush"' -or
-    $designTokens -notmatch 'x:Key="ShellRailDepthBrush"' -or
-    $designTokens -notmatch 'x:Key="ShellAccentOutlineBrush"' -or
-    $shellXaml -notmatch 'Background="\{StaticResource ShellRailDepthBrush\}"' -or
-    $shellXaml -notmatch 'Text="New tab"' -or
-    $readingVisual -notmatch 'Background="\{StaticResource ShellHeroBrush\}"' -or
-    $settingsFlyoutSource -notmatch '_settingsFlyoutFrame\.MaxHeight' -or
-    $settingsFlyoutSource -notmatch '_settingsFlyoutFooter\.Visibility') {
-    $errors.Add('2.60.5 premium shell tokens, Reading Hub or compact Settings safety regressed.')
-}
-
-# Core 2.60: Quiet Workbench tokens, original controls and real Reading Hub data.
+# Quiet Workspace shell: one colour source, a flat rail, and Settings that fits short windows.
 $themeTokens = [IO.File]::ReadAllText((Join-Path $source 'WorkChatTheme.xaml'))
-$readingViewCode = [IO.File]::ReadAllText((Join-Path $source 'ReadingHubView.xaml.cs'))
-foreach ($token in @('#0E1120', '#191D30', '#252B41', '#B8A9FF', '#394057')) {
-    if (-not $themeTokens.Contains($token)) { $errors.Add("Unified shell theme token missing: $token") }
+foreach ($token in @('ShellCanvasBrush', 'ShellRailBrush', 'ShellSurfaceBrush', 'ShellElevatedBrush',
+                     'ShellLineBrush', 'ShellTextBrush', 'ShellMutedBrush', 'ShellAccentBrush', 'ShellFocusVisual')) {
+    if ($themeTokens -notmatch ('x:Key="' + $token + '"')) { $errors.Add("Shell theme token missing: $token") }
 }
-# 2.60 native WPF hierarchy: minimum-height reader scrolls without an extra
-# WebView2, and the design-system rail remains the same tested width.
-if ($readerMarkup -notmatch 'Whole page scrolls vertically' -or
-    $readerMarkup -notmatch 'x:Name="ReadingSearchInputInner"' -or
-    $readerMarkup -notmatch 'x:Name="ReadingShelfInner"' -or
-    $shellXaml -notmatch 'x:Name="BrowserNewTabOverlay"' -or
+if ($themeTokens -match 'GradientBrush') { $errors.Add('The shell theme must stay flat.') }
+foreach ($name in @('MainWindow.xaml', 'WorkChatControls.xaml', 'BrowserStyles.xaml', 'BrowserDialogStyles.xaml')) {
+    if ([IO.File]::ReadAllText((Join-Path $source $name)) -match '"#[0-9A-Fa-f]{6,8}"') {
+        $errors.Add("Hard-coded colour outside the theme: $name")
+    }
+}
+Get-ChildItem -LiteralPath $source -File -Filter '*.cs' | ForEach-Object {
+    if ([IO.File]::ReadAllText($_.FullName) -match 'Color\.From(Rgb|Argb)\(|FrozenBrush\(') {
+        $errors.Add("Hard-coded colour in code: $($_.Name)")
+    }
+}
+if ($shellXaml -notmatch 'x:Name="BrowserNewTabOverlay"' -or
     $shellXaml -notmatch 'Text="New tab"' -or
-    ([IO.File]::ReadAllText((Join-Path $source 'MainWindow.SelfTest.cs'))) -match 'LinearGradientBrush' -or
-    $themeTokens -notmatch 'SolidColorBrush x:Key="ShellChromeGradientBrush"') {
-    $errors.Add('2.60 Quiet Workbench reader/shell layout or flat-color test contract regressed.')
+    $shellXaml -notmatch 'Background="\{StaticResource ShellRailBrush\}"' -or
+    $settingsFlyoutSource -notmatch '_settingsFlyoutFrame\.MaxHeight' -or
+    $settingsFlyoutSource -notmatch '_settingsFlyoutFooter\.Visibility' -or
+    $settingsFlyoutSource -notmatch '_settings\.IsSavingPaused') {
+    $errors.Add('Shell layout, compact Settings safety or the save warning regressed.')
 }
 if ($settingsFlyoutSource -match 'Width = 310' -or
     $alertSettingsSource -notmatch 'ShowSettingsPage\("chat-alerts"\)' -or
-    $readerMarkup -notmatch 'x:Name="ReadingContinuePanel"' -or
-    $readerMarkup -notmatch 'x:Name="ReadingFilterWaiting"' -or
-    $readerBody -notmatch 'ReadingFilter_Click' -or
-    $readerBody -notmatch 'ReadingContinue_Click' -or
-    $readingViewCode -notmatch 'StackPanel Shelf => ReadingShelfInner' -or
     $shellXaml -notmatch 'Source="{StaticResource MessengerPixelIcon}"') {
-    $errors.Add('Figma-to-WPF port: Settings, library, or original pixel icon contract regressed.')
+    $errors.Add('Settings or original pixel icon contract regressed.')
 }
 
-# 2.59.0 R2: the Figma rail is 50/58 DIPs; Quick test must match production.
+# The rail is 46/52 DIPs in one column; the Quick test must match production.
 # The browser undo URL must remain available when WebView2 shows an internal page.
 $responsiveCode = [IO.File]::ReadAllText((Join-Path $source 'WorkChatResponsiveLayout.cs'))
-$selftestCode = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.SelfTest.cs'))
 $browserCode = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.Browser.cs'))
 $browserUndoCode = Join-Path $source 'MainWindow.Browser.Reopen.cs'
-$browserUndoSelfTest = Join-Path $source 'MainWindow.SelfTest.BrowserUndo.cs'
-if ($responsiveCode -notmatch 'UseAppMenu\(width\) \? 50 : 58' -or
-    $selftestCode -notmatch 'tiny \? 50 : 58' -or
-    $selftestCode -match 'tiny \? 48 : 60') {
-    $errors.Add('Rail DPI contract mismatch between Figma runtime and Quick Self-Test.')
+if ($responsiveCode -notmatch 'UseAppMenu\(width\) \? 46 : 52') {
+    $errors.Add('Compact and normal rail widths changed.')
 }
-if (-not (Test-Path $browserUndoCode) -or -not (Test-Path $browserUndoSelfTest) -or
+if (-not (Test-Path $browserUndoCode) -or
     $browserCode -notmatch 'LastRestorableUrl' -or
-    $browserCode -notmatch 'GetRestorableBrowserUrl' -or
-    $selftestCode -notmatch 'VerifyBrowserUndoUrlSelection') {
-    $errors.Add('Browser close-tab undo lost its valid URL fallback or deterministic tests.')
+    $browserCode -notmatch 'GetRestorableBrowserUrl') {
+    $errors.Add('Browser close-tab undo lost its valid URL fallback.')
 }
 
 if ($errors.Count -gt 0) {

@@ -9,7 +9,7 @@
 3. Trong repo → **Settings → Pages → Build and deployment**, chọn **Source: GitHub Actions**. Kiểm tra mức visibility/GitHub Pages phù hợp với tài khoản. Một feed cập nhật mà app tải không xác thực sẽ cần địa chỉ HTTPS truy cập được từ máy người dùng. Nếu dùng repo private và không có Pages công khai phù hợp, dùng feed HTTPS được quản lý riêng thay vì giả định GitHub sẽ cho phép tải ẩn danh.
 4. Đảm bảo `_Internal/VERSION.txt`, `<Version>` trong csproj và `BUILD.bat` cùng phiên bản. Không thay version bằng cách đổi tên ZIP.
 5. Cách dễ nhất: repo → **Actions → WorkChat Mini - Build and Publish Windows App → Run workflow**, chọn nhánh mặc định. Hoặc tạo/push Git tag `v2.30.0-preview20` (và tag tương ứng các bản sau). **Không chạy BUILD ở máy người dùng.**
-6. Workflow thực hiện Source-check → Windows Release BUILD/publish → xác minh hai ZIP → Quick/Stress self-test → tạo GitHub Release → triển khai GitHub Pages `latest.json` và trang tải cài đặt. Nếu BUILD/self-test thất bại, workflow chặn phát hành. **Không có release nào được xác nhận trước khi workflow chạy thành công trên repo thật.** Nếu GitHub-hosted Windows runner không hỗ trợ tương tác WPF của self-test, cần self-hosted Windows runner có desktop session hoạt động, hoặc bổ sung kiểm thử headless đủ mạnh trước khi phát hành; không bỏ test gate chỉ để lên release.
+6. Workflow thực hiện Source-check → Windows Release BUILD/publish → xác minh hai ZIP → full self-test → tạo GitHub Release → triển khai GitHub Pages `latest.json` và trang tải cài đặt. Nếu BUILD/self-test thất bại, workflow chặn phát hành. **Không có release nào được xác nhận trước khi workflow chạy thành công trên repo thật.** Nếu GitHub-hosted Windows runner không hỗ trợ tương tác WPF của self-test, cần self-hosted Windows runner có desktop session hoạt động, hoặc bổ sung kiểm thử headless đủ mạnh trước khi phát hành; không bỏ test gate chỉ để lên release.
 
 ## URL mà WorkChat tự biết
 
@@ -39,7 +39,7 @@ Có thêm `latest.json` (feed) và `checksums-sha256.txt` trong Release. Nội d
 
 ## Checklist xác nhận trên Windows / GitHub
 
-1. GitHub Actions chạy Source-check, BUILD, Quick và Stress sạch, đúng 22/0/0 mỗi chế độ; nếu runner WPF không đáp ứng, cần có log chỉ rõ và fix trước khi deploy.
+1. GitHub Actions chạy Source-check, BUILD và full self-test không có FAIL hay BLOCKED (xem `TESTING.md`); nếu runner WPF không đáp ứng, cần có log chỉ rõ và fix trước khi deploy.
 2. Release chứa đúng hai ZIP và checksum; GitHub Pages `latest.json` trả JSON qua HTTPS; ZIP tải từ link trong JSON khớp `packageSha256`.
 3. Giải nén **install ZIP** trên máy Windows mới và chạy `INSTALL-APP.bat` (không cần source, .NET SDK); shortcut Start mở app.
 4. Trên một bản đã cài cũ hơn: More → Updates → tự thấy bản mới → Verify update → Restart & install; vẫn giữ Story và WebView2 login.

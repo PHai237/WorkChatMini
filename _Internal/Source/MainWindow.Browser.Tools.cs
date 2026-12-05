@@ -29,22 +29,10 @@ public partial class MainWindow
         AppLogger.Info("BROWSER", $"Find UI opened | tab={tab.Id} | host={SafeHost(tab.Url)}");
     }
 
-    private void BrowserDownloadsMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-        BrowserTabState? tab = _activeBrowserTab;
-        CoreWebView2? core = tab?.Initialized == true ? tab.WebView.CoreWebView2 : null;
-        if (core is null)
-            return;
-        try
-        {
-            core.OpenDefaultDownloadDialog();
-            AppLogger.Info("BROWSER", $"Downloads UI opened | tab={tab!.Id}");
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Warn("BROWSER", $"Downloads UI failed | {ex.Message}");
-        }
-    }
+    // The same page as everywhere else; it offers the browser's own list too. Opened once the menu
+    // has closed, because a popup opened during that would be dismissed with it.
+    private void BrowserDownloadsMenuItem_Click(object sender, RoutedEventArgs e) =>
+        Dispatcher.BeginInvoke(new Action(ShowDownloadsPage), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
     private async void BrowserClearDataMenuItem_Click(object sender, RoutedEventArgs e)
     {
@@ -68,6 +56,7 @@ public partial class MainWindow
             EnsureBrowserHistoryReady();
             _browserHistory?.Clear();
             CloseBrowserHistorySuggestions();
+            UpdateBrowserNewTabOverlay();
         }
 
         BrowserTabState? tab = _activeBrowserTab;
@@ -106,15 +95,6 @@ public partial class MainWindow
     private static bool IsHttpOrHttpsUri(string? value) =>
         Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) &&
         (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
-
-    private static bool IsBrowserContentUri(string? value)
-    {
-        if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))
-            return false;
-
-        string scheme = uri.Scheme.ToLowerInvariant();
-        return scheme is "http" or "https" or "about" or "data" or "blob" or "file";
-    }
 
     private static string SafeUriScheme(string? value)
     {

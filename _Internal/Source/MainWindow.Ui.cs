@@ -57,12 +57,9 @@ public partial class MainWindow
         {
             if (site == MiniSite.Story)
                 continue;
-            SetButtonState(GetSiteButton(site), site,
-                _activeSite == site || (IsSplitVisible && _splitSecondarySite == site));
+            SetButtonState(GetSiteButton(site), site, _activeSite == site,
+                IsSplitVisible && _splitSecondarySite == site && _activeSite != site);
         }
-        SetButtonState(ReadingButton, MiniSite.Web, _activeSite == MiniSite.Web &&
-            (_readingHubVisible || _readingActiveBookId is not null &&
-             _activeBrowserTab?.Id == _readingHostTabId));
         if (ShellSiteTitle is not null)
         {
             ShellSiteTitle.Text = IsSplitVisible && _splitSecondarySite is { } right
@@ -77,6 +74,7 @@ public partial class MainWindow
         UpdateMoreMenuState();
         UpdateCurrentAppIndicator();
         UpdateResponsiveCommandBar();
+        FollowActiveRailItem();
     }
 
     private void UpdateDropdownState()
@@ -156,21 +154,32 @@ public partial class MainWindow
 
     private void MarkSiteNavigationCompleted(MiniSite site, CoreWebView2NavigationCompletedEventArgs e, Uri? source)
     {
+        // A link WorkChat sent elsewhere is not a failed page and must not start a reload.
+        if (ConsumeHandledNavigation(GetWebView(site).CoreWebView2, e.NavigationId))
+            return;
         SiteHealthInfo health = _siteHealth[site];
         health.Host = source?.Host ?? health.Host;
         health.UpdatedAt = DateTimeOffset.Now;
 
-        if (e.IsSuccess)
+        if (LeftPageUnchanged(GetWebView(site).CoreWebView2, e))
+        {
+            health.State = "Ready";
+            health.Error = null;
+            AppLogger.Info("WEBVIEW", $"{site} navigation left the page in place | status={e.WebErrorStatus}");
+        }
+        else if (e.IsSuccess)
         {
             health.State = "Ready";
             health.Error = null;
             ResetSiteRecovery(site);
+            ClearSiteLoadNotice(site);
         }
         else
         {
             health.State = "Error";
             health.Error = e.WebErrorStatus.ToString();
             ScheduleSiteRecovery(site, $"Navigation failed: {e.WebErrorStatus}");
+            ReportSiteLoadFailure(site, e.WebErrorStatus);
         }
 
         UpdateHealthPanel();
@@ -244,6 +253,7 @@ public partial class MainWindow
         // Height-only resizes still need to bound open panels. Never queue a
         // costly WebView2 zoom pass for these layout-only adjustments.
         UpdateResponsivePanelBounds();
+        UpdateRailLayout();
         if (e.WidthChanged && _splitSecondarySite.HasValue)
         {
             bool wasSplit = _splitColumnsActive;
@@ -320,7 +330,7 @@ public partial class MainWindow
         bool tiny = WorkChatResponsiveLayout.UseAppMenu(width);
         // Keep exactly one navigation surface at all sizes: the left pixel-art rail.
         SidebarRail.Visibility = Visibility.Visible;
-        SidebarColumn.Width = new GridLength(WorkChatResponsiveLayout.RailWidth(width));
+        UpdateRailLayout();
         AppSwitcherExpandedPanel.Visibility = Visibility.Visible;
         TinyAppSwitcherPanel.Visibility = Visibility.Collapsed;
         shellSiteTitle.Visibility = Visibility.Collapsed;
@@ -510,7 +520,10 @@ public partial class MainWindow
             {
                 double buttonBottom = MoreMenuButton.TranslatePoint(
                     new System.Windows.Point(0, targetSize.Height), this).Y;
-                railBottomGap = Math.Clamp(ActualHeight - buttonBottom - 8, 0, 36);
+                // buttonBottom is measured inside the client area, so compare with that, not the
+                // window height that includes the title bar.
+                double clientHeight = (Content as FrameworkElement)?.ActualHeight ?? ActualHeight;
+                railBottomGap = Math.Clamp(clientHeight - buttonBottom - 8, 0, 36);
             }
             catch (InvalidOperationException)
             {
@@ -575,11 +588,14 @@ public partial class MainWindow
         ApplyPositionPreset(ParsePositionMode(value));
     }
 
-    private void SetButtonState(System.Windows.Controls.Button button, MiniSite site, bool active)
+    private void SetButtonState(System.Windows.Controls.Button button, MiniSite site, bool active, bool rightPane)
     {
         // Let the XAML style own opacity/hover behavior; Tag carries only visual state.
         button.ClearValue(UIElement.OpacityProperty);
-        button.Tag = _hibernatedSites.Contains(site) ? "Hibernated" : _sleepingSites.Contains(site) ? "Sleeping" : active ? "Active" : null;
+        button.Tag = _hibernatedSites.Contains(site) ? "Hibernated" : _sleepingSites.Contains(site) ? "Sleeping"
+            : active ? "Active" : rightPane ? "RightPane" : null;
+        System.Windows.Automation.AutomationProperties.SetItemStatus(button,
+            active ? "Current app" : rightPane ? "Shown on the right" : string.Empty);
     }
 
     private System.Windows.Controls.Button GetSiteButton(MiniSite site) => site switch

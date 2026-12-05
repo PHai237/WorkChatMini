@@ -6,7 +6,7 @@ namespace WorkChatMini;
 public partial class MainWindow
 {
     // ------------------------------------------------------------------
-    // Smart Wake
+    // Smart Wake: hover resumes a sleeping app; creating one needs Fast app switching.
     // ------------------------------------------------------------------
 
     private void AttachSmartWakeHoverHandlers()
@@ -42,8 +42,24 @@ public partial class MainWindow
             return;
         }
 
-        if (!IsSiteInitialized(site) || _hibernatedSites.Contains(site))
+        if (ShouldPrewarmOnIntent(site))
             _ = StartIntentPrewarmAsync(site, "pointer");
+    }
+
+    // Creating a WebView costs a renderer's worth of private RAM, so hover and press only do it
+    // when the user turned Fast app switching on. A click always opens the app.
+    private bool ShouldPrewarmOnIntent(MiniSite site) =>
+        _settings.FastAppSwitchingEnabled && _memoryPressureLevel == MemoryPressureLevel.Normal &&
+        site is not (MiniSite.Web or MiniSite.Story) &&
+        (!IsSiteInitialized(site) || _hibernatedSites.Contains(site));
+
+    private void SetFastAppSwitching(bool enabled)
+    {
+        _settings.FastAppSwitchingEnabled = enabled;
+        _smartWakeHoverTimer.Stop();
+        _smartWakeHoverSite = null;
+        _settings.Save();
+        AppLogger.Info("SMARTWAKE", $"Fast app switching changed | enabled={enabled}");
     }
 
     private System.Windows.Controls.MenuItem GetSiteMenuItem(MiniSite site) => site switch
@@ -64,10 +80,9 @@ public partial class MainWindow
         if (site is MiniSite.Web or MiniSite.Story ||
             _memoryPressureLevel != MemoryPressureLevel.Normal)
             return;
+        // Resuming an app that already exists is cheap; creating one needs the opt-in.
         bool canWake = _sleepingSites.Contains(site) && !_hibernatedSites.Contains(site);
-        bool canPrewarm = _memoryPressureLevel == MemoryPressureLevel.Normal &&
-                          (!IsSiteInitialized(site) || _hibernatedSites.Contains(site));
-        if (!canWake && !canPrewarm)
+        if (!canWake && !ShouldPrewarmOnIntent(site))
             return;
 
         _smartWakeHoverSite = site;
@@ -101,14 +116,13 @@ public partial class MainWindow
             return;
         }
 
-        if (!IsSiteInitialized(site.Value) || _hibernatedSites.Contains(site.Value))
+        if (ShouldPrewarmOnIntent(site.Value))
             _ = StartIntentPrewarmAsync(site.Value, "hover");
     }
 
     private async Task StartIntentPrewarmAsync(MiniSite site, string source)
     {
-        if (_isExiting || site is MiniSite.Web or MiniSite.Story || IsSiteInitialized(site) ||
-            _memoryPressureLevel != MemoryPressureLevel.Normal)
+        if (_isExiting || !ShouldPrewarmOnIntent(site))
             return;
         if (!_intentPrewarmSites.Add(site))
             return;

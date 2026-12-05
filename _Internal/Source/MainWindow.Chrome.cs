@@ -13,19 +13,23 @@ public partial class MainWindow
 
     // Windows 11 DWM dark caption / rounded corners; Windows 10 uses native defaults.
     // Failure is cosmetic and never blocks app startup.
-    private void TryUseModernWindowChrome()
+    private void TryUseModernWindowChrome() => ApplyDarkChrome(_windowHandle);
+
+    // Secondary windows (companion, updates) get the same caption once their handle exists.
+    internal static void UseDarkChrome(System.Windows.Window window) =>
+        window.SourceInitialized += (_, _) =>
+            ApplyDarkChrome(new System.Windows.Interop.WindowInteropHelper(window).Handle);
+
+    private static void ApplyDarkChrome(IntPtr handle)
     {
-        if (_windowHandle == IntPtr.Zero || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        if (handle == IntPtr.Zero || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
             return;
         try
         {
             int dark = 1;
-            _ = DwmSetChromeAttribute(_windowHandle, DwmUseImmersiveDarkMode, ref dark, sizeof(int));
-            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
-            {
-                int corner = DwmCornerRound;
-                _ = DwmSetChromeAttribute(_windowHandle, DwmWindowCornerPreference, ref corner, sizeof(int));
-            }
+            _ = DwmSetChromeAttribute(handle, DwmUseImmersiveDarkMode, ref dark, sizeof(int));
+            int corner = DwmCornerRound;
+            _ = DwmSetChromeAttribute(handle, DwmWindowCornerPreference, ref corner, sizeof(int));
         }
         catch (DllNotFoundException) { }
         catch (EntryPointNotFoundException) { }

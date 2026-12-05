@@ -50,7 +50,7 @@ internal sealed class ResourceBenchmarkRecorder
             _cpuBaselines.Clear();
             _pendingWrite = Task.CompletedTask;
             File.WriteAllText(_summaryPath,
-                "utc,elapsedSeconds,reason,pressureMode,activeSite,windowPresented,privateMiB,residentSumMiB,webViewPrivateMiB,webViewResidentSumMiB,hostPrivateMiB,hostResidentMiB,webViewCpuCorePct,hostCpuCorePct,webViewProcesses,messenger,facebook,youtube,discord,zalo,browserLoaded,browserSleeping,browserHibernated,browserTotal,backgroundAudio,discordCallProtected,youtubePlaybackProtected,messengerAlerts,discordAlerts,zaloAlerts\r\n", Encoding.UTF8);
+                "utc,elapsedSeconds,reason,pressureMode,activeSite,windowPresented,privateMiB,residentSumMiB,webViewPrivateMiB,webViewResidentSumMiB,hostPrivateMiB,hostResidentMiB,webViewCpuCorePct,hostCpuCorePct,webViewProcesses,messenger,facebook,youtube,discord,zalo,browserLoaded,browserSleeping,browserHibernated,browserTotal,backgroundAudio,discordCallProtected,youtubePlaybackProtected,messengerAlerts,discordAlerts,zaloAlerts,unmeasuredProcesses\r\n", Encoding.UTF8);
             File.WriteAllText(_processPath,
                 "utc,pid,kind,privateMiB,residentMiB,cpuCorePct\r\n", Encoding.UTF8);
             File.WriteAllText(_eventPath, "utc,eventCategory\r\n", Encoding.UTF8);
@@ -91,19 +91,26 @@ internal sealed class ResourceBenchmarkRecorder
             alive.Add(Environment.ProcessId);
             double hostCpu = GetCpuCorePercent(Environment.ProcessId, snapshot.HostProcessorTimeTicks,
                 snapshot.CapturedTimestamp);
-            processesCsv.AppendLine(string.Join(",",
-                Csv(now), Environment.ProcessId.ToString(CultureInfo.InvariantCulture), "Host",
-                Num(snapshot.HostPrivateBytes / MiB), Num(snapshot.HostWorkingSetBytes / MiB), Num(hostCpu)));
+            if (snapshot.HostMeasured)
+            {
+                processesCsv.AppendLine(string.Join(",",
+                    Csv(now), Environment.ProcessId.ToString(CultureInfo.InvariantCulture), "Host",
+                    Num(snapshot.HostPrivateBytes / MiB), Num(snapshot.HostWorkingSetBytes / MiB), Num(hostCpu)));
+            }
             foreach (int stale in _cpuBaselines.Keys.Where(pid => !alive.Contains(pid)).ToArray())
                 _cpuBaselines.Remove(stale);
 
+            // A partial total would look like a saving, so incomplete samples leave totals blank.
+            bool complete = snapshot.IsComplete;
+            string Total(double value) => complete ? Num(value) : string.Empty;
             string summary = string.Join(",",
                 Csv(now), Num(elapsed), Csv(context.Reason), Csv(context.MemoryMode),
-                Csv(context.ActiveSite), Bool(context.WindowPresented), Num(snapshot.AppPrivateMiB),
-                Num(snapshot.AppWorkingSetMiB), Num((snapshot.AppPrivateBytes - snapshot.HostPrivateBytes) / MiB),
-                Num((snapshot.AppWorkingSetBytes - snapshot.HostWorkingSetBytes) / MiB),
-                Num(snapshot.HostPrivateBytes / MiB), Num(snapshot.HostWorkingSetBytes / MiB),
-                webCpuKnown ? Num(webCpu) : string.Empty, Num(hostCpu),
+                Csv(context.ActiveSite), Bool(context.WindowPresented), Total(snapshot.AppPrivateMiB),
+                Total(snapshot.AppWorkingSetMiB), Total((snapshot.AppPrivateBytes - snapshot.HostPrivateBytes) / MiB),
+                Total((snapshot.AppWorkingSetBytes - snapshot.HostWorkingSetBytes) / MiB),
+                snapshot.HostMeasured ? Num(snapshot.HostPrivateBytes / MiB) : string.Empty,
+                snapshot.HostMeasured ? Num(snapshot.HostWorkingSetBytes / MiB) : string.Empty,
+                webCpuKnown && complete ? Num(webCpu) : string.Empty, Num(hostCpu),
                 snapshot.WebViewProcessCount.ToString(CultureInfo.InvariantCulture),
                 Csv(context.Messenger), Csv(context.Facebook), Csv(context.YouTube),
                 Csv(context.Discord), Csv(context.Zalo),
@@ -113,7 +120,8 @@ internal sealed class ResourceBenchmarkRecorder
                 context.BrowserTotal.ToString(CultureInfo.InvariantCulture),
                 Bool(context.BackgroundAudioEnabled), Bool(context.DiscordCallProtected),
                 Bool(context.YouTubePlaybackProtected), Bool(context.MessengerAlerts),
-                Bool(context.DiscordAlerts), Bool(context.ZaloAlerts)) + "\r\n";
+                Bool(context.DiscordAlerts), Bool(context.ZaloAlerts),
+                snapshot.UnmeasuredProcessCount.ToString(CultureInfo.InvariantCulture)) + "\r\n";
             QueueWrite(_summaryPath, summary, _processPath, processesCsv.ToString());
             return now - _startedUtc >= Duration;
         }
@@ -152,7 +160,7 @@ internal sealed class ResourceBenchmarkRecorder
 
     private double GetCpuCorePercent(int pid, long ticks, long capturedTimestamp)
     {
-        if (ticks <= 0 || capturedTimestamp <= 0)
+        if (ticks <= 0 || capturedTimestamp <= 0) // -1 means the CPU time was unreadable.
             return double.NaN;
         if (!_cpuBaselines.TryGetValue(pid, out var old))
         {

@@ -16,11 +16,12 @@
 <Style x:Key="DropdownButtonStyle" TargetType="Button">
     <Setter Property="Foreground" Value="{StaticResource ShellTextBrush}"/>
     <Setter Property="Background" Value="{StaticResource ShellElevatedBrush}"/>
-    <Setter Property="BorderBrush" Value="#424961"/>
+    <Setter Property="BorderBrush" Value="{StaticResource ShellLineBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="FontSize" Value="12.5"/>
-    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource ShellFocusVisual}"/>
+    <Setter Property="FontSize" Value="{StaticResource TextBodySize}"/>
+    <Setter Property="FontWeight" Value="Normal"/>
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="Template">
@@ -36,10 +37,10 @@
                 <ControlTemplate.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
                         <Setter TargetName="Root" Property="Background" Value="{StaticResource ShellHoverBrush}"/>
-                        <Setter TargetName="Root" Property="BorderBrush" Value="#8275B1"/>
+                        <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource ShellLineStrongBrush}"/>
                     </Trigger>
                     <Trigger Property="IsPressed" Value="True">
-                        <Setter TargetName="Root" Property="Background" Value="#263A35"/>
+                        <Setter TargetName="Root" Property="Background" Value="{StaticResource ShellAccentSoftBrush}"/>
                         <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource ShellAccentBrush}"/>
                     </Trigger>
                 </ControlTemplate.Triggers>
@@ -49,8 +50,9 @@
 </Style>
 <Style x:Key="PanelActionButtonStyle" TargetType="Button">
     <Setter Property="Foreground" Value="{StaticResource ShellTextBrush}"/>
-    <Setter Property="Background" Value="#202A2C"/>
-    <Setter Property="BorderBrush" Value="#405351"/>
+    <Setter Property="Background" Value="{StaticResource ShellElevatedBrush}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource ShellLineBrush}"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource ShellFocusVisual}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Padding" Value="12,7"/>
     <Setter Property="Cursor" Value="Hand"/>
@@ -68,11 +70,11 @@
                 </Border>
                 <ControlTemplate.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter TargetName="Root" Property="Background" Value="#293B37"/>
-                        <Setter TargetName="Root" Property="BorderBrush" Value="#8275B1"/>
+                        <Setter TargetName="Root" Property="Background" Value="{StaticResource ShellHoverBrush}"/>
+                        <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource ShellLineStrongBrush}"/>
                     </Trigger>
                     <Trigger Property="IsPressed" Value="True">
-                        <Setter TargetName="Root" Property="Background" Value="#344841"/>
+                        <Setter TargetName="Root" Property="Background" Value="{StaticResource ShellAccentSoftBrush}"/>
                     </Trigger>
                     <Trigger Property="IsEnabled" Value="False">
                         <Setter Property="Opacity" Value="0.45"/>
@@ -85,10 +87,10 @@
 <Style x:Key="DarkContextMenuStyle" TargetType="ContextMenu">
     <Setter Property="Background" Value="{StaticResource ShellSurfaceBrush}"/>
     <Setter Property="Foreground" Value="{StaticResource ShellTextBrush}"/>
-    <Setter Property="BorderBrush" Value="#4D526D"/>
+    <Setter Property="BorderBrush" Value="{StaticResource ShellLineStrongBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="Padding" Value="5"/>
-    <Setter Property="MinWidth" Value="216"/>
+    <Setter Property="Padding" Value="4"/>
+    <Setter Property="MinWidth" Value="208"/>
     <Setter Property="HasDropShadow" Value="True"/>
     <Setter Property="Template">
         <Setter.Value>
@@ -96,7 +98,7 @@
                 <Border Background="{TemplateBinding Background}"
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="10"
+                        CornerRadius="{StaticResource RadiusControl}"
                         Padding="{TemplateBinding Padding}"
                         SnapsToDevicePixels="True">
                     <ScrollViewer CanContentScroll="True"
@@ -123,25 +125,25 @@
 <Style x:Key="DarkMenuItemStyle" TargetType="MenuItem">
     <Setter Property="Foreground" Value="{StaticResource ShellTextBrush}"/>
     <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Height" Value="34"/>
-    <Setter Property="MinWidth" Value="206"/>
-    <Setter Property="Padding" Value="10,3"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="MinWidth" Value="198"/>
+    <Setter Property="Padding" Value="8,3"/>
     <Setter Property="Margin" Value="0"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
-    <Setter Property="FontSize" Value="12.5"/>
-    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="FontSize" Value="{StaticResource TextBodySize}"/>
+    <Setter Property="FontWeight" Value="Normal"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template">
         <Setter.Value>
             <ControlTemplate TargetType="MenuItem">
-                <Border x:Name="ItemRoot" Background="{TemplateBinding Background}" CornerRadius="8">
-                    <Grid MinWidth="202">
-                        <ContentPresenter Margin="24,0,24,0"
+                <Border x:Name="ItemRoot" Background="{TemplateBinding Background}" CornerRadius="{StaticResource RadiusSmall}">
+                    <Grid MinWidth="196">
+                        <ContentPresenter Margin="12,0,28,0"
                                           VerticalAlignment="Center"
                                           ContentSource="Header"
                                           RecognizesAccessKey="True"/>
                         <TextBlock x:Name="CheckGlyph" Text="✓"
-                                   Foreground="#B8A9FF" FontSize="15"
+                                   Foreground="{StaticResource ShellAccentBrush}" FontSize="13"
                                    VerticalAlignment="Center" HorizontalAlignment="Right"
                                    Margin="0,0,10,0" Visibility="Collapsed"/>
                     </Grid>
@@ -152,17 +154,49 @@
                     </Trigger>
                     <Trigger Property="IsChecked" Value="True">
                         <Setter TargetName="CheckGlyph" Property="Visibility" Value="Visible"/>
-                        <Setter TargetName="ItemRoot" Property="Background" Value="#383054"/>
+                        <Setter TargetName="ItemRoot" Property="Background" Value="{StaticResource ShellAccentSoftBrush}"/>
                     </Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
                 </ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value>
+    </Setter>
+</Style>
+<!-- Cut, copy and paste for the address bar, in the app's own menu look. -->
+<ContextMenu x:Key="BrowserTextMenu" x:Shared="False" Style="{StaticResource DarkContextMenuStyle}">
+    <MenuItem Header="Cut" Command="ApplicationCommands.Cut" Style="{StaticResource DarkMenuItemStyle}"/>
+    <MenuItem Header="Copy" Command="ApplicationCommands.Copy" Style="{StaticResource DarkMenuItemStyle}"/>
+    <MenuItem Header="Paste" Command="ApplicationCommands.Paste" Style="{StaticResource DarkMenuItemStyle}"/>
+    <MenuItem Header="Select all" Command="ApplicationCommands.SelectAll" Style="{StaticResource DarkMenuItemStyle}"/>
+</ContextMenu>
+<Style x:Key="ShellProgressBarStyle" TargetType="ProgressBar">
+    <Setter Property="Height" Value="2"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Foreground" Value="{StaticResource ShellAccentBrush}"/>
+    <Setter Property="Background" Value="{StaticResource ShellLineBrush}"/>
+</Style>
+<Style x:Key="HealthNameStyle" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource ShellTextBrush}"/>
+    <Setter Property="FontSize" Value="{StaticResource TextBodySize}"/>
+</Style>
+<Style x:Key="HealthValueStyle" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource ShellMutedBrush}"/>
+    <Setter Property="FontSize" Value="{StaticResource TextBodySize}"/>
+</Style>
+<!-- WPF menus take their separator style from this key. -->
+<Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+    <Setter Property="Template">
+        <Setter.Value>
+            <ControlTemplate TargetType="Separator">
+                <Rectangle Height="1" Margin="8,4" Fill="{StaticResource ShellLineBrush}"/>
             </ControlTemplate>
         </Setter.Value>
     </Setter>
 </Style>
 <Style TargetType="ToolTip">
     <Setter Property="Foreground" Value="{StaticResource ShellTextBrush}"/>
-    <Setter Property="Background" Value="#20253A"/>
-    <Setter Property="BorderBrush" Value="#45445D"/>
+    <Setter Property="Background" Value="{StaticResource ShellElevatedBrush}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource ShellLineStrongBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Padding" Value="8,5"/>
     <Setter Property="FontSize" Value="11.5"/>
@@ -172,7 +206,7 @@
                 <Border Background="{TemplateBinding Background}"
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="9" Padding="{TemplateBinding Padding}">
+                        CornerRadius="{StaticResource RadiusSmall}" Padding="{TemplateBinding Padding}">
                     <ContentPresenter ContentSource="Content"/>
                 </Border>
             </ControlTemplate>
@@ -181,13 +215,14 @@
 </Style>
 <Style x:Key="UtilityIconButtonStyle" TargetType="Button">
     <Setter Property="Foreground" Value="{StaticResource ShellMutedBrush}"/>
-    <Setter Property="Background" Value="#20253A"/>
-    <Setter Property="BorderBrush" Value="#424961"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Width" Value="34"/>
     <Setter Property="Height" Value="34"/>
     <Setter Property="Margin" Value="0,0,8,0"/>
     <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource ShellFocusVisual}"/>
     <Setter Property="HorizontalContentAlignment" Value="Center"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="Template">
@@ -197,20 +232,20 @@
                         Background="{TemplateBinding Background}"
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="10">
+                        CornerRadius="{StaticResource RadiusControl}">
                     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <ControlTemplate.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
                         <Setter TargetName="Root" Property="Background" Value="{StaticResource ShellHoverBrush}"/>
-                        <Setter TargetName="Root" Property="BorderBrush" Value="#8275B1"/>
-                        <Setter Property="Foreground" Value="White"/>
+                        <Setter Property="Foreground" Value="{StaticResource ShellTextBrush}"/>
                     </Trigger>
                     <Trigger Property="Tag" Value="Active">
-                        <Setter TargetName="Root" Property="Background" Value="#3D345D"/>
-                        <Setter TargetName="Root" Property="BorderBrush" Value="#B8A9FF"/>
-                        <Setter Property="Foreground" Value="White"/>
+                        <Setter TargetName="Root" Property="Background" Value="{StaticResource ShellAccentSoftBrush}"/>
+                        <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource ShellAccentOutlineBrush}"/>
+                        <Setter Property="Foreground" Value="{StaticResource ShellTextBrush}"/>
                     </Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
                 </ControlTemplate.Triggers>
             </ControlTemplate>
         </Setter.Value>
@@ -218,8 +253,9 @@
 </Style>
 <Style x:Key="ToolbarToggleButtonStyle" TargetType="Button">
     <Setter Property="Foreground" Value="{StaticResource ShellMutedBrush}"/>
-    <Setter Property="Background" Value="#1B2034"/>
-    <Setter Property="BorderBrush" Value="#424961"/>
+    <Setter Property="Background" Value="{StaticResource ShellSurfaceBrush}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource ShellLineBrush}"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource ShellFocusVisual}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FontSize" Value="12"/>
@@ -239,8 +275,8 @@
                 <ControlTemplate.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
                         <Setter TargetName="Root" Property="Background" Value="{StaticResource ShellHoverBrush}"/>
-                        <Setter TargetName="Root" Property="BorderBrush" Value="#8275B1"/>
-                        <Setter Property="Foreground" Value="White"/>
+                        <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource ShellLineStrongBrush}"/>
+                        <Setter Property="Foreground" Value="{StaticResource ShellTextBrush}"/>
                     </Trigger>
                 </ControlTemplate.Triggers>
             </ControlTemplate>
@@ -260,14 +296,14 @@
                     <Border x:Name="Box"
                             Width="17" Height="17"
                             CornerRadius="5"
-                            Background="#182225"
-                            BorderBrush="#60746D"
+                            Background="{StaticResource ShellElevatedBrush}"
+                            BorderBrush="{StaticResource ShellLineStrongBrush}"
                             BorderThickness="1"
                             VerticalAlignment="Center">
                         <Path x:Name="Tick"
                               Visibility="Collapsed"
                               Data="M 3 8 L 7 12 L 14 4"
-                              Stroke="White"
+                              Stroke="{StaticResource ShellOnAccentBrush}"
                               StrokeThickness="2"
                               StrokeStartLineCap="Round"
                               StrokeEndLineCap="Round"/>
@@ -276,13 +312,13 @@
                 </StackPanel>
                 <ControlTemplate.Triggers>
                     <Trigger Property="IsChecked" Value="True">
-                        <Setter TargetName="Box" Property="Background" Value="#498675"/>
-                        <Setter TargetName="Box" Property="BorderBrush" Value="#B8A9FF"/>
+                        <Setter TargetName="Box" Property="Background" Value="{StaticResource ShellAccentBrush}"/>
+                        <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource ShellAccentBrush}"/>
                         <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
-                        <Setter Property="Foreground" Value="White"/>
+                        <Setter Property="Foreground" Value="{StaticResource ShellTextBrush}"/>
                     </Trigger>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter TargetName="Box" Property="BorderBrush" Value="#B8A9FF"/>
+                        <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource ShellAccentBrush}"/>
                     </Trigger>
                 </ControlTemplate.Triggers>
             </ControlTemplate>

@@ -6,7 +6,10 @@ namespace WorkChatMini;
 internal static class AppRuntime
 {
     internal static bool IsSelfTest { get; private set; }
-    internal static bool IsStressSelfTest { get; private set; }
+    // quick | full | benchmark | capture. "stress" is the name older installed runners use for the full run.
+    internal static string SelfTestMode { get; private set; } = "quick";
+    internal static IReadOnlyList<string> SelfTestCaseFilter { get; private set; } = Array.Empty<string>();
+    internal static int? SelfTestShuffleSeed { get; private set; }
     internal static string DataDirectory { get; private set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "WorkChatMini");
@@ -35,14 +38,22 @@ internal static class AppRuntime
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .FirstOrDefault(attribute => attribute.Key == "WorkChatUpdatePublicKey")?.Value?.Trim() ?? string.Empty;
 
+    private static string ArgumentAfter(string[] args, string name)
+    {
+        int index = Array.FindIndex(args, a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
+        return index >= 0 && index + 1 < args.Length ? args[index + 1] : string.Empty;
+    }
+
     internal static void Configure(string[] args)
     {
         IsSelfTest = args.Any(a => string.Equals(a, "--selftest", StringComparison.OrdinalIgnoreCase));
-        IsStressSelfTest = IsSelfTest && args.Any(a => string.Equals(a, "stress", StringComparison.OrdinalIgnoreCase) ||
-                                                      string.Equals(a, "--stress", StringComparison.OrdinalIgnoreCase));
-
         if (IsSelfTest)
         {
+            string mode = ArgumentAfter(args, "--selftest").ToLowerInvariant();
+            SelfTestMode = mode is "full" or "benchmark" or "stress" or "capture" ? mode : "quick";
+            SelfTestCaseFilter = ArgumentAfter(args, "--case")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            SelfTestShuffleSeed = int.TryParse(ArgumentAfter(args, "--shuffle"), out int seed) && seed != 0 ? seed : null;
             DataDirectory = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "WorkChatMini-SelfTest");

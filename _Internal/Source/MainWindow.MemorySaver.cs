@@ -98,7 +98,7 @@ public partial class MainWindow
             if (_hibernatedSites.Contains(site) || !IsSiteInitialized(site))
                 continue;
 
-            if (IsForegroundSite(site))
+            if (IsForegroundSite(site) || HasActiveDownload(site))
                 continue;
 
             // Voice calls are real-time activity even while the user switches to Messenger,
@@ -201,7 +201,7 @@ public partial class MainWindow
         const MiniSite site = MiniSite.YouTube;
         if (!IsSiteInitialized(site) || _hibernatedSites.Contains(site))
             return;
-        if (IsYouTubePlaybackProtectionActive())
+        if (IsYouTubePlaybackProtectionActive() || HasActiveDownload(site))
             return;
 
         bool activeVisible = IsForegroundSite(site);
@@ -306,7 +306,7 @@ public partial class MainWindow
 
                 bool foreground = IsForegroundSite(site);
                 bool realtimeCall = site == MiniSite.Discord && IsDiscordCallProtectionActive();
-                CoreWebView2MemoryUsageTargetLevel desired = foreground || realtimeCall
+                CoreWebView2MemoryUsageTargetLevel desired = foreground || realtimeCall || HasActiveDownload(core)
                     ? CoreWebView2MemoryUsageTargetLevel.Normal
                     : CoreWebView2MemoryUsageTargetLevel.Low;
 
@@ -352,41 +352,57 @@ public partial class MainWindow
             $"Adaptive thresholds | physicalGiB={(total > 0 ? total / (double)gib : 0):0.0} | appElevatedEnterMiB={_memoryPressureEnterBytes / mib} | appElevatedExitMiB={_memoryPressureExitBytes / mib} | systemElevatedEnterMiB={_systemElevatedMemoryEnterBytes / mib} | systemElevatedExitMiB={_systemElevatedMemoryExitBytes / mib} | systemCriticalEnterMiB={_systemLowMemoryEnterBytes / mib} | systemCriticalExitMiB={_systemLowMemoryExitBytes / mib}");
     }
 
+    private const double AppPressureMaxFreePercent = 35.0;
+
+    // Windows' own free memory is always authoritative. App-private bytes from an incomplete
+    // sample are a lower bound: they may raise the level, but missing data never lowers it.
+    private MemoryPressureLevel EvaluateMemoryPressure(
+        MemoryPressureLevel previous, ResourceSnapshot snapshot,
+        out bool appPressureRelevant, out bool systemElevatedEnter, out bool systemCriticalEnter)
+    {
+        bool appElevatedEnter = snapshot.AppPrivateBytes >= _memoryPressureEnterBytes;
+        bool appElevatedExit = snapshot.IsComplete && snapshot.AppPrivateBytes <= _memoryPressureExitBytes;
+        bool systemKnown = snapshot.SystemAvailableBytes > 0;
+        bool appCanMatter = !systemKnown || snapshot.SystemAvailablePercent <= AppPressureMaxFreePercent;
+        systemElevatedEnter = systemKnown && snapshot.SystemAvailableBytes <= _systemElevatedMemoryEnterBytes;
+        bool systemElevatedExit = !systemKnown || snapshot.SystemAvailableBytes >= _systemElevatedMemoryExitBytes;
+        systemCriticalEnter = systemKnown && snapshot.SystemAvailableBytes <= _systemLowMemoryEnterBytes;
+        bool systemCriticalExit = !systemKnown || snapshot.SystemAvailableBytes >= _systemLowMemoryExitBytes;
+
+        // App memory is only an Elevated signal when system headroom is no longer generous.
+        // This specifically avoids the v2.19 failure mode where ~2 GB of valid WebView state kept
+        // Resource Saver in emergency behavior for hours despite 5-6 GB of free physical RAM.
+        bool relevant = appElevatedEnter && appCanMatter;
+        appPressureRelevant = relevant;
+        bool appUnknown = !snapshot.IsComplete && appCanMatter;
+
+        return previous switch
+        {
+            MemoryPressureLevel.Critical when !systemCriticalExit => MemoryPressureLevel.Critical,
+            MemoryPressureLevel.Critical => (!appElevatedExit || !systemElevatedExit) ? MemoryPressureLevel.Elevated : MemoryPressureLevel.Normal,
+            MemoryPressureLevel.Elevated when systemCriticalEnter => MemoryPressureLevel.Critical,
+            MemoryPressureLevel.Elevated when systemElevatedExit && !appUnknown && (appElevatedExit || !relevant) => MemoryPressureLevel.Normal,
+            MemoryPressureLevel.Elevated => MemoryPressureLevel.Elevated,
+            _ when systemCriticalEnter => MemoryPressureLevel.Critical,
+            _ when relevant || systemElevatedEnter => MemoryPressureLevel.Elevated,
+            _ => MemoryPressureLevel.Normal
+        };
+    }
+
+    private static bool HasPressureSignal(ResourceSnapshot snapshot) =>
+        snapshot.AppPrivateBytes > 0 || snapshot.SystemAvailableBytes > 0;
+
     private bool UpdateMemoryPressureState(ResourceSnapshot snapshot, string reason)
     {
-        if (snapshot.AppPrivateBytes <= 0)
+        if (!HasPressureSignal(snapshot))
             return false;
 
         _lastResourceSnapshot = snapshot;
         CaptureResourceBenchmarkSample(snapshot, reason);
         _lastMeasuredResourceBytes = snapshot.AppPrivateBytes;
         MemoryPressureLevel previous = _memoryPressureLevel;
-
-        bool appElevatedEnter = snapshot.AppPrivateBytes >= _memoryPressureEnterBytes;
-        bool appElevatedExit = snapshot.AppPrivateBytes <= _memoryPressureExitBytes;
-        bool systemKnown = snapshot.SystemAvailableBytes > 0;
-        bool systemElevatedEnter = systemKnown && snapshot.SystemAvailableBytes <= _systemElevatedMemoryEnterBytes;
-        bool systemElevatedExit = !systemKnown || snapshot.SystemAvailableBytes >= _systemElevatedMemoryExitBytes;
-        bool systemCriticalEnter = systemKnown && snapshot.SystemAvailableBytes <= _systemLowMemoryEnterBytes;
-        bool systemCriticalExit = !systemKnown || snapshot.SystemAvailableBytes >= _systemLowMemoryExitBytes;
-
-        // App memory is only an Elevated signal when system headroom is no longer generous.
-        // This specifically avoids the v2.19 failure mode where ~2 GB of valid WebView state kept
-        // Resource Saver in emergency behavior for hours despite 5-6 GB of free physical RAM.
-        bool appPressureRelevant = appElevatedEnter &&
-            (!systemKnown || snapshot.SystemAvailablePercent <= 35.0);
-
-        _memoryPressureLevel = previous switch
-        {
-            MemoryPressureLevel.Critical when !systemCriticalExit => MemoryPressureLevel.Critical,
-            MemoryPressureLevel.Critical => (!appElevatedExit || !systemElevatedExit) ? MemoryPressureLevel.Elevated : MemoryPressureLevel.Normal,
-            MemoryPressureLevel.Elevated when systemCriticalEnter => MemoryPressureLevel.Critical,
-            MemoryPressureLevel.Elevated when systemElevatedExit && (appElevatedExit || !appPressureRelevant) => MemoryPressureLevel.Normal,
-            MemoryPressureLevel.Elevated => MemoryPressureLevel.Elevated,
-            _ when systemCriticalEnter => MemoryPressureLevel.Critical,
-            _ when appPressureRelevant || systemElevatedEnter => MemoryPressureLevel.Elevated,
-            _ => MemoryPressureLevel.Normal
-        };
+        _memoryPressureLevel = EvaluateMemoryPressure(previous, snapshot,
+            out bool appPressureRelevant, out bool systemElevatedEnter, out bool systemCriticalEnter);
 
         bool changed = previous != _memoryPressureLevel;
         if (changed)
@@ -405,20 +421,20 @@ public partial class MainWindow
             string pressureReason = systemCriticalEnter ? "system-critical" : appPressureRelevant && systemElevatedEnter ? "app+system" : appPressureRelevant ? "app" : systemElevatedEnter ? "system" : "recovered";
             AppLogger.Warn(
                 "RESOURCE",
-                $"Memory mode changed | from={previous} | to={_memoryPressureLevel} | reason={pressureReason} | privateMemoryMiB={snapshot.AppPrivateMiB:0} | systemFreeGiB={snapshot.SystemAvailableGiB:0.00} | systemFreePct={snapshot.SystemAvailablePercent:0.0} | processes={snapshot.WebViewProcessCount} | breakdown={snapshot.ProcessBreakdownText()} | sweepSeconds={_memorySaverTimer.Interval.TotalSeconds:0}");
+                $"Memory mode changed | from={previous} | to={_memoryPressureLevel} | reason={pressureReason} | privateMemoryMiB={snapshot.AppPrivateMiB:0} | unmeasured={snapshot.UnmeasuredProcessCount} | systemFreeGiB={snapshot.SystemAvailableGiB:0.00} | systemFreePct={snapshot.SystemAvailablePercent:0.0} | processes={snapshot.WebViewProcessCount} | breakdown={snapshot.ProcessBreakdownText()} | sweepSeconds={_memorySaverTimer.Interval.TotalSeconds:0}");
             _lastResourceLogAt = now;
         }
         else if (now - _lastResourceLogAt >= ResourceLogInterval)
         {
             AppLogger.Info(
                 "RESOURCE",
-                $"Memory sample | privateMemoryMiB={snapshot.AppPrivateMiB:0} | systemFreeGiB={snapshot.SystemAvailableGiB:0.00} | systemFreePct={snapshot.SystemAvailablePercent:0.0} | memoryMode={_memoryPressureLevel} | processes={snapshot.WebViewProcessCount} | breakdown={snapshot.ProcessBreakdownText()}");
+                $"Memory sample | privateMemoryMiB={snapshot.AppPrivateMiB:0} | unmeasured={snapshot.UnmeasuredProcessCount} | fallback={snapshot.FallbackProcessCount} | systemFreeGiB={snapshot.SystemAvailableGiB:0.00} | systemFreePct={snapshot.SystemAvailablePercent:0.0} | memoryMode={_memoryPressureLevel} | processes={snapshot.WebViewProcessCount} | breakdown={snapshot.ProcessBreakdownText()}");
             _lastResourceLogAt = now;
         }
 
         RecordPerformanceEvent(
             "MEM",
-            $"appMiB={snapshot.AppPrivateMiB:0}; freeGiB={snapshot.SystemAvailableGiB:0.0}; mode={_memoryPressureLevel}; processes={snapshot.WebViewProcessCount}");
+            $"appMiB={snapshot.AppPrivateMiB:0}; unmeasured={snapshot.UnmeasuredProcessCount}; freeGiB={snapshot.SystemAvailableGiB:0.0}; mode={_memoryPressureLevel}; processes={snapshot.WebViewProcessCount}");
         UpdateResourceHealthText();
         return changed;
     }
@@ -439,13 +455,13 @@ public partial class MainWindow
 
             ResourceSnapshot snapshot = await CaptureResourceSnapshotOffUiAsync();
             AnalyzeProcessCpu(snapshot);
-            if (snapshot.AppPrivateBytes <= 0 || epoch != _resourceSnapshotEpoch)
+            if (!HasPressureSignal(snapshot) || epoch != _resourceSnapshotEpoch)
                 return;
 
             bool pressureChanged = UpdateMemoryPressureState(snapshot, $"checkpoint-{reason}");
             AppLogger.Info(
                 "RESOURCE",
-                $"Memory checkpoint | reason={reason} | privateMemoryMiB={snapshot.AppPrivateMiB:0} | systemFreeGiB={snapshot.SystemAvailableGiB:0.00} | processes={snapshot.WebViewProcessCount} | memoryMode={_memoryPressureLevel} | breakdown={snapshot.ProcessBreakdownText()}");
+                $"Memory checkpoint | reason={reason} | privateMemoryMiB={snapshot.AppPrivateMiB:0} | unmeasured={snapshot.UnmeasuredProcessCount} | systemFreeGiB={snapshot.SystemAvailableGiB:0.00} | processes={snapshot.WebViewProcessCount} | memoryMode={_memoryPressureLevel} | breakdown={snapshot.ProcessBreakdownText()}");
 
             if (pressureChanged && _memoryPressureLevel != MemoryPressureLevel.Normal && !_memorySaverSweepInProgress)
                 _ = RunImmediatePressureSweepAsync();
@@ -508,7 +524,10 @@ public partial class MainWindow
         int pinnedTabs = _browserTabs.Count(tab => tab.Pinned && !tab.Closing);
 
         string recording = _resourceBenchmark.IsActive ? " · recording" : string.Empty;
-        HealthResourceText.Text = $"Memory: private {snapshot.AppPrivateMiB:0} MB · resident sum {snapshot.AppWorkingSetMiB:0} MB · {mode}{recording}{systemFree}{warm} · WV {snapshot.WebViewProcessCount} · web tabs {BrowserLoadedTabCount}/{_browserTabs.Count} · pinned {pinnedTabs} · active {active} · sleeping {sleeping} · hibernated {hibernated} · not loaded {notLoaded}";
+        string privateText = snapshot.IsComplete
+            ? $"private {snapshot.AppPrivateMiB:0} MB"
+            : $"private at least {snapshot.AppPrivateMiB:0} MB ({snapshot.UnmeasuredProcessCount} processes not measured)";
+        HealthResourceText.Text = $"Memory: {privateText} · resident sum {snapshot.AppWorkingSetMiB:0} MB · {mode}{recording}{systemFree}{warm} · WV {snapshot.WebViewProcessCount} · web tabs {BrowserLoadedTabCount}/{_browserTabs.Count} · pinned {pinnedTabs} · active {active} · sleeping {sleeping} · hibernated {hibernated} · not loaded {notLoaded}";
         HealthResourceText.Foreground = _memoryPressureLevel switch
         {
             MemoryPressureLevel.Critical => ResourceCriticalBrush,
@@ -601,6 +620,12 @@ public partial class MainWindow
 
             if (_isExiting || GetWebView(site).IsVisible)
                 return true;
+            if (HasActiveDownload(site))
+            {
+                _sleepingSites.Remove(site);
+                UpdateToolbarState();
+                return true;
+            }
 
             bool suspendedAgain = await core.TrySuspendAsync();
             if (suspendedAgain)
@@ -631,7 +656,7 @@ public partial class MainWindow
     private void HibernateFacebook(string reason = "idle-timeout")
     {
         const MiniSite site = MiniSite.Facebook;
-        if (!IsSiteInitialized(site) || _hibernatedSites.Contains(site))
+        if (!IsSiteInitialized(site) || _hibernatedSites.Contains(site) || HasActiveDownload(site))
             return;
 
         try

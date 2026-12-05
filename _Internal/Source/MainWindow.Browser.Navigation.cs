@@ -71,18 +71,14 @@ public partial class MainWindow
     {
         BrowserReopenClosedTabMenuItem.IsEnabled =
             _recentlyClosedBrowserTabs.Count > 0 && _browserTabs.Count < MaxBrowserTabs;
+        BrowserForwardMenuItem.IsEnabled = BrowserForwardButton.IsEnabled;
+        BrowserReloadMenuItem.IsEnabled = BrowserReloadButton.IsEnabled;
+        RefreshShortcutMenu();
         OpenButtonMenu(BrowserQuickButton);
     }
 
     private async void BrowserReopenClosedTabMenuItem_Click(object sender, RoutedEventArgs e) =>
         await RunBrowserUiActionAsync(ReopenLastClosedBrowserTabAsync, "reopen-closed-tab");
-
-    private async void BrowserQuickLink_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement item || item.Tag is not string url)
-            return;
-        await RunBrowserUiActionAsync(() => NavigateActiveBrowserTabAsync(url), "quick-link");
-    }
 
     private async void BrowserNewTabQuickLink_Click(object sender, RoutedEventArgs e)
     {

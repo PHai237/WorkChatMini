@@ -1,6 +1,10 @@
 ﻿# Publishes this checked source to the EXISTING public WorkChatMini repository.
 # Does not build locally, alter the installed WorkChat app, or touch Story data.
-param([Parameter(Mandatory=$true)][string]$SourceRoot)
+param(
+    [Parameter(Mandatory=$true)][string]$SourceRoot,
+    # Offline dry run: print the publish inventory and stop before any network use.
+    [switch]$InventoryOnly
+)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 # This BAT runs in an interactive terminal. Never launch Git/gh's `less`
@@ -12,16 +16,12 @@ $root = [IO.Path]::GetFullPath($SourceRoot)
 $repository = 'PHai237/WorkChatMini'
 $version = (Get-Content -LiteralPath (Join-Path $root '_Internal/VERSION.txt') -Raw).Trim()
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Release version must be x.y.z without a preview suffix.' }
-foreach ($name in @('gh','git')) {
-    if (-not (Get-Command $name -ErrorAction SilentlyContinue)) { throw "Missing $name. Install Git and GitHub CLI first." }
-}
-& gh auth status
-if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI login missing: run gh auth login first.' }
+. (Join-Path $PSScriptRoot 'ReleaseGate.Common.ps1')
 if (-not (Test-Path -LiteralPath (Join-Path $root '.github/workflows/release-windows.yml') -PathType Leaf)) {
     throw 'Run PUSH.bat only from the extracted WorkChat.zip source root.'
 }
 # Explicit allowlist. Never publish local .git or user data, even if placed in this folder.
-$allowedRoots = @('.github','_Internal','docs','.gitattributes','.gitignore','AGENTS.md',
+$allowedRoots = @('.github','_Internal','docs','.gitattributes','.gitignore','AGENTS.md','CLAUDE.md',
                   'README.md','BUILD.bat','AUTO-TEST.bat','SOURCE-CHECK.bat','PUSH.bat',
                   'RESOURCE-BENCHMARK.md','RESOURCE-REPORT.bat')
 # Root metadata must be present, rather than silently disappearing at publish.
@@ -31,15 +31,20 @@ foreach ($name in $requiredMetadata) {
         throw "Required publish metadata missing from source: $name"
     }
 }
-$unexpected = @(Get-ChildItem -LiteralPath $root -Force | Where-Object { $_.Name -notin $allowedRoots })
+# A local .git is tolerated so a working copy can publish; it is never in the inventory.
+$unexpected = @(Get-ChildItem -LiteralPath $root -Force | Where-Object { $_.Name -ne '.git' -and $_.Name -notin $allowedRoots })
 if ($unexpected.Count -gt 0) { throw ('Unexpected files at source root: ' + (($unexpected | ForEach-Object Name) -join ', ')) }
 $allowedExts = @('.cs','.xaml','.csproj','.md','.ps1','.bat','.txt','.json','.yml','.yaml','.ico','.png','.iss','.manifest')
 # .NET may return an empty Extension for dotfiles. Explicitly admit only
 # the two known root dotfiles, rather than allowing arbitrary dotfiles.
 $allowedRootDotfiles = @((Join-Path $root '.gitattributes'), (Join-Path $root '.gitignore'))
+# The one MSBuild file admitted by exact path (.props is otherwise not published).
+$allowedExactFiles = $allowedRootDotfiles + (Join-Path $root '_Internal\Source\Directory.Build.props')
+$reportsDir = (Join-Path $root '_Internal\Reports') + '\'
 $files = @(Get-ChildItem -LiteralPath $root -File -Force -Recurse | Where-Object {
-    $_.FullName -notmatch '[\\/](bin|obj|Build|Releases|Logs|CrashReports)[\\/]' -and
-    ($_.Extension -in $allowedExts -or $_.FullName -in $allowedRootDotfiles) -and
+    $_.FullName -notmatch '[\\/](\.git|bin|obj|Build|Releases|Logs|CrashReports)[\\/]' -and
+    -not $_.FullName.StartsWith($reportsDir, [StringComparison]::OrdinalIgnoreCase) -and
+    ($_.Extension -in $allowedExts -or $_.FullName -in $allowedExactFiles) -and
     $_.Name -notin @('desktop.ini','Thumbs.db')
 })
 if ($files.Count -lt 120) { throw 'Source package looks incomplete. Publishing stopped.' }
@@ -48,6 +53,29 @@ foreach ($name in $requiredMetadata) {
     if ($inventoryPaths -notcontains (Join-Path $root $name)) {
         throw "Required publish metadata excluded from source inventory: $name"
     }
+}
+# Scan the whole tree (not only the filtered inventory) before anything leaves
+# this PC: the preflight branch is as public as main.
+$rootPrefix = $root.TrimEnd([char]92, [char]47).Length
+$private = @(Get-ChildItem -LiteralPath $root -File -Force -Recurse | ForEach-Object {
+    $_.FullName.Substring($rootPrefix).TrimStart([char]92, [char]47)
+} | Where-Object { $_ -notmatch '^\.git[\\/]' -and (Test-WorkChatPrivatePath $_) })
+if ($private.Count -gt 0) { throw ('Private audit files must stay outside the source tree: ' + ($private -join ', ')) }
+$retiredPaths = Read-WorkChatRetiredPaths -SourceRoot $root
+if ($InventoryOnly) {
+    $files | ForEach-Object { $_.FullName.Substring($rootPrefix).TrimStart([char]92, [char]47).Replace([char]92, [char]47) } | Sort-Object
+    return
+}
+$sourceHead = Assert-WorkChatPublishCheckpoint -SourceRoot $root -Inventory $inventoryPaths
+Write-Host "Reviewed source commit: $sourceHead" -ForegroundColor Cyan
+$confirmedHead = (Read-Host 'Type the full reviewed source commit SHA to continue').Trim()
+if ($confirmedHead -cne $sourceHead) { throw 'Source checkpoint was not confirmed; publishing stopped.' }
+if (-not $InventoryOnly) {
+    foreach ($name in @('gh','git')) {
+        if (-not (Get-Command $name -ErrorAction SilentlyContinue)) { throw "Missing $name. Install Git and GitHub CLI first." }
+    }
+    & gh auth status
+    if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI login missing: run gh auth login first.' }
 }
 $repoWork = Join-Path ([IO.Path]::GetTempPath()) ('WorkChatShip-' + [Guid]::NewGuid().ToString('N'))
 $preflightBranch = ''
@@ -127,6 +155,15 @@ try {
         if (-not (Test-Path -LiteralPath $targetDir)) { New-Item -ItemType Directory -Force -Path $targetDir | Out-Null }
         Copy-Item -LiteralPath $file.FullName -Destination $target -Force
     }
+    # Recheck both the original tree and the bytes actually copied before any push.
+    [void](Assert-WorkChatPublishCheckpoint -SourceRoot $root -Inventory $inventoryPaths -ExpectedHead $sourceHead)
+    foreach ($file in $files) {
+        $rel = $file.FullName.Substring($root.TrimEnd([char]92, [char]47).Length).TrimStart([char]92, [char]47).Replace([char]92, [char]47)
+        $expected = (& git -C $root rev-parse --verify "${sourceHead}:$rel")
+        $copied = Join-Path $repoWork $rel
+        $actual = (& git -C $root hash-object --path=$rel -- $copied)
+        if ($LASTEXITCODE -ne 0 -or $actual -cne $expected) { throw "Copied file differs from reviewed commit: $rel" }
+    }
     # The shipped source tree is authoritative for _Internal/Source.
     # Merely copying a slimmer Core package over the GitHub checkout leaves
     # compiled old AI Story .cs files behind. Those orphan files are still
@@ -163,6 +200,11 @@ try {
             Write-Host "  REMOVE $old" -ForegroundColor DarkGray
         }
     }
+    # Files retired outside _Internal/Source are removed by exact listed path only.
+    $removedRetired = Remove-WorkChatRetiredFiles -RepositoryRoot $repoWork -RetiredPaths $retiredPaths
+    if ($removedRetired.Count -gt 0) {
+        Write-Host "Removing $($removedRetired.Count) retired files from temporary GitHub checkout." -ForegroundColor Cyan
+    }
     # Validate source inventory after staging. No stale Story .cs file may
     # remain in the compiler's default glob, even if the repository had it
     # previously. This is not a blanket git clean and never touches AppData.
@@ -174,6 +216,8 @@ try {
     }
     & git -C $repoWork add -A
     if ($LASTEXITCODE -ne 0) { throw 'git add failed' }
+    $retiredLeft = @(& git -C $repoWork ls-files | Where-Object { $retiredPaths -ccontains $_ })
+    if ($retiredLeft.Count -gt 0) { throw ('Retired files survived the cleanup: ' + ($retiredLeft -join ', ')) }
     # Validate the actual index before preflight: copied != staged.
     $metadataInGit = @(& git -C $repoWork ls-files --cached -- 'AGENTS.md' '.gitattributes' '.gitignore')
     if ($LASTEXITCODE -ne 0) { throw 'Unable to verify staged source metadata.' }

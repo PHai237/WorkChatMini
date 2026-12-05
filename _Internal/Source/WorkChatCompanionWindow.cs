@@ -1,10 +1,8 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
+using WpfBrush = System.Windows.Media.Brush;
 using WpfButton = System.Windows.Controls.Button;
-using WpfBrushes = System.Windows.Media.Brushes;
-using WpfColor = System.Windows.Media.Color;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -33,45 +31,56 @@ internal sealed class WorkChatCompanionWindow : Window
         MinWidth = 360;
         MinHeight = 260;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Background = new SolidColorBrush(WpfColor.FromRgb(11, 16, 32));
+        Background = Theme("ShellCanvasBrush");
+        FontFamily = new System.Windows.Media.FontFamily("Segoe UI Variable, Segoe UI");
         ShowInTaskbar = true;
+        MainWindow.UseDarkChrome(this);
 
         var root = new Grid();
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(46) });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         Content = root;
 
         var header = new Border
         {
-            Background = new SolidColorBrush(WpfColor.FromRgb(21, 29, 48)),
-            BorderBrush = new SolidColorBrush(WpfColor.FromRgb(43, 60, 86)),
+            Background = Theme("ShellSurfaceBrush"),
+            BorderBrush = Theme("ShellLineBrush"),
             BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(13, 0, 10, 0)
+            Padding = new Thickness(12, 0, 8, 0)
         };
         root.Children.Add(header);
         var bar = new DockPanel { LastChildFill = true };
         header.Child = bar;
         var reload = new WpfButton
         {
-            Content = "↻",
+            Content = "\uE72C",
+            FontFamily = new System.Windows.Media.FontFamily("Segoe MDL2 Assets"),
             Style = buttonStyle,
-            Width = 34,
+            Width = 32,
             Height = 30,
             Margin = new Thickness(8, 0, 0, 0),
-            ToolTip = "Reload this companion",
-            Background = new SolidColorBrush(WpfColor.FromRgb(38, 56, 84)),
-            Foreground = WpfBrushes.White,
-            BorderBrush = new SolidColorBrush(WpfColor.FromRgb(71, 94, 132))
+            ToolTip = "Reload this companion"
         };
+        System.Windows.Automation.AutomationProperties.SetName(reload, "Reload");
         reload.Click += (_, _) => { if (!_closed) _view.CoreWebView2?.Reload(); };
         DockPanel.SetDock(reload, Dock.Right);
         bar.Children.Add(reload);
+        if (System.Windows.Application.Current.TryFindResource($"{service}PixelIcon") is System.Windows.Media.ImageSource source)
+        {
+            var icon = new System.Windows.Controls.Image
+            {
+                Source = source, Width = 20, Height = 20, Margin = new Thickness(0, 0, 8, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            System.Windows.Media.RenderOptions.SetBitmapScalingMode(icon, System.Windows.Media.BitmapScalingMode.NearestNeighbor);
+            DockPanel.SetDock(icon, Dock.Left);
+            bar.Children.Add(icon);
+        }
         _status = new TextBlock
         {
             Text = $"{service} · Separate window",
-            FontSize = 13,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(WpfColor.FromRgb(230, 238, 255)),
+            FontSize = 12.5,
+            Foreground = Theme("ShellTextBrush"),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
@@ -85,6 +94,8 @@ internal sealed class WorkChatCompanionWindow : Window
             try { _view.Dispose(); } catch { }
         };
     }
+
+    private static WpfBrush Theme(string key) => (WpfBrush)System.Windows.Application.Current.FindResource(key);
 
     internal void SetMuted(bool muted)
     {
@@ -101,6 +112,18 @@ internal sealed class WorkChatCompanionWindow : Window
     }
 
     internal event EventHandler? BrowserReady;
+
+    // The main window attaches link and download handling before the first page loads.
+    internal event Action<CoreWebView2>? CoreCreated;
+
+    internal event Action<CoreWebView2, CoreWebView2NewWindowRequestedEventArgs>? PopupRequested;
+
+    internal void ShowStatus(string message)
+    {
+        if (_closed) return;
+        _status.Text = message;
+        _status.ToolTip = message;
+    }
 
     internal async Task InitializeAsync()
     {
@@ -129,18 +152,11 @@ internal sealed class WorkChatCompanionWindow : Window
             };
             core.NewWindowRequested += (_, e) =>
             {
+                // Handled first: WebView2 must never open an unmanaged window of its own.
                 e.Handled = true;
-                if (!_closed && WorkChatCompanionPolicy.IsSafeWebNavigation(e.Uri))
-                {
-                    // Avoid calling WebView2 navigation synchronously in its
-                    // NewWindowRequested callback (browser-process reentrancy).
-                    string target = e.Uri;
-                    _ = Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        if (!_closed) core.Navigate(target);
-                    }), System.Windows.Threading.DispatcherPriority.Background);
-                }
+                if (!_closed) PopupRequested?.Invoke(core, e);
             };
+            CoreCreated?.Invoke(core);
             _view.Source = _home;
             // WebView is initialized AFTER the window becomes active; its initial
             // mute state is supplied by the host in the completion callback.

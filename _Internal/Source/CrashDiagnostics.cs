@@ -180,6 +180,8 @@ internal static class CrashDiagnostics
             if (snapshot is not null)
             {
                 sb.AppendLine($"Private memory MiB: {snapshot.AppPrivateMiB:0}");
+                if (!snapshot.IsComplete)
+                    sb.AppendLine($"Processes not measured: {snapshot.UnmeasuredProcessCount} (memory total is a lower bound)");
                 sb.AppendLine($"System available GiB: {snapshot.SystemAvailableGiB:0.00}");
                 sb.AppendLine($"WebView processes: {snapshot.WebViewProcessCount}");
                 sb.AppendLine($"Process breakdown: {snapshot.ProcessBreakdownText()}");

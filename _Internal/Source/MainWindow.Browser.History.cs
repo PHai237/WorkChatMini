@@ -23,11 +23,11 @@ public partial class MainWindow
         var list = new StackPanel { Orientation = System.Windows.Controls.Orientation.Vertical };
         var border = new Border
         {
-            Background = FrozenBrush(23, 29, 32),
-            BorderBrush = FrozenBrush(48, 59, 62),
+            Background = ThemeBrush("ShellElevatedBrush"),
+            BorderBrush = ThemeBrush("ShellLineStrongBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(4),
+            CornerRadius = (CornerRadius)FindResource("RadiusControl"),
+            Padding = new Thickness(4, 4, 4, 2),
             Child = list
         };
         _browserHistoryList = list;
@@ -101,7 +101,12 @@ public partial class MainWindow
         RebuildBrowserHistoryRows();
         if (_browserHistoryPopup is not null)
         {
-            _browserHistoryPopup.Width = Math.Max(120, Math.Min(BrowserAddressBox.ActualWidth, 620));
+            // A short address box still gets readable suggestions, kept inside the Web surface.
+            double surface = BrowserSurfaceGrid.ActualWidth;
+            double width = Math.Clamp(Math.Max(BrowserAddressBox.ActualWidth, Math.Min(surface - 16, 320)), 120, 620);
+            double left = BrowserAddressBox.IsVisible ? BrowserAddressBox.TranslatePoint(default, BrowserSurfaceGrid).X : 0;
+            _browserHistoryPopup.Width = width;
+            _browserHistoryPopup.HorizontalOffset = Math.Min(0, surface - 8 - width - left);
             _browserHistoryPopup.IsOpen = true;
         }
     }
@@ -114,46 +119,63 @@ public partial class MainWindow
         _browserHistoryList.Children.Clear();
         for (int i = 0; i < _browserHistoryVisibleEntries.Count; i++)
         {
-            BrowserHistoryEntry entry = _browserHistoryVisibleEntries[i];
             int index = i;
-            var title = new TextBlock
-            {
-                Text = string.IsNullOrWhiteSpace(entry.Title) ? BrowserTitleFromUrl(entry.Url) : entry.Title,
-                Foreground = BrowserTabTitleActiveBrush,
-                FontSize = 12.5,
-                FontWeight = FontWeights.SemiBold,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            var address = new TextBlock
-            {
-                Text = CompactHistoryAddress(entry.Url),
-                Foreground = BrowserTabTitleInactiveBrush,
-                FontSize = 11,
-                Margin = new Thickness(0, 2, 0, 0),
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            var content = new StackPanel { Margin = new Thickness(10, 7, 10, 7) };
-            content.Children.Add(title);
-            content.Children.Add(address);
-            var row = new Border
-            {
-                Background = index == _browserHistorySelection ? FrozenBrush(38, 61, 54) : System.Windows.Media.Brushes.Transparent,
-                CornerRadius = new CornerRadius(7),
-                Cursor = System.Windows.Input.Cursors.Hand,
-                Child = content,
-                Tag = index
-            };
-            row.MouseLeftButtonUp += BrowserHistoryRow_MouseLeftButtonUp;
+            System.Windows.Controls.Button row = CreateBrowserPageRow(_browserHistoryVisibleEntries[i]);
+            // The address box keeps the keyboard; Up and Down move the highlight.
+            row.Focusable = false;
+            row.Click += (_, _) => _ = NavigateBrowserHistorySelectionAsync(index);
             _browserHistoryList.Children.Add(row);
+        }
+        PaintBrowserHistorySelection();
+    }
+
+    private void PaintBrowserHistorySelection()
+    {
+        if (_browserHistoryList is null)
+            return;
+        for (int i = 0; i < _browserHistoryList.Children.Count; i++)
+        {
+            if (_browserHistoryList.Children[i] is not System.Windows.Controls.Button row)
+                continue;
+            bool selected = i == _browserHistorySelection;
+            if (selected)
+                row.Background = ThemeBrush("ShellAccentSoftBrush");
+            else
+                row.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
+            System.Windows.Automation.AutomationProperties.SetItemStatus(row, selected ? "Selected" : string.Empty);
         }
     }
 
-    private void BrowserHistoryRow_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    // One visited page, used by the address suggestions and the new tab.
+    private System.Windows.Controls.Button CreateBrowserPageRow(BrowserHistoryEntry entry)
     {
-        if (sender is not FrameworkElement element || element.Tag is not int index)
-            return;
-        e.Handled = true;
-        _ = NavigateBrowserHistorySelectionAsync(index);
+        string name = string.IsNullOrWhiteSpace(entry.Title) ? BrowserTitleFromUrl(entry.Url) : entry.Title;
+        var content = new Grid();
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        FrameworkElement icon = SiteTile(entry.Url, BrowserTitleFromUrl(entry.Url), 28);
+        icon.Margin = new Thickness(0, 0, 10, 0);
+        content.Children.Add(icon);
+        var text = new StackPanel { VerticalAlignment = System.Windows.VerticalAlignment.Center };
+        text.Children.Add(new TextBlock
+        {
+            Text = name, Foreground = BrowserTabTitleActiveBrush, FontSize = SettingsSize("TextBodySize"),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        text.Children.Add(new TextBlock
+        {
+            Text = CompactHistoryAddress(entry.Url), Foreground = BrowserTabTitleInactiveBrush,
+            FontSize = SettingsSize("TextCaptionSize"), TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        Grid.SetColumn(text, 1);
+        content.Children.Add(text);
+        var row = new System.Windows.Controls.Button
+        {
+            Content = content, Tag = entry.Url, ToolTip = entry.Url,
+            Style = (Style)FindResource("BrowserRecentButtonStyle")
+        };
+        System.Windows.Automation.AutomationProperties.SetName(row, name);
+        return row;
     }
 
     private bool HandleBrowserHistoryKey(System.Windows.Input.KeyEventArgs e)
@@ -164,14 +186,14 @@ public partial class MainWindow
         if (e.Key == Key.Down)
         {
             _browserHistorySelection = (_browserHistorySelection + 1) % _browserHistoryVisibleEntries.Count;
-            RebuildBrowserHistoryRows();
+            PaintBrowserHistorySelection();
             e.Handled = true;
             return true;
         }
         if (e.Key == Key.Up)
         {
             _browserHistorySelection = (_browserHistorySelection - 1 + _browserHistoryVisibleEntries.Count) % _browserHistoryVisibleEntries.Count;
-            RebuildBrowserHistoryRows();
+            PaintBrowserHistorySelection();
             e.Handled = true;
             return true;
         }
@@ -206,6 +228,26 @@ public partial class MainWindow
             _browserHistoryPopup.IsOpen = false;
         _browserHistoryVisibleEntries.Clear();
         _browserHistorySelection = -1;
+    }
+
+    // The few latest pages, offered on the new tab. Absent when there is no history.
+    private void RefreshBrowserRecentPages()
+    {
+        EnsureBrowserHistoryReady();
+        IReadOnlyList<BrowserHistoryEntry> recent = _browserHistory?.Recent(5)
+            ?? Array.Empty<BrowserHistoryEntry>();
+        bool hidden = _settings.BrowserRecentHidden;
+        BrowserRecentList.Children.Clear();
+        foreach (BrowserHistoryEntry entry in hidden ? Array.Empty<BrowserHistoryEntry>() : recent)
+        {
+            System.Windows.Controls.Button row = CreateBrowserPageRow(entry);
+            row.Click += BrowserNewTabQuickLink_Click;
+            BrowserRecentList.Children.Add(row);
+        }
+        BrowserRecentToggleButton.Content = hidden ? "Show" : "Hide";
+        System.Windows.Automation.AutomationProperties.SetName(BrowserRecentToggleButton,
+            hidden ? "Show recent pages" : "Hide recent pages");
+        BrowserRecentPanel.Visibility = recent.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static string CompactHistoryAddress(string url)

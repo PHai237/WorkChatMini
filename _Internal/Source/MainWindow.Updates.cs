@@ -14,9 +14,16 @@ public partial class MainWindow
             _updateWindow.Activate();
             return;
         }
-        _updateWindow = new AppUpdateWindow(ExitApplication, GetUpdateBlocker) { Owner = this };
+        _updateWindow = CreateUpdateWindow(ExitApplication, GetUpdateBlocker);
         _updateWindow.Closed += (_, _) => _updateWindow = null;
         _updateWindow.Show();
+    }
+
+    private AppUpdateWindow CreateUpdateWindow(Action exit, Func<string?> blocker)
+    {
+        var window = new AppUpdateWindow(exit, blocker) { Owner = this };
+        UseDarkChrome(window);
+        return window;
     }
 
     private string? GetUpdateBlocker()
@@ -25,12 +32,12 @@ public partial class MainWindow
             return "A Discord call or Discord audio is active. End it before updating.";
         if (IsSitePlayingAudio(MiniSite.YouTube))
             return "YouTube audio/video is playing. Pause it before restarting for the update.";
-        if (_browserTabs.Any(tab => tab.ActiveDownloadCount > 0))
-            return "A Web download is active. Finish it before updating.";
+        if (AnyActiveDownload || _browserTabs.Any(tab => tab.ActiveDownloadCount > 0))
+            return "A download is active. Finish it before updating.";
         return null;
     }
 
     private void UpdatesMenuItem_Click(object sender, RoutedEventArgs e) => ShowUpdates();
 
-    private void ExitMenuItem_Click(object sender, RoutedEventArgs e) => ExitApplication();
+    private void ExitMenuItem_Click(object sender, RoutedEventArgs e) => RequestExit();
 }

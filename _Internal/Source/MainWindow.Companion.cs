@@ -1,3 +1,4 @@
+using Microsoft.Web.WebView2.Core;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,6 +14,7 @@ public partial class MainWindow
     // WebView2 inside WorkChat untouched, so active playback/calls cannot be
     // broken by a cross-HWND reparent. Maximum two to bound extra RAM use.
     private readonly Dictionary<MiniSite, WorkChatCompanionWindow> _companions = new();
+    private readonly Dictionary<CoreWebView2, WorkChatCompanionWindow> _companionCores = new();
     private bool HasActiveCompanion => _companions.Values.Any(w => w.IsActive);
     private MiniSite? _dragCompanionSite;
     private WpfPoint _dragCompanionStart;
@@ -88,12 +90,14 @@ public partial class MainWindow
         if (!WorkChatCompanionPolicy.TryGetHome(site.ToString(), out Uri? home) || home is null)
         {
             AppLogger.Warn("COMPANION", $"Unsupported service: {site}");
-            WpfMessageBox.Show(this, "Cửa sổ phụ hiện hỗ trợ Messenger, Facebook, YouTube, Discord và Zalo. Tab Web chưa hỗ trợ tách riêng.",
+            WpfMessageBox.Show(this, "Companion windows support Messenger, Facebook, YouTube, Discord and Zalo. The Web view cannot be popped out.",
                 "WorkChat · Companion window", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (_companions.TryGetValue(site, out WorkChatCompanionWindow? previous))
         {
+            if (!previous.IsVisible)
+                previous.Show();
             if (previous.WindowState == WindowState.Minimized)
                 previous.WindowState = WindowState.Normal;
             previous.Activate();
@@ -102,23 +106,23 @@ public partial class MainWindow
         if (_webEnvironment is null)
         {
             AppLogger.Warn("COMPANION", "WebView2 environment not ready yet");
-            WpfMessageBox.Show(this, "WebView2 vẫn đang khởi tạo. Hãy mở cửa sổ phụ sau khi WorkChat tải xong.",
+            WpfMessageBox.Show(this, "WebView2 is still starting. Open a companion window after WorkChat has loaded.",
                 "WorkChat · Starting up", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (_discordCallActive && site == MiniSite.Discord)
         {
-            WpfMessageBox.Show(this, "Discord đang có cuộc gọi. Hãy dùng Discord trong WorkChat chính để tránh mở phiên mới ảnh hưởng cuộc gọi.",
+            WpfMessageBox.Show(this, "A Discord call is active. Keep using Discord in the main window so the call is not disturbed.",
                 "WorkChat · Protect Discord call", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (_companions.Count >= WorkChatCompanionPolicy.MaxWindows)
         {
-            WpfMessageBox.Show(this, "Đang mở tối đa 2 cửa sổ phụ để hạn chế sử dụng RAM. Hãy đóng một cửa sổ trước.",
+            WpfMessageBox.Show(this, "Two companion windows are already open. That limit keeps memory use down; close one first.",
                 "WorkChat · Companion windows", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        var companion = new WorkChatCompanionWindow(site.ToString(), home, _webEnvironment, (Style)FindResource("UtilityIconButtonStyle"));
+        WorkChatCompanionWindow companion = CreateCompanion(site, home);
         _companions.Add(site, companion);
         companion.Activated += (_, _) => UpdateAudioState();
         companion.Deactivated += (_, _) => UpdateAudioState();
@@ -150,6 +154,56 @@ public partial class MainWindow
             AppLogger.Error("COMPANION", $"Window open failed | site={site}", ex);
             try { companion.Close(); } catch { }
         }
+    }
+
+    // A companion window with link handling attached; it is not shown or counted yet.
+    private WorkChatCompanionWindow CreateCompanion(MiniSite site, Uri home)
+    {
+        var companion = new WorkChatCompanionWindow(site.ToString(), home,
+            _webEnvironment ?? throw new InvalidOperationException("WebView2 environment is not ready."),
+            (Style)FindResource("UtilityIconButtonStyle"));
+        CoreWebView2? wired = null;
+        companion.CoreCreated += core =>
+        {
+            wired = core;
+            _companionCores[core] = companion;
+            core.NavigationStarting += (_, e) => TryRouteNavigation(LinkSurface.Companion, site, core, null, e);
+            core.NavigationCompleted += (_, e) => ConsumeHandledNavigation(core, e.NavigationId);
+            core.LaunchingExternalUriScheme += (_, e) => HandleExternalSchemeLaunch(LinkSurface.Companion, core, e);
+            core.DownloadStarting += (_, e) => TrackDownload(core, e, $"companion-{site}");
+            core.FrameNavigationStarting += (sender, e) => HandleFrameNavigation(LinkSurface.Companion, sender, e);
+            _selfTestCoreSetup?.Invoke(core);
+        };
+        companion.PopupRequested += (core, e) => HandleAppPopup(LinkSurface.Companion, site, core, e);
+        companion.Closed += (_, _) =>
+        {
+            if (wired is null)
+                return;
+            _companionCores.Remove(wired);
+            ForgetLinkState(wired);
+            ForgetDownloads(wired);
+        };
+        // Closing during a download only hides the window; it closes once the file is done.
+        companion.Closing += (_, e) =>
+        {
+            if (_isExiting || wired is null || !HasActiveDownload(wired))
+                return;
+            e.Cancel = true;
+            companion.Hide();
+            ShowNotice($"The {site} window will close when its download finishes.");
+            _ = CloseCompanionAfterDownloadsAsync(companion, wired);
+        };
+        return companion;
+    }
+
+    private async Task CloseCompanionAfterDownloadsAsync(WorkChatCompanionWindow companion, CoreWebView2 core)
+    {
+        await WaitForDownloadsBeforeReleaseAsync(core, "companion");
+        // Reopened by the user in the meantime: it is theirs again.
+        if (_isExiting || companion.IsVisible)
+            return;
+        ForgetDownloads(core);
+        companion.Close();
     }
 
     private void CloseCompanionWindows()

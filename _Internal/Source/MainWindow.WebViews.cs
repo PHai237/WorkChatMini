@@ -22,6 +22,7 @@ public partial class MainWindow
     // than necessary after Facebook hibernation or application shutdown.
     private readonly Dictionary<CoreWebView2, MiniSite> _configuredCoreSites = new();
     private readonly Dictionary<Microsoft.Web.WebView2.Wpf.WebView2, MiniSite> _configuredWebViewSites = new();
+    private int _popupsBlockedByUriPolicy;
 
     // ---------------------------------------------------------------------
     // WebView surfaces
@@ -38,19 +39,21 @@ public partial class MainWindow
             return;
 
         LoadingText.Text = text;
+        if (TryFindResource($"{site}PixelIcon") is ImageSource icon)
+            LoadingIcon.Source = icon;
         LoadingOverlay.Visibility = Visibility.Visible;
     }
 
     private static string LoadingTextForSite(MiniSite site) => site switch
     {
-        MiniSite.Messenger => "Opening Messenger...",
-        MiniSite.Facebook => "Opening Facebook...",
-        MiniSite.YouTube => "Opening YouTube...",
-        MiniSite.Discord => "Opening Discord...",
-        MiniSite.Zalo => "Opening Zalo...",
-        MiniSite.Web => "Opening Web...",
-        MiniSite.Story => "Opening Story Companion...",
-        _ => "Opening..."
+        MiniSite.Messenger => "Opening Messenger…",
+        MiniSite.Facebook => "Opening Facebook…",
+        MiniSite.YouTube => "Opening YouTube…",
+        MiniSite.Discord => "Opening Discord…",
+        MiniSite.Zalo => "Opening Zalo…",
+        MiniSite.Web => "Opening Web…",
+        MiniSite.Story => "Opening Story Companion…",
+        _ => "Opening…"
     };
 
     private async Task EnsureMessengerInitializedAsync()
@@ -65,7 +68,7 @@ public partial class MainWindow
         await MessengerWebView.EnsureCoreWebView2Async(_webEnvironment);
         ConfigureWebView(MessengerWebView, MiniSite.Messenger);
         MessengerWebView.NavigationCompleted += MessengerWebView_NavigationCompleted;
-        MessengerWebView.Source = new Uri("https://www.messenger.com/");
+        MessengerWebView.Source = new Uri(TakeInitialSiteUrl(MiniSite.Messenger, GetSiteHomeUrl(MiniSite.Messenger)));
         _messengerInitialized = true;
         ScheduleResourceSnapshot("site-create-Messenger");
     }
@@ -90,6 +93,7 @@ public partial class MainWindow
                            !string.IsNullOrWhiteSpace(restoreUrl) && IsFacebookUri(restoreUrl)
             ? restoreUrl
             : GetSiteHomeUrl(MiniSite.Facebook);
+        targetUrl = TakeInitialSiteUrl(MiniSite.Facebook, targetUrl);
         FacebookWebView.Source = new Uri(targetUrl);
         _facebookInitialized = true;
         ScheduleResourceSnapshot("site-create-Facebook");
@@ -114,7 +118,7 @@ public partial class MainWindow
         AttachYouTubeHistoryTracking(YouTubeWebView.CoreWebView2);
 
         // Mobile YouTube remains much more useful than the desktop layout in the tiny presets.
-        YouTubeWebView.Source = new Uri("https://m.youtube.com/");
+        YouTubeWebView.Source = new Uri(TakeInitialSiteUrl(MiniSite.YouTube, GetSiteHomeUrl(MiniSite.YouTube)));
         _youtubeInitialized = true;
         ApplyLiveMemoryTargets();
         ScheduleResourceSnapshot("site-create-YouTube");
@@ -134,7 +138,7 @@ public partial class MainWindow
         await PrepareVencordForDiscordAsync();
         await ConfigureDiscordCallGuardAsync(DiscordWebView.CoreWebView2);
         DiscordWebView.NavigationCompleted += DiscordWebView_NavigationCompleted;
-        DiscordWebView.Source = new Uri("https://discord.com/app");
+        DiscordWebView.Source = new Uri(TakeInitialSiteUrl(MiniSite.Discord, GetSiteHomeUrl(MiniSite.Discord)));
         _discordInitialized = true;
         ScheduleResourceSnapshot("site-create-Discord");
     }
@@ -151,7 +155,7 @@ public partial class MainWindow
         await ZaloWebView.EnsureCoreWebView2Async(_webEnvironment);
         ConfigureWebView(ZaloWebView, MiniSite.Zalo);
         ZaloWebView.NavigationCompleted += ZaloWebView_NavigationCompleted;
-        ZaloWebView.Source = new Uri("https://chat.zalo.me/");
+        ZaloWebView.Source = new Uri(TakeInitialSiteUrl(MiniSite.Zalo, GetSiteHomeUrl(MiniSite.Zalo)));
         _zaloInitialized = true;
         ScheduleResourceSnapshot("site-create-Zalo");
     }
@@ -304,11 +308,16 @@ public partial class MainWindow
         _ = ApplyChatAlertPermissionsAsync(core, site);
         core.NewWindowRequested += ConfiguredCore_NewWindowRequested;
         core.NavigationStarting += ConfiguredCore_NavigationStarting;
+        core.LaunchingExternalUriScheme += ConfiguredCore_LaunchingExternalUriScheme;
+        core.FrameNavigationStarting += ConfiguredCore_FrameNavigationStarting;
         core.ProcessFailed += ConfiguredCore_ProcessFailed;
+        core.DownloadStarting += ConfiguredCore_DownloadStarting;
+        core.ContentLoading += ConfiguredCore_ContentLoading;
         if (site is MiniSite.YouTube or MiniSite.Discord)
             core.IsDocumentPlayingAudioChanged += ConfiguredCore_IsDocumentPlayingAudioChanged;
 
         core.IsMuted = !_settings.BackgroundAudioEnabled;
+        _selfTestCoreSetup?.Invoke(core);
         AppLogger.Info("WEBVIEW", $"Configured {site} WebView | initialMuted={core.IsMuted}");
     }
 
@@ -342,16 +351,48 @@ public partial class MainWindow
         if (AdBlockNuisanceGuard.ShouldSuppressAutoNavigation(
                 e.Uri, _settings.SelectedAdBlocker, e.IsUserInitiated, hostExplicitlyRequested: false))
         {
-            e.Cancel = true;
+            if (sender is CoreWebView2 blocked)
+                StopNavigation(blocked, e);
+            else
+                e.Cancel = true;
             LogAdBlockAutoPageSuppressed(site.ToString(), e.Uri, e.IsUserInitiated, hostRequested: false);
             return;
         }
 
+        // A link that belongs elsewhere is stopped here, before this view's own state changes.
+        if (sender is CoreWebView2 core && TryRouteNavigation(LinkSurface.PinnedApp, site, core, null, e))
+            return;
+
+        MarkSiteNavigationStarted(site, e.Uri);
+    }
+
+    private void ConfiguredCore_ContentLoading(object? sender, CoreWebView2ContentLoadingEventArgs e)
+    {
+        if (sender is not CoreWebView2 core || !TryGetConfiguredSite(sender, out MiniSite site))
+            return;
+
+        _shownPages[core] = (e.NavigationId, e.IsErrorPage);
+        // Reset only when the document is really being replaced: a navigation that turns into a
+        // download leaves the call or the video running.
         if (site == MiniSite.Discord)
             ResetDiscordCallStateForNavigation();
         else if (site == MiniSite.YouTube)
             ResetYouTubePlaybackStateForNavigation();
-        MarkSiteNavigationStarted(site, e.Uri);
+    }
+
+    private void ConfiguredCore_DownloadStarting(object? sender, CoreWebView2DownloadStartingEventArgs e)
+    {
+        if (sender is CoreWebView2 core && TryGetConfiguredSite(sender, out MiniSite site))
+            TrackDownload(core, e, site.ToString(), _ => _lastSiteUsedAt[site] = DateTimeOffset.UtcNow);
+    }
+
+    private void ConfiguredCore_FrameNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e) =>
+        HandleFrameNavigation(LinkSurface.PinnedApp, sender, e);
+
+    private void ConfiguredCore_LaunchingExternalUriScheme(object? sender, CoreWebView2LaunchingExternalUriSchemeEventArgs e)
+    {
+        if (sender is CoreWebView2 core)
+            HandleExternalSchemeLaunch(LinkSurface.PinnedApp, core, e);
     }
 
     private void ConfiguredCore_ProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
@@ -374,7 +415,14 @@ public partial class MainWindow
             core.NotificationReceived -= ConfiguredCore_NotificationReceived;
             core.NewWindowRequested -= ConfiguredCore_NewWindowRequested;
             core.NavigationStarting -= ConfiguredCore_NavigationStarting;
+            core.LaunchingExternalUriScheme -= ConfiguredCore_LaunchingExternalUriScheme;
+            core.FrameNavigationStarting -= ConfiguredCore_FrameNavigationStarting;
+            ForgetLinkState(core);
             core.ProcessFailed -= ConfiguredCore_ProcessFailed;
+            core.DownloadStarting -= ConfiguredCore_DownloadStarting;
+            core.ContentLoading -= ConfiguredCore_ContentLoading;
+            _shownPages.Remove(core);
+            ForgetDownloads(core);
             if (_configuredCoreSites.TryGetValue(core, out MiniSite configuredSite))
             {
                 if (configuredSite is MiniSite.YouTube or MiniSite.Discord)
@@ -430,116 +478,8 @@ public partial class MainWindow
         }
     }
 
-    private async void Core_NewWindowRequested(MiniSite sourceSite, CoreWebView2NewWindowRequestedEventArgs e)
-    {
-        if (AdBlockNuisanceGuard.IsKnownNuisancePage(e.Uri))
-        {
-            e.Handled = true;
-            LogAdBlockAutoPageSuppressed(sourceSite + "Popup", e.Uri, e.IsUserInitiated, hostRequested: false);
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(e.Uri))
-            return;
-
-        // WebView2 deliberately leaves popup blocking to the host. Extensions and page scripts
-        // can otherwise open promotional/update tabs in WorkChat without any user action. Keep
-        // normal clicked links working while dropping timer/startup/extension-generated popups.
-        if (!e.IsUserInitiated)
-        {
-            e.Handled = true;
-            AppLogger.Info("BROWSER", $"Automatic popup blocked | source={sourceSite} | host={SafeHost(e.Uri)} | userInitiated=false");
-            return;
-        }
-
-        CoreWebView2Deferral deferral = e.GetDeferral();
-        try
-        {
-            e.Handled = true;
-            AppLogger.Info("BROWSER", $"Popup requested | source={sourceSite} | host={SafeHost(e.Uri)}");
-
-            if (IsMessengerUri(e.Uri))
-            {
-                await EnsureSiteInitializedAsync(MiniSite.Messenger);
-                MessengerWebView.CoreWebView2.Navigate(e.Uri);
-                await SwitchToSiteAsync(MiniSite.Messenger);
-                return;
-            }
-
-            if (IsFacebookUri(e.Uri))
-            {
-                await EnsureSiteInitializedAsync(MiniSite.Facebook);
-                FacebookWebView.CoreWebView2.Navigate(e.Uri);
-                await SwitchToSiteAsync(MiniSite.Facebook);
-                return;
-            }
-
-            if (IsYouTubeUri(e.Uri))
-            {
-                await EnsureSiteInitializedAsync(MiniSite.YouTube);
-                YouTubeWebView.CoreWebView2.Navigate(e.Uri);
-                await SwitchToSiteAsync(MiniSite.YouTube);
-                return;
-            }
-
-            if (IsDiscordUri(e.Uri))
-            {
-                await EnsureSiteInitializedAsync(MiniSite.Discord);
-                DiscordWebView.CoreWebView2.Navigate(e.Uri);
-                await SwitchToSiteAsync(MiniSite.Discord);
-                return;
-            }
-
-            if (IsZaloUri(e.Uri))
-            {
-                await EnsureSiteInitializedAsync(MiniSite.Zalo);
-                ZaloWebView.CoreWebView2.Navigate(e.Uri);
-                await SwitchToSiteAsync(MiniSite.Zalo);
-                return;
-            }
-
-            // Ordinary web links stay inside WorkChat so Chrome/Edge is unnecessary for
-            // day-to-day browsing. The initial seed is kept in memory and persisted later.
-            if (Uri.TryCreate(e.Uri, UriKind.Absolute, out Uri? externalUri) &&
-                (externalUri.Scheme == Uri.UriSchemeHttp || externalUri.Scheme == Uri.UriSchemeHttps))
-            {
-                if (!_browserInitialized && _browserTabs.Count == 0)
-                {
-                    _settings.BrowserTabUrls = new List<string> { e.Uri };
-                    _settings.BrowserActiveTabIndex = 0;
-                    await SwitchToSiteAsync(MiniSite.Web);
-                    QueuePersistBrowserTabs();
-                }
-                else
-                {
-                    await SwitchToSiteAsync(MiniSite.Web);
-                    BrowserTabState? opened = await AddBrowserTabAsync(e.Uri, activate: true);
-                    if (opened is null)
-                    {
-                        await NavigateActiveBrowserTabAsync(e.Uri);
-                        AppLogger.Info("BROWSER", $"External popup reused active tab at max=5 | host={SafeHost(e.Uri)}");
-                    }
-                }
-                return;
-            }
-
-            try
-            {
-                Process.Start(new ProcessStartInfo(e.Uri) { UseShellExecute = true });
-            }
-            catch
-            {
-                // Ignore malformed/unsupported URLs.
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Warn("BROWSER", $"Popup routing failed | source={sourceSite} | host={SafeHost(e.Uri)} | {ex.Message}");
-        }
-        finally
-        {
-            deferral.Complete();
-        }
-    }
+    private void Core_NewWindowRequested(MiniSite sourceSite, CoreWebView2NewWindowRequestedEventArgs e) =>
+        HandleAppPopup(LinkSurface.PinnedApp, sourceSite, null, e);
 
     private void MessengerWebView_NavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
@@ -607,8 +547,6 @@ public partial class MainWindow
         MiniSite previousSite = _activeSite;
         AppLogger.Info("UI", $"Switch site requested | from={previousSite} | to={site}");
         RecordPerformanceEvent("SWITCH", $"request {previousSite}->{site}");
-        if (previousSite == MiniSite.Web && site != MiniSite.Web && _readingActiveBookId is not null)
-            await CaptureReadingProgressAsync();
 
         if (previousSite != site)
         {
@@ -678,6 +616,7 @@ public partial class MainWindow
             _splitSecondarySite = null;
         ApplySplitSurfaces();
         UpdateToolbarState();
+        RefreshSiteLoadNotice();
         if (site != MiniSite.Story)
             ScheduleResponsiveZoom("site-switch", 45);
         UpdateAudioState();
@@ -739,11 +678,8 @@ public partial class MainWindow
     private async void ZaloButton_Click(object sender, RoutedEventArgs e) =>
         await SwitchToSiteSafeAsync(MiniSite.Zalo);
 
-    private async void WebButton_Click(object sender, RoutedEventArgs e)
-    {
-        CloseReadingHub();
+    private async void WebButton_Click(object sender, RoutedEventArgs e) =>
         await SwitchToSiteSafeAsync(MiniSite.Web);
-    }
 
     private static WindowPositionMode ParsePositionMode(string? value) =>
         Enum.TryParse(value, ignoreCase: true, out WindowPositionMode mode) ? mode : WindowPositionMode.BottomRight;
@@ -755,15 +691,6 @@ public partial class MainWindow
         return Uri.TryCreate(uriText, UriKind.Absolute, out Uri? uri) ? uri.Host : "(invalid-uri)";
     }
 
-    private static bool IsMessengerUri(string uriText)
-    {
-        if (!Uri.TryCreate(uriText, UriKind.Absolute, out Uri? uri))
-            return false;
-
-        string host = uri.Host.ToLowerInvariant();
-        return host == "messenger.com" || host.EndsWith(".messenger.com");
-    }
-
     private static bool IsFacebookUri(string uriText)
     {
         if (!Uri.TryCreate(uriText, UriKind.Absolute, out Uri? uri))
@@ -772,33 +699,5 @@ public partial class MainWindow
         string host = uri.Host.ToLowerInvariant();
         return host == "facebook.com" || host.EndsWith(".facebook.com") ||
                host == "fb.com" || host.EndsWith(".fb.com");
-    }
-
-    private static bool IsYouTubeUri(string uriText)
-    {
-        if (!Uri.TryCreate(uriText, UriKind.Absolute, out Uri? uri))
-            return false;
-
-        string host = uri.Host.ToLowerInvariant();
-        return host == "youtube.com" || host.EndsWith(".youtube.com") || host == "youtu.be";
-    }
-
-    private static bool IsDiscordUri(string uriText)
-    {
-        if (!Uri.TryCreate(uriText, UriKind.Absolute, out Uri? uri))
-            return false;
-
-        string host = uri.Host.ToLowerInvariant();
-        return host == "discord.com" || host.EndsWith(".discord.com") ||
-               host == "discordapp.com" || host.EndsWith(".discordapp.com");
-    }
-
-    private static bool IsZaloUri(string uriText)
-    {
-        if (!Uri.TryCreate(uriText, UriKind.Absolute, out Uri? uri))
-            return false;
-
-        string host = uri.Host.ToLowerInvariant();
-        return host == "zalo.me" || host.EndsWith(".zalo.me");
     }
 }

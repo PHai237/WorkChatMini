@@ -22,7 +22,10 @@ public partial class MainWindow
         core.NewWindowRequested += BrowserCore_NewWindowRequested;
         core.LaunchingExternalUriScheme += BrowserCore_LaunchingExternalUriScheme;
         core.NavigationStarting += BrowserCore_NavigationStarting;
+        core.FrameNavigationStarting += BrowserCore_FrameNavigationStarting;
         core.NavigationCompleted += BrowserCore_NavigationCompleted;
+        core.ContentLoading += BrowserCore_ContentLoading;
+        core.WindowCloseRequested += BrowserCore_WindowCloseRequested;
         core.DocumentTitleChanged += BrowserCore_DocumentTitleChanged;
         core.DownloadStarting += BrowserCore_DownloadStarting;
         core.ProcessFailed += BrowserCore_ProcessFailed;
@@ -35,10 +38,14 @@ public partial class MainWindow
         core.NewWindowRequested -= BrowserCore_NewWindowRequested;
         core.LaunchingExternalUriScheme -= BrowserCore_LaunchingExternalUriScheme;
         core.NavigationStarting -= BrowserCore_NavigationStarting;
+        core.FrameNavigationStarting -= BrowserCore_FrameNavigationStarting;
         core.NavigationCompleted -= BrowserCore_NavigationCompleted;
+        core.ContentLoading -= BrowserCore_ContentLoading;
+        core.WindowCloseRequested -= BrowserCore_WindowCloseRequested;
         core.DocumentTitleChanged -= BrowserCore_DocumentTitleChanged;
-        core.DownloadStarting -= BrowserCore_DownloadStarting;
         core.ProcessFailed -= BrowserCore_ProcessFailed;
+        ForgetLinkState(core);
+        _shownPages.Remove(core);
     }
 
     private BrowserTabState? FindBrowserTabForCore(object? sender)
@@ -46,7 +53,7 @@ public partial class MainWindow
         if (sender is not CoreWebView2 core)
             return null;
 
-        foreach (BrowserTabState tab in _browserTabs)
+        foreach (BrowserTabState tab in _browserTabs.Concat(_linkCarriers))
         {
             if (tab.Closing || !tab.Initialized)
                 continue;
@@ -94,11 +101,13 @@ public partial class MainWindow
         BrowserTabState? tab = FindBrowserTabForCore(sender);
         AppLogger.Info(
             "BROWSER",
-            $"External URI requested | tab={tab?.Id ?? 0} | scheme={SafeUriScheme(e.Uri)} | userInitiated={e.IsUserInitiated} | origin={SafeHost(e.InitiatingOrigin)} | handling=native-default");
-        // Do not override Cancel. WebView2 keeps its native trust/user-gesture checks and, when
-        // appropriate, shows the standard external-app confirmation instead of WorkChat silently
-        // launching another application.
+            $"External URI requested | tab={tab?.Id ?? 0} | scheme={SafeUriScheme(e.Uri)} | userInitiated={e.IsUserInitiated} | origin={SafeHost(e.InitiatingOrigin)}");
+        if (sender is CoreWebView2 core)
+            HandleExternalSchemeLaunch(LinkSurface.WebTab, core, e);
     }
+
+    private void BrowserCore_FrameNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e) =>
+        HandleFrameNavigation(LinkSurface.WebTab, sender, e);
 
     private void BrowserCore_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
@@ -262,7 +271,11 @@ public partial class MainWindow
 
             RecordPerformanceEvent("RECOVERY", $"browser recreate tab={tab.Id}; reason={reason}");
             AppLogger.Warn("BROWSER", $"Recreating failed browser tab | tab={tab.Id} | reason={reason} | host={SafeHost(tab.Url)}");
-            await DisposeBrowserWebViewDeferredAsync(oldWebView, tab.Id, $"recovery-{reason}");
+            // A failed renderer does not end its downloads; the old view is released after them
+            // without holding up the replacement.
+            Task release = DisposeBrowserWebViewDeferredAsync(oldWebView, tab.Id, $"recovery-{reason}");
+            if (!HasActiveDownload(oldCore))
+                await release;
 
             if (tab.Closing || !_browserTabs.Contains(tab))
                 return;
@@ -489,6 +502,12 @@ public partial class MainWindow
             // must stay on the WPF dispatcher, but ApplicationIdle moves the expensive work off
             // the input path so close/switch clicks remain responsive.
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            // Releasing a view strands its downloads, so whatever the reason it waits for them.
+            CoreWebView2? core = webView.CoreWebView2;
+            await WaitForDownloadsBeforeReleaseAsync(core, $"tab-{tabId}");
+            if (core is not null)
+                core.DownloadStarting -= BrowserCore_DownloadStarting;
+            ForgetDownloads(core);
             var sw = System.Diagnostics.Stopwatch.StartNew();
             webView.Dispose();
             sw.Stop();
@@ -550,18 +569,22 @@ public partial class MainWindow
     private void DisposeBrowserTabs()
     {
         _browserPersistTimer?.Stop();
-        foreach (BrowserTabState tab in _browserTabs.ToArray())
+        foreach (BrowserTabState tab in _browserTabs.Concat(_linkCarriers).ToArray())
         {
             tab.Closing = true;
             try
             {
                 if (tab.Initialized && tab.WebView.CoreWebView2 is { } core)
+                {
                     DetachBrowserCoreHandlers(core);
+                    ForgetDownloads(core);
+                }
                 tab.WebView.Dispose();
             }
             catch { }
         }
         _browserTabs.Clear();
+        _linkCarriers.Clear();
         _activeBrowserTab = null;
         DisposeBrowserHistory();
         try { BrowserFallbackWebView.Dispose(); } catch { }

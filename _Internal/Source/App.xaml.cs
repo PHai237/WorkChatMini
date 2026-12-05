@@ -25,7 +25,7 @@ public partial class App : System.Windows.Application
             if (!AppRuntime.IsSelfTest)
             {
                 System.Windows.MessageBox.Show(
-                    "WorkChat Mini đang chạy rồi. Hãy dùng Alt + Q hoặc icon dưới system tray để mở lại.",
+                    "WorkChat Mini is already running. Press Alt + Q or use its system tray icon to open it.",
                     "WorkChat Mini",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -68,7 +68,7 @@ public partial class App : System.Windows.Application
             AppLogger.Warn("CRASHGUARD", $"Previous unclean run detected | site={previous?.ActiveSite ?? "unknown"} | host={previous?.ActiveHost ?? "unknown"} | action={previous?.LastAction ?? "unknown"}");
         }
 
-        AppLogger.Info("APP", $"Creating MainWindow | selftest={AppRuntime.IsSelfTest} | stress={AppRuntime.IsStressSelfTest}");
+        AppLogger.Info("APP", $"Creating MainWindow | selftest={AppRuntime.IsSelfTest} | selftestMode={(AppRuntime.IsSelfTest ? AppRuntime.SelfTestMode : "none")}");
         var mainWindow = new MainWindow();
         MainWindow = mainWindow;
         mainWindow.Show();
@@ -79,6 +79,8 @@ public partial class App : System.Windows.Application
         if (_runtimeInitialized)
         {
             AppLogger.Info("APP", $"Application exiting | code={e.ApplicationExitCode}");
+            // Before the instance lock is released, so a replacement process reads current settings.
+            AppSettings.FlushPendingWrites(TimeSpan.FromMilliseconds(1500));
             CrashDiagnostics.MarkCleanExit();
         }
 

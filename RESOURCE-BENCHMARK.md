@@ -1,6 +1,6 @@
 # WorkChat Mini 2.60.11 — RAM/CPU experiment
 
-This version intentionally keeps the 2.60.10 suspension/hibernation thresholds, notifications, Vencord, shared WebView2 profile, Reading Hub and call protection unchanged. The goal is to measure first; do not lower idle thresholds based on Task Manager process count alone.
+This version intentionally keeps the 2.60.10 suspension/hibernation thresholds, notifications, Vencord, shared WebView2 profile and call protection unchanged. The goal is to measure first; do not lower idle thresholds based on Task Manager process count alone.
 
 ## How to record a comparable session
 
@@ -27,6 +27,30 @@ This version intentionally keeps the 2.60.10 suspension/hibernation thresholds, 
 - **Normal idle thresholds in 2.60.11**: browser tab suspend about 2 minutes, hibernate about 20 minutes (unless pinned); Facebook aggressive hibernate about 10 minutes; YouTube idle about 8 minutes. Some exceptions apply when there is system memory pressure, active audio or foreground use.
 
 The report's before/after deltas are **whole-environment** differences; they cannot isolate one tab from a shared browser/GPU process and they are not a controlled A/B experiment. If you send the three CSVs and the current Task Manager screenshots back, we can identify the safest next threshold changes using measured results.
+
+## Sampling cost (unreleased, after 2.60.11)
+
+Each sample reads memory and CPU counters from one handle per process (`ProcessCounters.cs`). The values mean the same as before, so older and newer CSVs can be compared; only the cost of taking a sample changed.
+
+A live process that cannot be read through its handle is taken from one system-wide snapshot. If that also fails it counts as unmeasured: the summary CSV leaves its total columns blank, `unmeasuredProcesses` says how many were missing, and the report excludes that row instead of treating the missing memory as zero.
+
+## Fast app switching
+
+Since the build after 2.60.11, pointing at an app icon does not create its WebView unless **Settings > Playback > Fast app switching** is on. Keep that option the same in both sessions you compare, and note it with the results. With chat alerts on, Messenger, Discord and Zalo are loaded shortly after startup either way.
+
+## Benchmarks still needed on a real session
+
+Automated tests use an isolated profile and offline pages. Record these with the steps above, once on 2.60.11 and once on the newer build, same apps, tabs, alert and audio settings, and similar free system RAM. Repeat each at least twice.
+
+| Scenario | Duration | Look at |
+|---|---|---|
+| Window hidden to tray, alerts on, nothing playing | 45 min | CPU core %, private RAM, `SUSPEND`/`TRIM` events, alerts still arrive |
+| Minimised with YouTube playing in the background | 20 min | audio never stops, CPU core % |
+| Discord voice call while using other apps | 20 min | call never drops, `CALL` events |
+| Normal switching between pinned apps and Web tabs | 30 min | switch and wake latency in the log, private RAM median and p95 |
+| Split View plus one companion window | 15 min | process count, private RAM, restore after minimise |
+
+In the session log, count `Slow resource telemetry` and `UI STALL` lines per hour for both builds.
 
 ## Safety and release
 

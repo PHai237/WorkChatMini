@@ -37,6 +37,8 @@ public partial class MainWindow
                 Style = (Style)FindResource("DarkMenuItemStyle")
             };
             item.Click += SplitSiteMenuItem_Click;
+            // The check mark shows which app is on the right now.
+            menu.Opened += (_, _) => item.IsChecked = IsSplitVisible && _splitSecondarySite == (MiniSite)item.Tag;
             menu.Items.Add(item);
         }
         menu.Items.Add(new Separator());
@@ -62,6 +64,7 @@ public partial class MainWindow
         menu.Items.Add(swap);
         var close = new MenuItem { Header = "Close split", Style = (Style)FindResource("DarkMenuItemStyle") };
         close.Click += (_, _) => DisableSplitView();
+        menu.Opened += (_, _) => close.IsEnabled = _splitSecondarySite.HasValue;
         menu.Items.Add(close);
         return menu;
     }
