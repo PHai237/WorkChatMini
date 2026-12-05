@@ -23,7 +23,10 @@ public partial class MainWindow
         new("downloads.closed-tab", false, VerifyClosedTabDownloadSelfTest, 40),
         new("downloads.link-tab", false, VerifyLinkDownloadSelfTest, 40),
         new("downloads.companion", false, VerifyCompanionDownloadSelfTest, 40),
-        new("downloads.renderer-recovery", false, VerifyRecoveryDuringDownloadSelfTest, 40)
+        new("downloads.renderer-recovery", false, VerifyRecoveryDuringDownloadSelfTest, 40),
+        new("downloads.exit-confirm", true, VerifyExitDuringDownloadSelfTest, 40),
+        new("downloads.paused", true, VerifyPausedDownloadSelfTest, 60),
+        new("downloads.history", false, VerifyDownloadHistoryLimitSelfTest)
     };
 
     private static string SelfTestDownloadFolder => Path.Combine(AppRuntime.DataDirectory, "Downloads");
@@ -359,8 +362,12 @@ public partial class MainWindow
         await WaitUntilAsync(() => !AnyActiveDownload, "the broken file link to be released", 15000);
         Require(_downloads.Count <= 1 && DownloadText.Text.StartsWith("Download failed", StringComparison.Ordinal),
             $"A failure in a hidden view was lost: {_downloads.Count} held, '{DownloadText.Text}'.");
-        foreach (DownloadEntry held in _downloads.ToArray())
-            ForgetDownloads(held.Core);
+        // The tab behind the link is released by itself, and the report outlives it.
+        await WaitUntilAsync(() => _downloads.Count == 0, "the broken file link to be forgotten", 15000);
+        Require(DownloadBar.Visibility == Visibility.Visible &&
+            DownloadText.Text.StartsWith("Download failed", StringComparison.Ordinal) &&
+            DownloadActionButton.Visibility != Visibility.Visible,
+            $"The failure vanished with its tab: '{DownloadText.Text}'.");
         RequireNoDownloads();
     }
 

@@ -55,6 +55,7 @@ public partial class MainWindow
         "Install official Vencord Web" or "Install from Vencord ZIP" => "",
         "Get latest Vencord ZIP" => "", "Open resource reports folder" => "", "Messenger" => "", "Discord" => "",
         "Zalo" => "", "Record RAM / CPU (up to 45 min)" => "",
+        "Downloads" or "Browser download list" => "\uE896",
         "Stop resource recording" => "",
         _ => ""
     };
@@ -64,6 +65,7 @@ public partial class MainWindow
         if (_settingsNavigation is null) return;
         _settingsNavigation.Children.Clear();
         SettingsNavRow("Overview", "root");
+        SettingsNavRow("Downloads", "downloads");
         SettingsNavRow("New window", "new-window");
         SettingsNavDivider();
         SettingsNavRow("Chat alerts", "chat-alerts");

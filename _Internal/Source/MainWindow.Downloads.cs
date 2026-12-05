@@ -8,8 +8,8 @@ using System.Windows.Threading;
 namespace WorkChatMini;
 
 // Downloads of every view: app views, Web tabs and companion windows. WebView2 keeps its own
-// download UI and save behaviour. WorkChat only watches each operation, so that the view running
-// it is neither suspended nor released, and shows one status line that also covers hidden views.
+// download UI and save behaviour. WorkChat watches each operation, so that the view running it is
+// neither suspended nor released, and shows one status line that also covers hidden views.
 public partial class MainWindow
 {
     private sealed class DownloadEntry
@@ -21,6 +21,10 @@ public partial class MainWindow
         public bool Active { get; set; } = true;
         public Action Detach { get; set; } = () => { };
         public Action<bool>? ActiveChanged { get; init; }
+        public required DownloadRecord Record { get; init; }
+        // Paused by the user: still protects the view, until the hold timer ends.
+        public bool Paused { get; set; }
+        public DispatcherTimer? Hold { get; set; }
     }
 
     private static readonly TimeSpan DownloadResultDuration = TimeSpan.FromSeconds(10);
@@ -54,15 +58,17 @@ public partial class MainWindow
         // When the browser retries a broken transfer by itself, it announces a new operation and
         // never ends the old one. The new one takes the old one's place.
         DownloadEntry? retried = _downloads.FirstOrDefault(item => ReferenceEquals(item.Core, core) &&
-            item.Operation.InterruptReason != CoreWebView2DownloadInterruptReason.None &&
+            !item.Paused && item.Operation.InterruptReason != CoreWebView2DownloadInterruptReason.None &&
             string.Equals(item.Operation.ResultFilePath, e.ResultFilePath, StringComparison.OrdinalIgnoreCase));
+        string fileName = SafeDownloadFileName(e.ResultFilePath);
         var entry = new DownloadEntry
         {
             Core = core,
             Operation = operation,
-            FileName = SafeDownloadFileName(e.ResultFilePath),
+            FileName = fileName,
             Source = retried?.Source ?? source,
-            ActiveChanged = retried?.ActiveChanged ?? activeChanged
+            ActiveChanged = retried?.ActiveChanged ?? activeChanged,
+            Record = retried?.Record ?? AddDownloadRecord(fileName, source, e.ResultFilePath)
         };
 
         void OnState(object? _, object __) => DownloadStateChanged(entry);
@@ -102,6 +108,7 @@ public partial class MainWindow
         RecordPerformanceEvent("DOWNLOAD", $"start source={entry.Source}; file={entry.FileName}");
         // A suspended or low-memory target must not apply to a view that is now transferring.
         ApplyLiveMemoryTargets();
+        UpdateDownloadRecord(entry, DownloadOutcome.Running);
         ShowDownloadProgress(entry);
     }
 
@@ -113,11 +120,17 @@ public partial class MainWindow
         CoreWebView2DownloadState state = entry.Operation.State;
         if (state == CoreWebView2DownloadState.InProgress)
         {
-            // Resumed from the native download UI after an interruption.
+            // Resumed, here or from the native download UI.
+            bool resumed = entry.Paused || !entry.Active;
+            StopPausedHold(entry);
             if (!entry.Active)
             {
                 entry.Active = true;
                 entry.ActiveChanged?.Invoke(true);
+            }
+            if (resumed)
+            {
+                UpdateDownloadRecord(entry, DownloadOutcome.Running);
                 ShowDownloadProgress(entry);
             }
             return;
@@ -127,6 +140,12 @@ public partial class MainWindow
         CoreWebView2DownloadInterruptReason reason = entry.Operation.InterruptReason;
         bool canceled = !completed && reason == CoreWebView2DownloadInterruptReason.UserCanceled;
         bool resumable = !completed && !canceled && entry.Operation.CanResume;
+        if (resumable && reason == CoreWebView2DownloadInterruptReason.UserPaused)
+        {
+            PauseDownload(entry);
+            return;
+        }
+        StopPausedHold(entry);
         bool wasActive = entry.Active;
         entry.Active = false;
         if (wasActive)
@@ -142,6 +161,10 @@ public partial class MainWindow
         else
             AppLogger.Warn("DOWNLOAD", message);
         RecordPerformanceEvent("DOWNLOAD", $"{outcome.ToLowerInvariant()} source={entry.Source}");
+        if (completed)
+            entry.Record.FilePath = entry.Operation.ResultFilePath;
+        UpdateDownloadRecord(entry, completed ? DownloadOutcome.Completed : canceled ? DownloadOutcome.Canceled
+            : resumable ? DownloadOutcome.Interrupted : DownloadOutcome.Failed, reason.ToString());
 
         if (wasActive)
             ShowDownloadResult(entry, completed, canceled);
@@ -149,6 +172,7 @@ public partial class MainWindow
 
     private void RemoveDownload(DownloadEntry entry)
     {
+        StopPausedHold(entry);
         entry.Detach();
         _downloads.Remove(entry);
     }
@@ -160,15 +184,28 @@ public partial class MainWindow
             return;
         foreach (DownloadEntry entry in _downloads.Where(item => ReferenceEquals(item.Core, core)).ToArray())
         {
-            if (entry.Active)
+            bool wasActive = entry.Active;
+            if (wasActive)
             {
                 entry.Active = false;
                 entry.ActiveChanged?.Invoke(false);
                 AppLogger.Warn("DOWNLOAD", $"View released during a download | source={entry.Source} | file={entry.FileName}");
             }
             RemoveDownload(entry);
-            if (_downloadBarEntry == entry)
+            if (entry.Record.Entry == entry)
+                UpdateDownloadRecord(entry, wasActive ? DownloadOutcome.Stopped : DownloadOutcome.Failed, entry.Record.Detail);
+            if (_downloadBarEntry != entry)
+                continue;
+            if (wasActive)
+            {
                 HideDownloadBar();
+            }
+            else
+            {
+                // A reported failure stays readable; only the offer to resume goes with the view.
+                _downloadBarEntry = null;
+                DownloadActionButton.Visibility = Visibility.Collapsed;
+            }
         }
     }
 
@@ -203,8 +240,10 @@ public partial class MainWindow
 
     private void DownloadProgressed(DownloadEntry entry)
     {
-        if (!entry.Active || _downloadBarEntry != entry ||
-            Stopwatch.GetElapsedTime(_lastDownloadProgressPaint).TotalMilliseconds < 250)
+        if (!entry.Active || entry.Paused)
+            return;
+        PaintDownloadRecord(entry);
+        if (_downloadBarEntry != entry || Stopwatch.GetElapsedTime(_lastDownloadProgressPaint).TotalMilliseconds < 250)
             return;
         PaintDownloadProgress(entry);
     }
@@ -213,7 +252,7 @@ public partial class MainWindow
     {
         _downloadResultTimer?.Stop();
         _downloadBarEntry = entry;
-        DownloadActionButton.Content = "Cancel";
+        DownloadActionButton.Content = entry.Paused ? "Resume" : "Cancel";
         DownloadActionButton.Visibility = Visibility.Visible;
         DownloadProgress.Visibility = Visibility.Visible;
         DownloadBar.Visibility = _downloadBarDismissed || _isExiting ? Visibility.Collapsed : Visibility.Visible;
@@ -227,8 +266,7 @@ public partial class MainWindow
         double total = Convert.ToDouble(entry.Operation.TotalBytesToReceive);
         bool known = total > 0 && received <= total;
         int others = _downloads.Count(item => item.Active) - 1;
-        DownloadText.Text = $"Downloading {entry.FileName} · " +
-            (known ? $"{received / total:P0}" : $"{received / (1024 * 1024):0.0} MB") +
+        DownloadText.Text = $"{(entry.Paused ? "Paused" : "Downloading")} {entry.FileName} · {DownloadAmount(entry.Operation)}" +
             (others > 0 ? $" (+{others} more)" : string.Empty);
         DownloadProgress.IsIndeterminate = false;
         DownloadProgress.Value = known ? received / total * 100 : 0;
@@ -238,7 +276,7 @@ public partial class MainWindow
     private void ShowDownloadResult(DownloadEntry entry, bool completed, bool canceled)
     {
         // A problem is always reported; while others still run, success just moves on to them.
-        DownloadEntry? next = _downloads.LastOrDefault(item => item.Active);
+        DownloadEntry? next = _downloads.LastOrDefault(item => item.Active && !item.Paused);
         if (next is not null && (completed || canceled))
         {
             ShowDownloadProgress(next);
@@ -246,12 +284,15 @@ public partial class MainWindow
         }
 
         _downloadBarEntry = entry;
+        CoreWebView2DownloadInterruptReason reason = entry.Operation.InterruptReason;
+        bool resumable = !completed && !canceled && CanResumeDownload(entry);
         DownloadText.Text = completed ? $"Downloaded {entry.FileName}"
             : canceled ? $"Download canceled: {entry.FileName}"
-            : $"Download failed: {entry.FileName} ({entry.Operation.InterruptReason})";
+            : reason == CoreWebView2DownloadInterruptReason.UserPaused ? $"Download still paused: {entry.FileName}"
+            : $"Download failed: {entry.FileName} ({reason})";
         DownloadProgress.Visibility = Visibility.Collapsed;
-        DownloadActionButton.Content = "Show in folder";
-        DownloadActionButton.Visibility = completed ? Visibility.Visible : Visibility.Collapsed;
+        DownloadActionButton.Content = resumable ? "Resume" : "Show in folder";
+        DownloadActionButton.Visibility = completed || resumable ? Visibility.Visible : Visibility.Collapsed;
         DownloadBar.Visibility = _isExiting ? Visibility.Collapsed : Visibility.Visible;
         AnnounceLiveRegion(DownloadText);
 
@@ -289,17 +330,16 @@ public partial class MainWindow
         DownloadEntry? entry = _downloadBarEntry;
         if (entry is null)
             return;
-        try
-        {
-            if (entry.Active)
-                entry.Operation.Cancel();
-            else if (entry.Operation.State == CoreWebView2DownloadState.Completed)
-                _revealDownload(entry.Operation.ResultFilePath);
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Warn("DOWNLOAD", $"Download action failed | file={entry.FileName} | {ex.Message}");
-        }
+        if (entry.Paused || CanResumeDownload(entry))
+            ResumeDownload(entry);
+        else if (entry.Active)
+            CancelDownload(entry);
+        else
+            ActOnDownload(entry, "Show in folder", operation =>
+            {
+                if (operation.State == CoreWebView2DownloadState.Completed)
+                    _revealDownload(operation.ResultFilePath);
+            });
     }
 
     private void DownloadCloseButton_Click(object sender, RoutedEventArgs e)

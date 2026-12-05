@@ -28,7 +28,8 @@ public partial class MainWindow
         new("links.sign-in-popup", false, VerifySignInPopupSelfTest),
         new("links.tab-limit", false, VerifyLinkTabLimitSelfTest, 40),
         new("links.call-protection", true, VerifyLinkCallProtectionSelfTest),
-        new("links.companion", false, VerifyCompanionLinkSelfTest)
+        new("links.companion", false, VerifyCompanionLinkSelfTest),
+        new("links.viewable-file", false, VerifyViewableFileLinkSelfTest)
     };
 
     // ------------------------------------------------------------------ pure rules
@@ -178,6 +179,14 @@ public partial class MainWindow
                 e.Response = _webEnvironment!.CreateWebResourceResponse(null, 500, "Server Error", string.Empty);
                 return;
             }
+            if (uri.AbsolutePath.EndsWith("/wcm-picture.png", StringComparison.Ordinal))
+            {
+                // A file server answering with something meant to be looked at, not saved.
+                e.Response = _webEnvironment!.CreateWebResourceResponse(new MemoryStream(Convert.FromBase64String(
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWWOkQAAAABJRU5ErkJggg==")),
+                    200, "OK", "Content-Type: image/png");
+                return;
+            }
             bool attachment = uri.AbsolutePath.Contains("/attachments/", StringComparison.Ordinal);
             string script = uri.AbsolutePath.EndsWith("/wcm-auto", StringComparison.Ordinal)
                 ? "<script>setTimeout(()=>location.href='https://shop.example.test/by-script',150)</script>"
@@ -313,6 +322,22 @@ public partial class MainWindow
         await OpenWindowAsync(discord, "https://discord.com/channels/1/2");
         await WaitForAppPageAsync(MiniSite.Discord, "WCM discord.com/channels/1/2");
         RequireHealthy(MiniSite.Discord);
+    }
+
+    // A file server is not proof of a download: a picture opened from an app is shown, not saved.
+    private async Task VerifyViewableFileLinkSelfTest()
+    {
+        UseLinkFixtures();
+        CoreWebView2 discord = await OpenFixtureAppAsync(MiniSite.Discord);
+        string home = discord.Source;
+        const string picture = "https://media.discordapp.net/wcm-picture.png";
+        await OpenWindowAsync(discord, picture);
+        await WaitUntilAsync(() => _activeSite == MiniSite.Web &&
+            _activeBrowserTab is { Initialized: true, NavigationInProgress: false } tab &&
+            tab.WebView.CoreWebView2?.Source == picture, "the picture to be shown in a Web tab");
+        Require(_downloads.Count == 0 && _downloadHistory.Count == 0 && DownloadBar.Visibility != Visibility.Visible,
+            "A picture was treated as a download.");
+        await RequireUntouchedAsync(discord, home, "Discord after a picture");
     }
 
     private async Task VerifySameWindowRoutingSelfTest()

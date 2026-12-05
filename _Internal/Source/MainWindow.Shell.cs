@@ -47,7 +47,7 @@ public partial class MainWindow
         menu.Items.Add("Open Logs folder", null, (_, _) => Dispatcher.Invoke(OpenLogsFolder));
         menu.Items.Add("Check for updates...", null, (_, _) => Dispatcher.Invoke(ShowUpdates));
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Exit", null, (_, _) => Dispatcher.Invoke(ExitApplication));
+        menu.Items.Add("Exit", null, (_, _) => Dispatcher.Invoke(RequestExit));
         _trayIcon.ContextMenuStrip = menu;
         _trayIcon.DoubleClick += (_, _) => Dispatcher.Invoke(ShowFromTray);
     }
@@ -357,7 +357,7 @@ public partial class MainWindow
 
     private void ExitApplication()
     {
-        AppLogger.Info("APP", "Exit requested from tray");
+        AppLogger.Info("APP", "Exiting");
         _isExiting = true;
         _memorySaverTimer.Stop();
         _smartWakeHoverTimer.Stop();
@@ -485,6 +485,13 @@ public partial class MainWindow
         if (modifiers == ModifierKeys.Control && e.Key == Key.OemComma)
         {
             ToggleSettingsFlyout();
+            e.Handled = true;
+            return;
+        }
+        // Ctrl+J is where browsers keep downloads; here it covers every app.
+        if (modifiers == ModifierKeys.Control && e.Key == Key.J)
+        {
+            ShowDownloadsPage();
             e.Handled = true;
             return;
         }

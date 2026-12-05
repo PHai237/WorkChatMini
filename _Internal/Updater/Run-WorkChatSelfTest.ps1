@@ -21,7 +21,8 @@ $requiredCases = @(
     'security.uri-policy', 'security.popup-blocked', 'links.rules', 'links.app-popups', 'links.custom-schemes',
     'downloads.web-tab', 'downloads.app-view', 'downloads.page-kept', 'downloads.cancel-and-fail', 'security.alert-origins', 'security.vencord-manifest', 'security.update-feed',
     'resource.hover-creates-nothing', 'resource.unmeasured-never-lowers', 'core.call-protection',
-    'ui.accessible-names', 'ui.settings-save-notice')
+    'ui.accessible-names', 'ui.settings-save-notice', 'ui.rail-short-window',
+    'downloads.exit-confirm', 'downloads.paused')
 
 $exe = [IO.Path]::GetFullPath($Executable)
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf) -or [IO.Path]::GetFileName($exe) -ne 'WorkChatMini.exe') {

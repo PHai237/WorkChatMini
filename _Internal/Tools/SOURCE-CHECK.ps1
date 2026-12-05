@@ -354,7 +354,7 @@ if ($shellXaml -notmatch 'ContextMenuService.IsEnabled="False"' -or
     $settingsFlyoutSource -notmatch 'private void ShowSettingsPage\(' -or
     $settingsFlyoutSource -notmatch 'StaysOpen = false' -or
     $settingsFlyoutSource -notmatch 'SettingsAction\("Updates", ShowUpdates\)' -or
-    $settingsFlyoutSource -notmatch 'SettingsAction\("Exit", ExitApplication\)' -or
+    $settingsFlyoutSource -notmatch 'SettingsAction\("Exit", RequestExit\)' -or
     $settingsFlyoutSource -notmatch 'SettingsAction\("Chat alerts", \(\) => ShowSettingsPage\("chat-alerts"\)' -or
     $controlStyles -notmatch 'x:Key="SettingsFlyoutRowStyle"' -or
     $controlStyles -notmatch 'x:Key="SettingsFlyoutSwitchStyle"') {

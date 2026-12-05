@@ -49,8 +49,8 @@ public partial class MainWindow
             !System.Windows.Controls.ContextMenuService.GetIsEnabled(MoreMenuButton),
             "The gear must open the dismissible Settings popup.");
         string[] desktopActions = { "Pop out", "Updates", "Exit" };
-        string[] sidebarRoutes = { "Overview", "New window", "Chat alerts", "Zoom", "Playback", "Window", "Tools" };
-        string[] compactActions = { "Pop out", "New window", "Chat alerts", "Zoom", "Playback", "Window", "Tools", "Updates", "Exit" };
+        string[] sidebarRoutes = { "Overview", "Downloads", "New window", "Chat alerts", "Zoom", "Playback", "Window", "Tools" };
+        string[] compactActions = { "Pop out", "New window", "Downloads", "Chat alerts", "Zoom", "Playback", "Window", "Tools", "Updates", "Exit" };
         bool originalCompact = _settingsCompact;
         try
         {
@@ -65,7 +65,7 @@ public partial class MainWindow
             Require(_settingsFlyoutRows!.Children.OfType<ToggleButton>().Select(item => item.IsChecked)
                 .SequenceEqual(new bool?[] { _settings.BackgroundAudioEnabled, _settings.AlwaysOnTop }),
                 "The Overview switches do not show the current values.");
-            SettingsButtons(_settingsNavigation)[2].RaiseEvent(new RoutedEventArgs(WpfButtonBase.ClickEvent));
+            SettingsButtons(_settingsNavigation)[3].RaiseEvent(new RoutedEventArgs(WpfButtonBase.ClickEvent));
             Require(_settingsPage == "chat-alerts" && _settingsFlyoutBack?.Visibility == Visibility.Visible,
                 "The sidebar did not open Chat alerts.");
             _settingsFlyoutBack!.RaiseEvent(new RoutedEventArgs(WpfButtonBase.ClickEvent));

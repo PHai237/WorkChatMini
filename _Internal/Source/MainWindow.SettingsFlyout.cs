@@ -36,7 +36,7 @@ public partial class MainWindow
     private bool _settingsCompact;
 
     private static readonly string[] SettingsPages =
-        { "root", "chat-alerts", "new-window", "zoom", "playback", "resource", "window", "size", "position", "tools", "shortcuts", "vencord" };
+        { "root", "downloads", "chat-alerts", "new-window", "zoom", "playback", "resource", "window", "size", "position", "tools", "shortcuts", "vencord" };
 
     private void ToggleSettingsFlyout()
     {
@@ -259,7 +259,7 @@ public partial class MainWindow
         AutomationProperties.SetName(_settingsFlyoutBack, (string)_settingsFlyoutBack.ToolTip);
         _settingsFlyoutHeading.Text = page switch
         {
-            "root" => "Overview", "chat-alerts" => "Chat alerts", "new-window" => "New window",
+            "root" => "Overview", "downloads" => "Downloads", "chat-alerts" => "Chat alerts", "new-window" => "New window",
             "zoom" => $"Zoom · {_activeSite}", "playback" => "Playback", "resource" => $"Resource policy · {_activeSite}",
             "window" => "Window", "size" => "Window size", "position" => "Position", "tools" => "Tools",
             "shortcuts" => "Keyboard shortcuts", "vencord" => "Discord + Vencord", _ => "Settings"
@@ -268,6 +268,7 @@ public partial class MainWindow
         switch (page)
         {
             case "root": AddOverviewSettingsRows(); break;
+            case "downloads": AddDownloadSettingsRows(); break;
             case "chat-alerts": AddChatAlertSettingsRows(); break;
             case "new-window":
                 foreach (MiniSite site in new[] { MiniSite.Messenger, MiniSite.Facebook,
@@ -357,6 +358,7 @@ public partial class MainWindow
         {
             // The sidebar lists these on wide windows; they are repeated only when it is hidden.
             SettingsAction("New window", () => ShowSettingsPage("new-window"), next: true);
+            SettingsAction("Downloads", () => ShowSettingsPage("downloads"), next: true, value: DownloadsSummary());
             SettingsRule();
             SettingsAction("Chat alerts", () => ShowSettingsPage("chat-alerts"), next: true,
                 value: $"{AlertSites.Count(ChatAlertsKeepAlive)} of {AlertSites.Length} on");
@@ -377,7 +379,7 @@ public partial class MainWindow
         }
         SettingsRule();
         SettingsAction("Updates", ShowUpdates);
-        SettingsAction("Exit", ExitApplication);
+        SettingsAction("Exit", RequestExit);
     }
 
     private void AddPlaybackSettingsRows()
@@ -429,6 +431,7 @@ public partial class MainWindow
         SettingsShortcutRow("Ctrl + Shift + 2", "Split screen");
         SettingsSection("Settings");
         SettingsShortcutRow("Ctrl + ,", "Open or close Settings");
+        SettingsShortcutRow("Ctrl + J", "Downloads");
         SettingsShortcutRow("Esc", "Back, then close Settings");
         SettingsShortcutRow("Ctrl + Shift + U", "Check for updates");
         SettingsSection("Web tabs");

@@ -173,6 +173,9 @@ public partial class MainWindow
         foreach (DownloadEntry entry in _downloads.ToArray())
             ForgetDownloads(entry.Core);
         HideDownloadBar();
+        _downloadHistory.Clear();
+        _confirmExit = null;
+        _performExit = null;
         foreach (BrowserTabState tab in _browserTabs.Concat(_linkCarriers).ToArray())
         {
             tab.Closing = true;
