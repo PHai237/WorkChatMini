@@ -42,7 +42,7 @@ Exit code: 0 passed, 1 at least one FAIL, 2 BLOCKED without FAIL. The report sum
 `PASS / FAIL / WARN` form for older installed runners; WARN counts BLOCKED cases.
 
 A Quick or Full run without `--case` fails unless the data safety, security, link routing,
-download, hover and call protection cases listed in `Run-WorkChatSelfTest.ps1` all report PASS.
+download, hover, call protection and key UI cases listed in `Run-WorkChatSelfTest.ps1` all report PASS.
 
 In PowerShell a list of ids needs inner quotes, or the batch file splits it at the commas:
 `--case '"links.rules,links.web-tabs"'`.
@@ -57,12 +57,12 @@ Source: `_Internal/Source/SelfTest/`. The id prefix is the group.
 | `core.` | Web tabs, history, links, Split View, companion policy, calls, chat alerts | `MainWindow.SelfTest.Core.cs` |
 | `resource.` | WebView creation, sleep, suspend, hibernate, crash recovery, release of closed tabs | `MainWindow.SelfTest.Resource.cs` |
 | `performance.` | process counters, heartbeat | `MainWindow.SelfTest.Resource.cs` |
-| `ui.` | Settings navigation, placement and save warning, layout rules, icons, window presets, accessible names, theme contrast, recent pages, tab strip, loading motion | `MainWindow.SelfTest.Ui.cs` |
+| `ui.` | Settings navigation, placement and save warning, layout rules, icons, window presets, accessible names, theme contrast, recent pages, tab strip, loading motion, short-window rail, narrow Web chrome, New Tab shortcuts, load failure line | `MainWindow.SelfTest.Ui.cs`, `MainWindow.SelfTest.Polish.cs` |
 | `data.` | settings recovery, damaged history, benchmark privacy, data of retired features | `MainWindow.SelfTest.DataSecurity.cs` |
 | `security.` | URI policy, popups, alert origins, Vencord manifest, update feed | `MainWindow.SelfTest.DataSecurity.cs` |
 | `e2e.` | short user journeys | `MainWindow.SelfTest.DataSecurity.cs` |
 | `links.` | link routing between app views, Web tabs and companion windows, sign-in popups, other-program links, tab limit | `MainWindow.SelfTest.Links.cs` |
-| `downloads.` | downloads from every kind of view, protection from sleep and release, cancel, failure and browser retries, pages kept in place | `MainWindow.SelfTest.Downloads.cs` |
+| `downloads.` | downloads from every kind of view, protection from sleep and release, cancel, failure and browser retries, pages kept in place, exit question, pause and its limit, Downloads page | `MainWindow.SelfTest.Downloads.cs`, `MainWindow.SelfTest.DownloadUx.cs` |
 
 ## Adding a case
 
@@ -87,6 +87,12 @@ The `downloads.` cases save only inside the self-test profile. The loopback serv
 file and waits until the case completes or drops it. A script run by a test counts as the user's own
 action, so downloads in app views and companion windows are asked for by a hidden frame. A real
 browser process failure is not produced; the replacement of a failed tab is called directly.
+
+## Machine load
+
+Cases that wait for a window state change or keyboard focus can time out on a machine that is
+nearly out of memory or being used while the tests run. Rerun them on a quiet machine and report
+both results; do not lengthen a time limit without a reproduction.
 
 ## Not covered by automation
 

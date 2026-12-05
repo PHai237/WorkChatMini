@@ -32,6 +32,7 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | Site init, switching, process failure, recovery | `MainWindow.WebViews.cs` | `MainWindow.Ui.cs` (`GetWebView`, site health) |
 | Where a link or popup opens (see "Link routing") | `LinkRouter.cs` (rules), `MainWindow.LinkRouting.cs` | `MainWindow.Browser.Links.cs`, `MainWindow.Notice.cs`, `SelfTest/MainWindow.SelfTest.Links.cs` |
 | Downloads of every view, their protection and status line | `MainWindow.Downloads.cs` | `MainWindow.Browser.Downloads.cs`, `MainWindow.Companion.cs`, `SelfTest/MainWindow.SelfTest.Downloads.cs` |
+| Downloads page, pause hold, exit question | `MainWindow.Downloads.Manager.cs`, `MainWindow.Exit.cs` | `ExitDownloadDialog.cs`, `SelfTest/MainWindow.SelfTest.DownloadUx.cs` |
 | URI safety rules | `PageUriPolicy.cs` | `SelfTest/MainWindow.SelfTest.UriPolicy.cs`, `WorkChatCompanionWindow.cs` |
 | Rail context menu, Back/Reload, YouTube recents | `MainWindow.SiteNavigation.cs` | `YouTubeLinks.cs` |
 | Memory Saver, pressure, suspend, hibernate | `MainWindow.MemorySaver.cs`, `MainWindow.ResourceProfiles.cs` | `MainWindow.MemoryTrim.cs`, `ProcessMemoryTrimmer.cs` |
@@ -42,16 +43,19 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | Vencord | `MainWindow.Vencord.cs`, `VencordWebPackage.cs` | |
 | AdBlock | `MainWindow.AdBlock.cs`, `AdBlockImporter.cs` | `AdBlockNuisanceGuard.cs`, `MainWindow.AdBlock.NavigationGuard.cs` |
 | Web tabs | `MainWindow.Browser.cs` | `Browser.Links/Navigation/Resource/Downloads/History/Reopen/Tools.cs`, `BrowserHistoryStore.cs`, `BrowserStyles.xaml` |
+| Tab strip and toolbar at narrow widths | `MainWindow.Browser.Layout.cs` | `WorkChatResponsiveLayout.cs` |
+| New Tab page and shortcuts | `MainWindow.Browser.NewTab.cs` | `BrowserShortcuts.cs`, `BrowserShortcutDialog.cs`, `BrowserStyles.xaml` |
+| Loading overlay, app load failure line | `MainWindow.LoadingMotion.cs`, `MainWindow.LoadFailure.cs` | `MainWindow.Notice.cs` |
 | Split view, companion windows | `MainWindow.SplitView.cs`, `MainWindow.Companion.cs` | `WorkChatCompanion*.cs`, `WorkChatSplitRatio.cs` |
 | Settings flyout (Control Center) | `MainWindow.SettingsFlyout.cs` (popup, pages, keyboard) | `MainWindow.SettingsRows.cs` (row templates), `WorkChatControls.xaml` |
-| Rail, responsive layout, zoom | `MainWindow.xaml`, `MainWindow.Ui.cs` | `WorkChatResponsiveLayout.cs`, `MainWindowStyles.xaml` |
+| Rail, responsive layout, zoom | `MainWindow.Rail.cs`, `MainWindow.xaml`, `MainWindow.Ui.cs` | `WorkChatResponsiveLayout.cs`, `MainWindowStyles.xaml` |
 | Theme, icons (see "UI design system") | `WorkChatTheme.xaml`, `WorkChatIcons.xaml`, `Assets/Icons/` | `MainWindow.Brushes.cs`, `MainWindow.Chrome.cs` (dark caption) |
 | Window geometry, monitors, DPI | `MainWindow.Windowing.cs` | `MainWindow.MonitorGeometry.cs`, `MonitorMemoryEntry.cs`, `MainWindow.Chrome.cs` |
 | Settings persistence | `AppSettings.cs` (schema, normalize, migrate) | `SettingsStore.cs` (background writer, backup, recovery, write protection), `SelfTest/SettingsPersistenceSelfTest.cs` |
 | Logging, crash, perf diagnostics | `AppLogger.cs`, `CrashDiagnostics.cs` | `MainWindow.Performance.cs` (UI heartbeat via `PausableTimer.cs`), `MainWindow.InteractivePerformance.cs`, `PerformanceFlightRecorder.cs` |
 | Resource telemetry and benchmark | `ResourceTelemetry.cs`, `ProcessCounters.cs`, `ResourceBenchmarkRecorder.cs` | `MainWindow.ResourceBenchmark.cs`, `SelfTest/MainWindow.SelfTest.Resource.cs`, `SelfTest/MainWindow.SelfTest.Benchmark.cs`, `_Internal/Tools/Analyze-ResourceBenchmark.ps1` |
 | App update | `AppUpdateFeed.cs`, `AppUpdatePackage.cs`, `_Internal/Updater/Apply-WorkChatUpdate.ps1` (embedded resource) | `AppUpdateWindow.cs`, `MainWindow.Updates.cs` |
-| Tests (`docs/TESTING.md`) | `SelfTest/MainWindow.SelfTest.cs` (harness), `SelfTest/MainWindow.SelfTest.Support.cs` | group files and `MainWindow.SelfTest.Capture.cs` (screenshots) in `SelfTest/`, `_Internal/Updater/Run-WorkChatSelfTest.ps1`, `_Internal/Tools/Test-Release.ps1` |
+| Tests (`docs/TESTING.md`) | `SelfTest/MainWindow.SelfTest.cs` (harness), `SelfTest/MainWindow.SelfTest.Support.cs` | group files, `MainWindow.SelfTest.Polish.cs`, `MainWindow.SelfTest.Capture.cs` (screenshots) in `SelfTest/`, `_Internal/Updater/Run-WorkChatSelfTest.ps1`, `_Internal/Tools/Test-Release.ps1` |
 | VPN (WARP) | `MainWindow.Vpn.cs` | |
 
 ## Link routing
@@ -66,12 +70,16 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 - While `HasActiveDownload` is true a view is not suspended, hibernated or released: releasing a view strands its download without any final state. Anything that disposes a view goes through that check.
 - When the browser retries a broken transfer it announces a new operation and never ends the old one; the new one replaces it.
 - A failed navigation that never replaced the page (a download, an abandoned load) must not reload the view.
+- A download paused by the user keeps its view for a limited hold (`_pausedDownloadHold`), never indefinitely.
+- Exit requested by the user goes through `RequestExit`, which asks while downloads are active. `ExitApplication` is only for crash restart and update install.
+- The Downloads page keeps at most 20 entries in memory; file names are not written to disk.
 
 ## UI design system (Quiet Workspace)
-- Colours come only from the `Shell*` tokens in `WorkChatTheme.xaml`; code reads them with `ThemeBrush(key)`. SOURCE-CHECK rejects gradients in the theme and literal colours in the main XAML and `.cs` files. Exception: `AppUpdateWindow.cs` keeps its own palette.
+- Colours come only from the `Shell*` tokens in `WorkChatTheme.xaml`; code reads them with `ThemeBrush(key)`. SOURCE-CHECK rejects gradients in the theme and literal colours in the main XAML and `.cs` files.
 - Text sizes: `TextCaptionSize`, `TextBodySize`, `TextTitleSize`, `TextDisplaySize`. Radii: `RadiusSmall`, `RadiusControl`, `RadiusPanel`. Spacing on a 4 DIP grid.
+- Own dialogs derive from `ThemedDialog`; Escape leaves things unchanged. Site icons are local (app pixel icons or letters); nothing is fetched for them.
 - Custom button styles keep a keyboard focus ring (`ShellFocusVisual`); icon-only buttons need `AutomationProperties.Name`.
-- Motion is short, one-shot and off when `SystemParameters.ClientAreaAnimation` is off. No looping decoration; the loading bar runs only while its overlay is visible.
+- Motion is short, one-shot and off when `SystemParameters.ClientAreaAnimation` is off. No looping decoration; the loading dots run only while the overlay is visible and the window is not minimised.
 
 ## Build, release, CI
 - Root: `SOURCE-CHECK.bat` → `_Internal/Tools/SOURCE-CHECK.ps1` (regex assertions on source text: renaming members can fail it). `BUILD.bat`, `AUTO-TEST.bat`, `PUSH.bat` → `_Internal/Tools/Ship-GitHub.ps1` (root-file allowlist; prunes stale files under `_Internal/Source` and the exact paths in `retired-paths.txt`).

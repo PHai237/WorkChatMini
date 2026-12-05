@@ -35,6 +35,17 @@ Chỉ đọc tài liệu dạng văn bản; không cài, không chạy, không c
 | [heydamir/unslop](https://github.com/heydamir/unslop) (CC-BY-4.0, tác giả Damir Sokolovsky) | `8091f22a`: skill chính | Soát cuối: bỏ gradient trang trí, nhãn thừa phía trên tiêu đề, chữ mô tả thừa |
 | [lepoco/wpfui](https://github.com/lepoco/wpfui) (MIT) | `35eae0e6`: chỉ license, bản phát hành | Không dùng mã hay pattern cụ thể trong đợt này |
 
+## Tham khảo cho WCM-010 (UI polish)
+Chỉ đọc văn bản; không cài, không chạy script hay hook, không chép mã, không thêm dependency, không đổi cấu hình global. License và commit mới nhất được kiểm qua GitHub API ngày 2026-12-05; nội dung đọc là nhánh `main` cùng ngày.
+
+| Nguồn | License / commit đã kiểm | Đã đọc | Đã dùng cho |
+|---|---|---|---|
+| [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | Apache-2.0, `fd00b34e` | README, `skill/reference/polish.md`, `audit.md`, `critique-rubric.md`, `mode-operate.md` | Danh sách soát cuối: trạng thái, focus, thuật ngữ thống nhất |
+| [heydamir/unslop](https://github.com/heydamir/unslop) (tác giả Damir Sokolovsky) | CC-BY-4.0, `8091f22a` | README, `skills/unslop/SKILL.md` | Soát cuối: nhãn và chữ ngắn |
+| [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | MIT, `952435f6` | chỉ license trong đợt này | Dựa trên ghi chú WCM-007 |
+| [NiazMorshed2007/reanimate](https://github.com/NiazMorshed2007/reanimate) | MIT, `3f7a55a2` | chỉ license | Không dùng mã; motion viết bằng WPF |
+| [lepoco/wpfui](https://github.com/lepoco/wpfui) | MIT, `35eae0e6` | chỉ license | Không dùng mã hay package |
+
 ## Trước khi bật thêm công cụ
 1. Nêu vấn đề cụ thể mà công cụ native không giải quyết được.
 2. Đọc hook, script, dependency, quyền mạng của đúng commit sẽ dùng.
