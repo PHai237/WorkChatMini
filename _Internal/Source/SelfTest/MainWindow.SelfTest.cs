@@ -55,6 +55,9 @@ public partial class MainWindow
             if (mode == "benchmark")
                 results.Add(await RunSelfTestCaseAsync(
                     new SelfTestCase("benchmark.round", false, () => RunBenchmarkRoundAsync(metrics), 180)));
+            else if (mode == "capture")
+                results.Add(await RunSelfTestCaseAsync(
+                    new SelfTestCase("capture.screens", false, CaptureScreensAsync, 150)));
             else
                 await RunSelfTestSuiteAsync(mode == "quick", results);
         }

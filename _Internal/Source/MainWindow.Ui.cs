@@ -507,7 +507,10 @@ public partial class MainWindow
             {
                 double buttonBottom = MoreMenuButton.TranslatePoint(
                     new System.Windows.Point(0, targetSize.Height), this).Y;
-                railBottomGap = Math.Clamp(ActualHeight - buttonBottom - 8, 0, 36);
+                // buttonBottom is measured inside the client area, so compare with that, not the
+                // window height that includes the title bar.
+                double clientHeight = (Content as FrameworkElement)?.ActualHeight ?? ActualHeight;
+                railBottomGap = Math.Clamp(clientHeight - buttonBottom - 8, 0, 36);
             }
             catch (InvalidOperationException)
             {

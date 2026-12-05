@@ -36,7 +36,7 @@ Historical and generated folders are listed in `docs/CODEBASE_MAP.md` ("Folders:
 `SOURCE-CHECK.bat --nopause` → `BUILD.bat --nopause` → `AUTO-TEST.bat --built --nopause`
 (read-only check / writes `_Internal/Build` and `Releases` / full suite in test windows, isolated `WorkChatMini-SelfTest` data).
 While iterating use `AUTO-TEST.bat --built --quick --nopause` or `--case "id"`; do not rerun long suites when the related source did not change.
-Performance: `--built --benchmark`. Release candidate: `AUTO-TEST.bat --release --nopause`. Groups, statuses and rules: `docs/TESTING.md`.
+Performance: `--built --benchmark`. Screenshots for UI review: `--built --capture`. Release candidate: `AUTO-TEST.bat --release --nopause`. Groups, statuses and rules: `docs/TESTING.md`.
 A SKIP or BLOCKED case is not a pass.
 Compiler output goes to `_Internal/Build` (`_Internal/Source/Directory.Build.props`); `bin|obj` or binaries inside `_Internal/Source` are errors.
 After touching release scripts also run `_Internal/Tools/Test-ReleaseGate.ps1`; preview publishing with `Ship-GitHub.ps1 -SourceRoot . -InventoryOnly` (offline).

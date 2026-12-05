@@ -281,9 +281,9 @@ public partial class MainWindow : Window
                 return;
             }
             System.Windows.MessageBox.Show(
-                "Không khởi tạo được WebView2.\n\n" +
-                "Hãy kiểm tra Microsoft Edge WebView2 Runtime đã được cài trên Windows, sau đó mở lại app.\n\n" +
-                $"Chi tiết: {ex.Message}",
+                "WebView2 could not start.\n\n" +
+                "Check that the Microsoft Edge WebView2 Runtime is installed, then reopen WorkChat.\n\n" +
+                $"Details: {ex.Message}",
                 "WorkChat Mini",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);

@@ -39,7 +39,18 @@ public partial class MainWindow
             return;
 
         LoadingText.Text = text;
+        if (TryFindResource($"{site}PixelIcon") is ImageSource icon)
+            LoadingIcon.Source = icon;
         LoadingOverlay.Visibility = Visibility.Visible;
+    }
+
+    // The progress line only animates while it is on screen, and not at all when Windows
+    // animations are turned off.
+    private void LoadingOverlay_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        bool animate = LoadingOverlay.IsVisible && SystemParameters.ClientAreaAnimation;
+        LoadingProgress.IsIndeterminate = animate;
+        LoadingProgress.Visibility = animate ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static string LoadingTextForSite(MiniSite site) => site switch

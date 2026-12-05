@@ -88,7 +88,7 @@ public partial class MainWindow
         if (!WorkChatCompanionPolicy.TryGetHome(site.ToString(), out Uri? home) || home is null)
         {
             AppLogger.Warn("COMPANION", $"Unsupported service: {site}");
-            WpfMessageBox.Show(this, "Cửa sổ phụ hiện hỗ trợ Messenger, Facebook, YouTube, Discord và Zalo. Tab Web chưa hỗ trợ tách riêng.",
+            WpfMessageBox.Show(this, "Companion windows support Messenger, Facebook, YouTube, Discord and Zalo. The Web view cannot be popped out.",
                 "WorkChat · Companion window", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -102,19 +102,19 @@ public partial class MainWindow
         if (_webEnvironment is null)
         {
             AppLogger.Warn("COMPANION", "WebView2 environment not ready yet");
-            WpfMessageBox.Show(this, "WebView2 vẫn đang khởi tạo. Hãy mở cửa sổ phụ sau khi WorkChat tải xong.",
+            WpfMessageBox.Show(this, "WebView2 is still starting. Open a companion window after WorkChat has loaded.",
                 "WorkChat · Starting up", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (_discordCallActive && site == MiniSite.Discord)
         {
-            WpfMessageBox.Show(this, "Discord đang có cuộc gọi. Hãy dùng Discord trong WorkChat chính để tránh mở phiên mới ảnh hưởng cuộc gọi.",
+            WpfMessageBox.Show(this, "A Discord call is active. Keep using Discord in the main window so the call is not disturbed.",
                 "WorkChat · Protect Discord call", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (_companions.Count >= WorkChatCompanionPolicy.MaxWindows)
         {
-            WpfMessageBox.Show(this, "Đang mở tối đa 2 cửa sổ phụ để hạn chế sử dụng RAM. Hãy đóng một cửa sổ trước.",
+            WpfMessageBox.Show(this, "Two companion windows are already open. That limit keeps memory use down; close one first.",
                 "WorkChat · Companion windows", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }

@@ -68,6 +68,7 @@ public partial class MainWindow
             EnsureBrowserHistoryReady();
             _browserHistory?.Clear();
             CloseBrowserHistorySuggestions();
+            UpdateBrowserNewTabOverlay();
         }
 
         BrowserTabState? tab = _activeBrowserTab;

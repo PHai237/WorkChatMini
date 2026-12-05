@@ -13,6 +13,7 @@ needed, and Web tab cases use a page server on the loopback address.
 | `AUTO-TEST.bat --built --nopause` | full suite (default mode, used by CI) | 420 s |
 | `AUTO-TEST.bat --built --benchmark --rounds 3 --nopause` | fixed performance workload | 240 s per round |
 | `AUTO-TEST.bat --release --nopause` | source check, build, full suite, package and publish checks | – |
+| `AUTO-TEST.bat --built --capture --nopause` | screenshots of the app's own windows for visual review | 200 s |
 
 Other options: `--case "id,id"` runs selected cases, `--shuffle SEED` randomises the order,
 `--installed` tests the installed EXE. Without `--built` the installed EXE is used when present.
@@ -22,6 +23,11 @@ If the graphics driver of the test machine is unstable, set
 
 Reports go to `_Internal/Reports` (`SELFTEST-REPORT-<MODE>.txt`, `BENCHMARK-REPORT.txt`,
 `RELEASE-CHECK-REPORT.txt`).
+
+Capture mode writes PNGs to `_Internal/Reports/screenshots` from the isolated profile and loopback
+pages. A passing capture only means the pictures were taken: someone still has to look at them, and
+they show only the display scale of the machine that ran it. For the keyboard focus pictures the report
+records which control held the focus; the test window must be the active window while it runs.
 
 ## Statuses and exit codes
 
@@ -48,7 +54,7 @@ Source: `_Internal/Source/SelfTest/`. The id prefix is the group.
 | `core.` | Web tabs, history, links, Split View, companion policy, calls, chat alerts | `MainWindow.SelfTest.Core.cs` |
 | `resource.` | WebView creation, sleep, suspend, hibernate, crash recovery, release of closed tabs | `MainWindow.SelfTest.Resource.cs` |
 | `performance.` | process counters, heartbeat | `MainWindow.SelfTest.Resource.cs` |
-| `ui.` | Settings navigation and placement, layout rules, icons, window presets | `MainWindow.SelfTest.Ui.cs` |
+| `ui.` | Settings navigation, placement and save warning, layout rules, icons, window presets, accessible names, theme contrast, recent pages, tab strip, loading motion | `MainWindow.SelfTest.Ui.cs` |
 | `data.` | settings recovery, damaged history, benchmark privacy, data of retired features | `MainWindow.SelfTest.DataSecurity.cs` |
 | `security.` | URI policy, popups, alert origins, Vencord manifest, update feed | `MainWindow.SelfTest.DataSecurity.cs` |
 | `e2e.` | short user journeys | `MainWindow.SelfTest.DataSecurity.cs` |

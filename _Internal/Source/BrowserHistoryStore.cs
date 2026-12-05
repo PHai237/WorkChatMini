@@ -215,6 +215,22 @@ internal sealed class BrowserHistoryStore : IDisposable
         }
     }
 
+    // Latest visits first. Entries are copies; the list is already kept in visit order.
+    public IReadOnlyList<BrowserHistoryEntry> Recent(int maxResults)
+    {
+        lock (_gate)
+        {
+            return _entries.Take(Math.Clamp(maxResults, 1, 12))
+                .Select(entry => new BrowserHistoryEntry
+                {
+                    Url = entry.Url,
+                    Title = entry.Title,
+                    LastVisitedUtc = entry.LastVisitedUtc
+                })
+                .ToArray();
+        }
+    }
+
     public void Clear()
     {
         lock (_gate)

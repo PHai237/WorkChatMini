@@ -346,7 +346,8 @@ Write-Host "Source: $checked C#/XAML files; $xmlCount XML files parsed; max $lar
 # uneven spacing. Settings MUST display a single styled flyout with page navigation.
 # We keep the legacy ContextMenu XAML objects temporarily for existing bindings,
 # but disable opening them directly from the gear button.
-$settingsFlyoutSource = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.SettingsFlyout.cs'))
+$settingsFlyoutSource = [IO.File]::ReadAllText((Join-Path $source 'MainWindow.SettingsFlyout.cs')) +
+    [IO.File]::ReadAllText((Join-Path $source 'MainWindow.SettingsRows.cs'))
 $controlStyles = [IO.File]::ReadAllText((Join-Path $source 'WorkChatControls.xaml'))
 if ($shellXaml -notmatch 'ContextMenuService.IsEnabled="False"' -or
     $shellUi -notmatch 'ToggleSettingsFlyout\(' -or
@@ -395,7 +396,7 @@ if ($settingsFlyoutSource -notmatch '"chat-alerts" => "Chat alerts"' -or
     (Test-Path -LiteralPath (Join-Path $source 'MainWindow.ChatAlertsPopup.cs'))) {
     $errors.Add('Chat alerts must share the Settings navigation and retain three independent preferences.')
 }
-if ($controlStyles -notmatch 'Setter Property="Height" Value="39"' -or
+if ($controlStyles -notmatch 'Setter Property="MinHeight" Value="40"' -or
     $shellXaml -match 'Chat alerts \(Mess') {
     $errors.Add('Settings menu rows must be consistent and chat alert menu labels concise.')
 }
@@ -437,33 +438,36 @@ if ($heartbeatBody -notmatch '_uiHeartbeatTimer\?\.SetRunning\(IsWindowPresented
     $errors.Add('UI heartbeat must stay disarmed while hidden or minimised.')
 }
 
-# 2.60.5: cohesive native indigo shell with short-window Settings safety.
-$designTokens = [IO.File]::ReadAllText((Join-Path $source 'WorkChatTheme.xaml'))
-if ($designTokens -notmatch 'x:Key="ShellHeroBrush"' -or
-    $designTokens -notmatch 'x:Key="ShellRailDepthBrush"' -or
-    $designTokens -notmatch 'x:Key="ShellAccentOutlineBrush"' -or
-    $shellXaml -notmatch 'Background="\{StaticResource ShellRailDepthBrush\}"' -or
-    $shellXaml -notmatch 'Text="New tab"' -or
-    $settingsFlyoutSource -notmatch '_settingsFlyoutFrame\.MaxHeight' -or
-    $settingsFlyoutSource -notmatch '_settingsFlyoutFooter\.Visibility') {
-    $errors.Add('2.60.5 premium shell tokens or compact Settings safety regressed.')
-}
-
-# Core 2.60: Quiet Workbench tokens and original controls.
+# Quiet Workspace shell: one colour source, a flat rail, and Settings that fits short windows.
 $themeTokens = [IO.File]::ReadAllText((Join-Path $source 'WorkChatTheme.xaml'))
-foreach ($token in @('#0E1120', '#191D30', '#252B41', '#B8A9FF', '#394057')) {
-    if (-not $themeTokens.Contains($token)) { $errors.Add("Unified shell theme token missing: $token") }
+foreach ($token in @('ShellCanvasBrush', 'ShellRailBrush', 'ShellSurfaceBrush', 'ShellElevatedBrush',
+                     'ShellLineBrush', 'ShellTextBrush', 'ShellMutedBrush', 'ShellAccentBrush', 'ShellFocusVisual')) {
+    if ($themeTokens -notmatch ('x:Key="' + $token + '"')) { $errors.Add("Shell theme token missing: $token") }
 }
-# 2.60 native WPF hierarchy: blank tab surface, flat colours and original pixel icons.
+if ($themeTokens -match 'GradientBrush') { $errors.Add('The shell theme must stay flat.') }
+foreach ($name in @('MainWindow.xaml', 'WorkChatControls.xaml', 'BrowserStyles.xaml', 'BrowserDialogStyles.xaml')) {
+    if ([IO.File]::ReadAllText((Join-Path $source $name)) -match '"#[0-9A-Fa-f]{6,8}"') {
+        $errors.Add("Hard-coded colour outside the theme: $name")
+    }
+}
+# AppUpdateWindow keeps its own palette until the updater itself is next revised.
+Get-ChildItem -LiteralPath $source -File -Filter '*.cs' | Where-Object { $_.Name -ne 'AppUpdateWindow.cs' } | ForEach-Object {
+    if ([IO.File]::ReadAllText($_.FullName) -match 'Color\.From(Rgb|Argb)\(|FrozenBrush\(') {
+        $errors.Add("Hard-coded colour in code: $($_.Name)")
+    }
+}
 if ($shellXaml -notmatch 'x:Name="BrowserNewTabOverlay"' -or
     $shellXaml -notmatch 'Text="New tab"' -or
-    $themeTokens -notmatch 'SolidColorBrush x:Key="ShellChromeGradientBrush"') {
-    $errors.Add('2.60 Quiet Workbench shell layout regressed.')
+    $shellXaml -notmatch 'Background="\{StaticResource ShellRailBrush\}"' -or
+    $settingsFlyoutSource -notmatch '_settingsFlyoutFrame\.MaxHeight' -or
+    $settingsFlyoutSource -notmatch '_settingsFlyoutFooter\.Visibility' -or
+    $settingsFlyoutSource -notmatch '_settings\.IsSavingPaused') {
+    $errors.Add('Shell layout, compact Settings safety or the save warning regressed.')
 }
 if ($settingsFlyoutSource -match 'Width = 310' -or
     $alertSettingsSource -notmatch 'ShowSettingsPage\("chat-alerts"\)' -or
     $shellXaml -notmatch 'Source="{StaticResource MessengerPixelIcon}"') {
-    $errors.Add('Figma-to-WPF port: Settings or original pixel icon contract regressed.')
+    $errors.Add('Settings or original pixel icon contract regressed.')
 }
 
 # 2.59.0 R2: the Figma rail is 50/58 DIPs; Quick test must match production.

@@ -14,9 +14,16 @@ public partial class MainWindow
             _updateWindow.Activate();
             return;
         }
-        _updateWindow = new AppUpdateWindow(ExitApplication, GetUpdateBlocker) { Owner = this };
+        _updateWindow = CreateUpdateWindow(ExitApplication, GetUpdateBlocker);
         _updateWindow.Closed += (_, _) => _updateWindow = null;
         _updateWindow.Show();
+    }
+
+    private AppUpdateWindow CreateUpdateWindow(Action exit, Func<string?> blocker)
+    {
+        var window = new AppUpdateWindow(exit, blocker) { Owner = this };
+        UseDarkChrome(window);
+        return window;
     }
 
     private string? GetUpdateBlocker()

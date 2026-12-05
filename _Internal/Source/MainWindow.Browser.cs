@@ -66,8 +66,7 @@ public partial class MainWindow
             throw new InvalidOperationException("WebView2 environment is not ready.");
 
         _browserInitialized = true;
-        LoadingText.Text = "Opening Web...";
-        LoadingOverlay.Visibility = Visibility.Visible;
+        ShowSiteLoadingOverlay(MiniSite.Web, LoadingTextForSite(MiniSite.Web), force: true);
 
         IReadOnlyList<string> restored = _settings.BrowserTabUrls.Count > 0
             ? _settings.BrowserTabUrls.Take(MaxBrowserTabs).ToArray()
@@ -447,7 +446,7 @@ public partial class MainWindow
                     MaxWidth = 178,
                     Height = 30,
                     Margin = new Thickness(0, 0, 5, 0),
-                    CornerRadius = new CornerRadius(9),
+                    CornerRadius = new CornerRadius(8),
                     BorderThickness = new Thickness(1),
                     Tag = tab,
                     ClipToBounds = true
@@ -482,13 +481,12 @@ public partial class MainWindow
                 var pin = new System.Windows.Controls.Button
                 {
                     Style = (Style)FindResource("BrowserTabCloseButtonStyle"),
-                    Content = tab.Pinned ? "◆" : "◇",
+                    FontFamily = SymbolFont,
                     Width = 21,
                     Height = 25,
                     Margin = new Thickness(0, 2, 0, 2),
-                    FontSize = 9,
-                    Tag = tab,
-                    ToolTip = tab.Pinned ? "Unpin tab" : "Pin tab — prevent hibernation (max 2)"
+                    FontSize = 11,
+                    Tag = tab
                 };
                 Grid.SetColumn(pin, 1);
                 pin.Click += (_, _) => ToggleBrowserTabPin(tab);
@@ -496,12 +494,14 @@ public partial class MainWindow
                 var close = new System.Windows.Controls.Button
                 {
                     Style = (Style)FindResource("BrowserTabCloseButtonStyle"),
-                    Content = "×",
+                    Content = "\uE8BB",
+                    FontFamily = SymbolFont,
                     Margin = new Thickness(0, 2, 3, 2),
-                    FontSize = 14,
+                    FontSize = 9,
                     Tag = tab,
                     ToolTip = "Close tab"
                 };
+                System.Windows.Automation.AutomationProperties.SetName(close, "Close tab");
                 Grid.SetColumn(close, 2);
                 close.Click += async (_, _) => await RunBrowserUiActionAsync(
                     () => CloseBrowserTabAsync(tab),
@@ -523,11 +523,32 @@ public partial class MainWindow
 
         foreach (BrowserTabState tab in _browserTabs)
             RefreshBrowserTabVisual(tab);
+        // A strip that already overflows scrolls to the current tab after layout. Overflow that
+        // appears only now (new tab, narrower window) arrives through ScrollChanged instead.
+        if (BrowserTabsScroller.ScrollableWidth > 0)
+            Dispatcher.BeginInvoke(new Action(ShowCurrentBrowserTab), System.Windows.Threading.DispatcherPriority.Loaded);
 
         BrowserNewTabButton.IsEnabled = _browserTabs.Count < MaxBrowserTabs;
         BrowserNewTabButton.ToolTip = _browserTabs.Count < MaxBrowserTabs
             ? $"New tab ({_browserTabs.Count}/{MaxBrowserTabs})"
             : "Maximum 5 tabs";
+    }
+
+    private void BrowserTabsScroller_ScrollChanged(object sender, System.Windows.Controls.ScrollChangedEventArgs e)
+    {
+        if (e.ExtentWidthChange != 0 || e.ViewportWidthChange != 0)
+            ShowCurrentBrowserTab();
+    }
+
+    // In a narrow window the strip scrolls; keep the current tab in view.
+    private void ShowCurrentBrowserTab()
+    {
+        if (_activeBrowserTab?.TabRoot is not { IsVisible: true } tab || BrowserTabsScroller.ScrollableWidth <= 0 ||
+            !BrowserTabsScroller.IsAncestorOf(tab))
+            return;
+        double left = tab.TranslatePoint(default, BrowserTabsScroller).X;
+        if (left < -0.5 || left + tab.ActualWidth > BrowserTabsScroller.ViewportWidth + 0.5)
+            tab.BringIntoView();
     }
 
     private void RefreshBrowserTabVisual(BrowserTabState tab)
@@ -542,10 +563,15 @@ public partial class MainWindow
         tab.TabRoot.Background = active ? BrowserTabBackgroundActiveBrush : BrowserTabBackgroundInactiveBrush;
         tab.TabRoot.BorderBrush = active ? BrowserTabBorderActiveBrush : BrowserTabBorderInactiveBrush;
         tab.TabRoot.Opacity = tab.Hibernated ? 0.45 : tab.Sleeping ? 0.62 : 1.0;
-        tab.PinButton.Content = tab.Pinned ? "◆" : "◇";
-        tab.PinButton.Foreground = tab.Pinned ? BrowserTabPinActiveBrush : BrowserTabCloseInactiveBrush;
+        // The pin is offered on the current tab; pinned tabs always show it.
+        tab.PinButton.Visibility = active || tab.Pinned ? Visibility.Visible : Visibility.Collapsed;
+        tab.PinButton.Content = tab.Pinned ? "\uE840" : "\uE718";
+        tab.PinButton.Foreground = tab.Pinned ? BrowserTabPinActiveBrush : BrowserTabTitleInactiveBrush;
         tab.PinButton.ToolTip = tab.Pinned ? "Unpin tab" : "Pin tab — prevent hibernation (max 2)";
-        tab.CloseButton.Foreground = active ? BrowserTabCloseActiveBrush : BrowserTabCloseInactiveBrush;
+        System.Windows.Automation.AutomationProperties.SetName(tab.PinButton, tab.Pinned ? "Unpin tab" : "Pin tab");
+        System.Windows.Automation.AutomationProperties.SetName(tab.TabButton, tab.TabTitleText.Text);
+        System.Windows.Automation.AutomationProperties.SetItemStatus(tab.TabButton, active ? "Current tab" : string.Empty);
+        tab.CloseButton.Foreground = active ? BrowserTabTitleActiveBrush : BrowserTabTitleInactiveBrush;
     }
 
     private void ToggleBrowserTabPin(BrowserTabState tab)
@@ -791,9 +817,10 @@ public partial class MainWindow
     {
         if (BrowserNewTabOverlay is null)
             return;
-        BrowserNewTabOverlay.Visibility = _activeBrowserTab?.IsBlank == true
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        bool blank = _activeBrowserTab?.IsBlank == true;
+        if (blank)
+            RefreshBrowserRecentPages();
+        BrowserNewTabOverlay.Visibility = blank ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateBrowserAddressPlaceholder()

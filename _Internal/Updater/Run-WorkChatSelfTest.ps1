@@ -3,7 +3,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Executable,
     [Parameter(Mandatory=$true)][string]$ReportDirectory,
-    [ValidateSet('Quick','Full','Benchmark')][string]$Mode = 'Full',
+    [ValidateSet('Quick','Full','Benchmark','Capture')][string]$Mode = 'Full',
     [string]$Case = '',
     [int]$Shuffle = 0,
     [ValidateRange(1,20)][int]$Rounds = 3,
@@ -11,7 +11,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $modeName = $Mode.ToLowerInvariant()
-if ($TimeoutSeconds -eq 0) { $TimeoutSeconds = @{ quick = 150; full = 420; benchmark = 240 }[$modeName] }
+if ($TimeoutSeconds -eq 0) { $TimeoutSeconds = @{ quick = 150; full = 420; benchmark = 240; capture = 200 }[$modeName] }
 
 # These behaviours protect user data, logins and security: a Quick or Full run without
 # an explicit -Case must report every one of them as PASS.
@@ -19,7 +19,8 @@ $requiredCases = @(
     'smoke.environment', 'smoke.shell', 'smoke.web-page',
     'data.settings-recovery', 'data.history-corrupt', 'data.benchmark-csv-privacy', 'data.retired-features-untouched',
     'security.uri-policy', 'security.popup-blocked', 'security.alert-origins', 'security.vencord-manifest', 'security.update-feed',
-    'resource.hover-creates-nothing', 'resource.unmeasured-never-lowers', 'core.call-protection')
+    'resource.hover-creates-nothing', 'resource.unmeasured-never-lowers', 'core.call-protection',
+    'ui.accessible-names', 'ui.settings-save-notice')
 
 $exe = [IO.Path]::GetFullPath($Executable)
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf) -or [IO.Path]::GetFileName($exe) -ne 'WorkChatMini.exe') {
@@ -167,7 +168,7 @@ try {
     Copy-Item -LiteralPath $appReport -Destination $target -Force
     $parsed = Read-Report $run $modeName
     $problems = $parsed.Problems
-    if (-not $Case) {
+    if (-not $Case -and $modeName -ne 'capture') {
         foreach ($id in $requiredCases) {
             if (@($parsed.Cases | Where-Object { $_.Id -eq $id -and $_.Status -eq 'PASS' }).Count -ne 1) {
                 $problems.Add("required case did not pass: $id")
@@ -188,6 +189,13 @@ try {
         Show-Failure $run.Text $parsed.Cases
         Write-Host "BLOCKED $modeName - $totals -> $target" -ForegroundColor Yellow
         exit 2
+    }
+    if ($modeName -eq 'capture') {
+        $shots = Join-Path $reportDir 'screenshots'
+        New-Item -ItemType Directory -Force -Path $shots | Out-Null
+        Remove-Item -Path (Join-Path $shots '*.png') -Force   # Only this run's pictures.
+        Copy-Item -Path (Join-Path $testData 'Shots\*.png') -Destination $shots -Force
+        Write-Host "Screenshots (review them yourself; capturing is not a visual pass): $shots"
     }
     Write-Host "PASSED $modeName - $totals -> $target" -ForegroundColor Green
     exit 0

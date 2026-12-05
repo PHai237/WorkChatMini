@@ -90,6 +90,8 @@ public sealed class AppSettings
     // The store these settings were loaded from; Save() writes back to it.
     private SettingsStore? _store;
 
+    internal bool IsSavingPaused => _store?.IsWriteProtected == true;
+
     private static SettingsStore DefaultStore => LazyInitializer.EnsureInitialized(ref _defaultStore, () =>
     {
         SettingsStore store = CreateStore(Path.Combine(AppDataDirectory, "settings.json"),

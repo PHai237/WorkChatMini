@@ -1,6 +1,6 @@
 # Agent toolkit — WorkChat Mini
 
-Kiểm tra ngày 2026-12-05 qua GitHub API và đọc trực tiếp hook/manifest/README chính. **Không cài, không chạy script nào của các repo dưới đây.** Đây không phải security review toàn bộ mã nguồn của chúng.
+Kiểm tra ngày 2026-12-05 qua GitHub API và đọc trực tiếp hook/manifest/README/skill chính. **Không cài, không chạy script nào của các repo dưới đây.** Đây không phải security review toàn bộ mã nguồn của chúng.
 
 ## Được chọn (đang dùng)
 | Công cụ | Dùng khi | Chi phí / rủi ro |
@@ -24,6 +24,16 @@ Subagent: không dùng mặc định, chỉ khi owner yêu cầu.
 | [affaan-m/ECC](https://github.com/affaan-m/ECC) | MIT, v2.2.3 (`4adeee67`) | Bộ harness rất lớn (>1000 file SKILL.md) | `hooks.json` ~56k ký tự; MCP chạy `npx`; trùng nhiều chức năng có sẵn | **Không cài.** Danh mục để xem sau: `csharp-testing`, `dotnet-patterns`, `windows-desktop-e2e`, `context-budget` (chưa review nội dung) |
 
 Ghi chú: `docs/UI_SKILLS_2.60.4.md` dẫn `github.com/tasteskill/tasteskill`; URL này trả 404 ngày 2026-12-05. Upstream được kiểm tra là `Leonxlnx/taste-skill`.
+
+## Tham khảo cho WCM-007 (UI "Quiet Workspace")
+Chỉ đọc tài liệu dạng văn bản; không cài, không chạy, không chép mã hay đoạn văn, không thêm dependency.
+
+| Nguồn | Bản đã đọc | Đã dùng cho |
+|---|---|---|
+| [pbakaus/impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0) | `beceab62`: skill chính, craft floor, chế độ operate, audit native | Chính: danh sách soát lỗi (focus nhìn thấy được, độ tương phản, trạng thái nút, mật độ, không card lồng card) |
+| [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) (MIT) | `952435f6`: skill chính | Ít: một màu nhấn, ít cấp chữ. Phần lớn nhắm tới landing page web nên bỏ qua |
+| [heydamir/unslop](https://github.com/heydamir/unslop) (CC-BY-4.0, tác giả Damir Sokolovsky) | `8091f22a`: skill chính | Soát cuối: bỏ gradient trang trí, nhãn thừa phía trên tiêu đề, chữ mô tả thừa |
+| [lepoco/wpfui](https://github.com/lepoco/wpfui) (MIT) | `35eae0e6`: chỉ license, bản phát hành | Không dùng mã hay pattern cụ thể trong đợt này |
 
 ## Trước khi bật thêm công cụ
 1. Nêu vấn đề cụ thể mà công cụ native không giải quyết được.

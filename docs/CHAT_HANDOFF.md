@@ -1,17 +1,18 @@
 # CHAT HANDOFF — WorkChat Mini
 
-Cập nhật: 2026-12-05, sau WCM-006.2.
+Cập nhật: 2026-12-05, sau WCM-007.
 
 ## Checkpoint
 - Version 2.60.11. `main` = `origin/main` = `bf1b2390` (tag local `wcm-002/baseline`).
-- Branch local `wcm-006.2-test-system`, tách từ `b676a43` (branch `wcm-006.1-resource-efficiency`). Các branch trước giữ nguyên. **Chưa push branch nào.**
+- Branch local `wcm-007-quiet-workspace`, tách từ `4a127f1` (WCM-006.2) ← `b676a43` (WCM-006.1) ← `14cae7f` (WCM-006). Các branch trước giữ nguyên. **Chưa push branch nào.**
 - Working copy chính thức: thư mục Git `WorkChatMini-git`. Thư mục giải nén cũ `Workchat` chỉ để tham chiếu.
 - Thư mục nào đọc, bỏ qua, là generated hay riêng tư: xem `CODEBASE_MAP.md`, mục "Folders: what to read".
-- Backlog, bằng chứng, audit và archive: `../WorkChatMini-private/` (máy owner, ngoài repo). Không chép vào repo.
+- Backlog, bằng chứng, audit, ảnh chụp giao diện và archive: `../WorkChatMini-private/` (ngoài repo). Không chép vào repo.
 
 ## Quyết định đã chốt
 - Native WPF + C# + WebView2; không rewrite; không React/Electron/GSAP/npm; không thêm UI framework nặng.
 - Không cài skill/plugin/MCP ngoài; xem `AGENT_TOOLKIT.md`.
+- Giao diện theo hệ "Quiet Workspace": chỉ dùng token `Shell*`, 4 cỡ chữ, không gradient, không animation lặp để trang trí. Luật: `CODEBASE_MAP.md`, mục "UI design system".
 - Không đổi ngưỡng Memory Saver khi chưa có benchmark so sánh được.
 - URI do trang web cung cấp đi qua `PageUriPolicy.cs`; không thêm lời gọi Windows shell cho các URI này.
 - Reading Hub và AI Story đã retired. Dữ liệu cũ trên máy người dùng (`Reading\`, `AI\`) không được mở, sửa hay xoá.
@@ -21,23 +22,62 @@ Cập nhật: 2026-12-05, sau WCM-006.2.
 - Mẫu tài nguyên thiếu process không được coi là 0 và không bao giờ làm giảm mức pressure.
 
 ## Task hiện tại
-**WCM-006.2 — Cải tổ hệ thống test: xong.** Tiếp theo: WCM-007 (UI "Quiet Workspace"), branch và commit riêng.
+**WCM-007 — Quiet Workspace UI: xong, chờ ChatGPT và owner review giao diện.** Không làm tiếp việc mới trước khi có review.
 
-- Test nằm ở `_Internal/Source/SelfTest/`, 45 case theo nhóm; mỗi case độc lập, có timeout, trạng thái PASS/FAIL/SKIP/BLOCKED. Pressure bộ nhớ được cố định, Web tab dùng server loopback.
-- Chế độ: `AUTO-TEST.bat --built --quick | (mặc định full) | --benchmark | --release`. Cách dùng: `TESTING.md`.
-- CI vẫn gọi `AUTO-TEST.bat --built --nopause` (nay là Full). Runner cũ đã cài vẫn đọc được báo cáo của bản mới.
-- Sản phẩm chỉ đổi ở dòng lệnh self-test và việc báo lỗi khởi động bằng report thay vì hộp thoại khi đang self-test.
+Đã đổi:
+- **Theme:** gộp hai bộ token (`Shell*`, `Settings*`) thành một; bỏ gradient; thêm focus ring chung, scrollbar tối mảnh, style progress bar, menu, divider.
+- **Rail:** bỏ logo chữ; mọi nút icon có tên cho trình đọc màn hình; trạng thái active không còn lệch.
+- **Settings:** popup 560 DIP (hẹp: vừa cạnh rail), header 48, bỏ thẻ tổng quan và mô tả thừa, hàng phẳng một mẫu, giá trị thật bên phải; Tab xoay vòng trong popup, đóng thì trả focus; cảnh báo khi file settings không đọc được nên thay đổi không được lưu.
+- **Browser:** icon điều hướng hệ thống; nút ghim chỉ hiện trên tab đang chọn hoặc đã ghim; tab đang chọn luôn nằm trong vùng nhìn thấy khi dải tab bị tràn; new tab có quick links và "Recent" lấy từ history.
+- **Loading:** icon app, một dòng trạng thái, thanh 2 px; animation chỉ chạy khi overlay hiện và Windows cho phép.
+- **Cửa sổ phụ:** companion, hộp xoá dữ liệu, cửa sổ update dùng thanh tiêu đề tối (nội dung cửa sổ update giữ nguyên vì không sửa updater).
+- **Ngôn ngữ:** giao diện tiếng Anh; các message box tiếng Việt còn sót đã đổi sang tiếng Anh.
+- Lỗi tìm thấy khi xem ảnh và đã sửa: Settings rộng hơn cửa sổ 330 (có từ bản trước), popup tràn xuống dưới cửa sổ, sai icon hai hàng Settings, tab đang chọn bị khuất ở cửa sổ hẹp, placeholder ô địa chỉ bị cắt.
 
-| Kiểm tra WCM-006.2 | Kết quả |
+### Kết quả kiểm tra WCM-007
+| Kiểm tra | Kết quả |
 |---|---|
-| `AUTO-TEST.bat --release` (source check, build 0 warning, source check sau build, Full, package, release gate, inventory, whitespace) | PASS cả 9 bước |
-| Full 45 case / Quick 31 case, cả hai thứ tự xáo trộn | PASS, không SKIP/BLOCKED |
-| Benchmark 3 vòng; `--case`; case không tồn tại (BLOCKED, exit 2); ép timeout (dừng, không sót process) | đạt |
-| Runner của WCM-006.1 chạy trên bản mới | PASS |
+| `AUTO-TEST.bat --release` trên source cuối (source check, publish script tests, build, source check sau build, Full, package, release gate, publish inventory dry-run, whitespace) | PASS cả 9 bước |
+| Full / Quick | 51/51 và 37/37, không SKIP/BLOCKED |
+| Full thứ tự xáo trộn (seed 2024) | 51/51 (trước thay đổi cuối chỉ ở chế độ chụp ảnh) |
+| Settings recovery, URI security, performance, UI regression | nằm trong Full, PASS |
+| Chế độ chụp ảnh | 40 ảnh ở display scale 125%; đã xem bằng mắt |
 
-Thời gian: bộ cũ Quick + Stress khoảng 40 s; mới Quick 9–14 s, Full 23–36 s. Trên máy owner các run sau sự cố khởi động lại được chạy với GPU của WebView2 test tắt; chưa chạy bộ mới trên GitHub Actions.
+### Benchmark WCM-006.2 → WCM-007
+Workload offline cố định, pressure cố định Normal, GPU của WebView2 test tắt; 2 cặp chạy xen kẽ, mỗi lần 3 vòng. Hai giá trị là hai lần chạy.
 
-Một case chập chờn (`performance.heartbeat-disarmed`) đã sửa: đợi điều kiện thay vì một nhịp dispatcher.
+| Chỉ số (median) | WCM-006.2 | WCM-007 |
+|---|---|---|
+| Khởi động self-test | 614 / 592 ms | 554 / 569 ms |
+| Chuyển tab đã load | 31,9 / 45,9 ms | 31,9 / 31,9 ms |
+| Chuyển tab, p95 | 48 / 54 ms | 60 / 48 ms |
+| Khôi phục tab hibernate | 147 / 165 ms | 148 / 145 ms |
+| Vẽ trang Settings | 1,8 / 1,8 ms | 1,6 / 1,9 ms |
+| Host private RAM, hiện cửa sổ, idle | 81,2 / 84,2 MiB | 80,4 / 80,6 MiB |
+| Cả app private RAM, hiện cửa sổ, idle | 235 / 236 MiB | 234 / 235 MiB |
+| Process WebView2 | 8 / 8 | 8 / 8 |
+| CPU idle host (hiện và ẩn, % một lõi) | 0,16–0,47 | 0,16–0,47 |
+
+Đọc đúng: **không nặng hơn một cách đo được; không tuyên bố nhanh hơn hay nhẹ hơn.** Thời gian chuyển tab bị lượng tử theo nhịp 15,6 ms nên median nhảy giữa khoảng 31 và 47 ms (chính bản cũ cũng vậy). Một bản trung gian của WCM-007 cho khoảng 47 ms ở cả 6 lần chạy; sau khi bỏ lệnh dispatch cuộn tab thừa lúc dải tab chưa tràn thì 2/2 lần về khoảng 32 ms. Nguyên nhân chưa được chứng minh chắc chắn.
+
+### Chưa kiểm
+- DPI 100 / 150 / 200%: **chưa kiểm** (máy đo chỉ chạy 125%). Case `ui.layout-rules` chỉ là phép tính bố cục.
+- Trình đọc màn hình thật (chỉ kiểm tên UI Automation); Windows High Contrast (chưa xử lý riêng).
+- Focus bàn phím mới kiểm ở rail và trang Playback (phím Tab gửi vào cửa sổ test); chưa có người thật đi hết mọi màn hình bằng bàn phím.
+- Tài khoản thật, call Discord, YouTube phát nền, notification khi ẩn, Vencord, one-click update.
+- GitHub Actions với bộ test mới.
+
+### Giới hạn đã biết
+- Cửa sổ rất thấp (960×260): rail chỉ thấy 2 icon app, phải cuộn.
+- Nội dung `AppUpdateWindow` còn bảng màu navy cũ.
+- Trang lỗi tải web là trang của Edge/WebView2.
+- Lần chạy đầu ngay sau khi build có lúc không ra report: .NET không giải nén được bundle single-file vào thư mục tạm (Event Log, .NET Runtime 1023). Chạy lại thì qua; runner không tự retry.
+
+## WCM-006.2 — Test system (xong)
+- Test nằm ở `_Internal/Source/SelfTest/` theo nhóm; mỗi case độc lập, có timeout, trạng thái PASS/FAIL/SKIP/BLOCKED. Pressure bộ nhớ được cố định, Web tab dùng server loopback.
+- Chế độ: `AUTO-TEST.bat --built --quick | (mặc định full) | --benchmark | --capture | --release`. Cách dùng: `TESTING.md`.
+- CI vẫn gọi `AUTO-TEST.bat --built --nopause` (nay là Full). Runner cũ đã cài vẫn đọc được báo cáo của bản mới.
+- Kết quả tại checkpoint: release mode PASS, Full 45/45, Quick 31/31, thứ tự xáo trộn PASS. Bộ cũ Quick + Stress khoảng 40 s; mới Quick 9–14 s, Full 23–36 s.
 
 ## WCM-006.1 — Resource efficiency (xong)
 
@@ -62,13 +102,7 @@ Không kết luận được: thời gian tải xong trang (780–4817 ms), kh�
 
 Không đo: tài khoản thật, chat alert tới khi ẩn, call, audio, RAM máy thiếu.
 
-## Kết quả test WCM-006.1
-| Kiểm tra | Kết quả |
-|---|---|
-| SOURCE-CHECK trước và sau BUILD | PASS |
-| BUILD.bat | PASS, 0 warning/error |
-| AUTO-TEST Quick / Stress | 46/0/0 và 46/0/0 |
-| `Test-ReleaseGate.ps1`, publish inventory dry-run, `git diff --check` | PASS |
+Kết quả tại checkpoint: SOURCE-CHECK trước và sau BUILD, BUILD 0 warning, Quick/Stress 46/0/0, release gate, publish inventory dry-run, `git diff --check`: PASS.
 
 ## Số liệu WCM-006 (nền so sánh)
 **Baseline trước thay đổi (bản 2.60.11, dùng thật, máy owner):**
@@ -98,38 +132,11 @@ Self-test trong app đo lại trên 10 process: 53–65 ms so với 0,3–0,4 ms
 ## Chưa đo được, cần owner
 Làm theo `RESOURCE-BENCHMARK.md`, mục "Benchmarks still needed": CPU idle/nền thật, độ trễ wake từ suspend/hibernate khi dùng thật, Discord đang call, YouTube phát nền, notification khi ẩn, Split View/Companion, tần suất "Slow resource telemetry" sau thay đổi.
 
-## Kết quả test WCM-006 (2026-12-05)
-| Kiểm tra | Kết quả |
-|---|---|
-| SOURCE-CHECK trước BUILD, sau BUILD, sau AUTO-TEST | PASS |
-| BUILD.bat | PASS, 0 warning/error |
-| AUTO-TEST Quick / Stress | 44/0/0 và 44/0/0 |
-| Settings recovery (21 kịch bản), URI policy/popup | PASS (trong self-test) |
-| `Test-ReleaseGate.ps1` | PASS |
-| Publish inventory dry-run | trùng đúng với file tracked |
-| `git diff --check` | PASS |
-
-Case: 42 → 44, thêm "Process counters: same numbers, cheaper capture" và "UI heartbeat disarmed while hidden or minimised". Case "Adaptive sleeping sync backoff" từng FAIL khi máy thiếu RAM (app vào mức Critical); nay case tự cố định mức pressure và kiểm cả mức Critical.
-
 ## Hành vi cần biết
 - Popup từ app ghim chỉ mở `http`/`https`; popup bị chặn chỉ có log, chưa có thông báo UI.
 - Settings: thiếu `settings.json` nhưng còn `.bak` hợp lệ thì khôi phục. Muốn reset: đóng app rồi dời cả hai file đi.
 - Chỉ hỗ trợ một instance (mutex theo phiên đăng nhập Windows).
 - Self-test cố định mức pressure Normal; hành vi theo RAM thật không được tự kiểm ngoài các case policy.
-
-## Đề xuất WCM-007 — UI redesign (chưa làm)
-Hướng: premium, gọn, tối, native WPF; giữ icon pixel-art; ít chữ, ít thành phần thừa; không framework web; chưa thêm animation phức tạp.
-
-Hiện trạng (đếm từ XAML): hai họ token song song (`Shell*`, `Settings*`); `MainWindow.xaml` có 40 màu viết cứng và 15 cỡ chữ, `MainWindowStyles.xaml` thêm 34 màu; XAML chỉ có 2 `AutomationProperties.Name` (một phần gán từ code); chưa xử lý High Contrast; giao diện trộn tiếng Anh và tiếng Việt.
-
-Thứ tự đề xuất, mỗi bước một thay đổi riêng:
-1. **Token:** gộp một bộ màu, thang chữ 4–5 cỡ, khoảng cách theo bội 4; thay màu viết cứng.
-2. **Rail:** giữ đích bấm 46 DIP; một kiểu chỉ báo active/sleeping/alert; tên UIA và focus ring cho mọi nút.
-3. **Settings Control Center:** một mẫu hàng, nhóm theo việc, bớt mô tả; đi được hết bằng phím.
-4. **Tab trình duyệt và context menu:** tab gọn hơn, thấy trạng thái ngủ/hibernate; 7 context menu cùng một style.
-5. **Split View và cửa sổ hẹp:** chốt bố cục ở 330/520/760/960 DIP (breakpoint hiện tại 520 và 760).
-6. **Loading state:** icon app + một dòng trạng thái thay cho khối chữ; tôn trọng thiết lập animation của Windows.
-7. **Kiểm chứng:** ảnh chụp ở 100/150/200% DPI và checklist bàn phím trước khi gọi là đạt.
 
 ## Backlog
 - Cửa sổ thu nhỏ (không ẩn): WebView đang chọn vẫn visible nên Memory Saver không suspend nó. Quan sát, chưa sửa; cần benchmark trước.
@@ -138,7 +145,10 @@ Thứ tự đề xuất, mỗi bước một thay đổi riêng:
 - Khởi động: phần lớn thời gian là tạo WebView Messenger sau khi environment sẵn sàng; chưa có phương án an toàn đã đo.
 - Chưa có công cụ reset settings an toàn.
 - Quyết định có cho `mailto:`/`tel:` từ popup app ghim (qua hộp xác nhận) hay không.
-- Inventory publish còn 139 file; `Ship-GitHub.ps1` dừng nếu dưới 120.
+- `Ship-GitHub.ps1` dừng nếu inventory publish dưới 120 file.
+- Animation loading chuyên sâu: để WCM-008.
+- Xem lại bảng màu cửa sổ update khi được phép sửa updater.
+- Kiểm tra 100/150/200% DPI và High Contrast trên máy phù hợp.
 - Updater Security: owner tạm hoãn.
 
 ## Lưu ý
@@ -148,4 +158,4 @@ Thứ tự đề xuất, mỗi bước một thay đổi riêng:
 - Release workflow từ chối trùng tag `v2.60.11`: lần publish tới cần tăng version cùng lúc.
 
 ## Bước tiếp theo
-WCM-007. Dừng sau WCM-007 để ChatGPT và owner review giao diện.
+ChatGPT và owner review giao diện WCM-007. Chỉ publish khi owner yêu cầu (cần tăng version).

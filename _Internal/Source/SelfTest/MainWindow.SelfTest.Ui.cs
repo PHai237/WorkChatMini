@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
@@ -20,7 +21,13 @@ public partial class MainWindow
         new("ui.settings-placement", true, VerifySettingsPlacementSelfTest),
         new("ui.layout-rules", true, VerifyLayoutRulesSelfTest),
         new("ui.pixel-icons", true, VerifyPixelIconsSelfTest),
-        new("ui.window-presets", true, VerifyWindowPresetsSelfTest)
+        new("ui.window-presets", true, VerifyWindowPresetsSelfTest),
+        new("ui.accessible-names", true, VerifyAccessibleNamesSelfTest),
+        new("ui.theme-contrast", true, VerifyThemeContrastSelfTest),
+        new("ui.settings-save-notice", true, VerifySettingsSaveNoticeSelfTest),
+        new("ui.new-tab-recent", true, VerifyNewTabRecentSelfTest),
+        new("ui.tab-strip-follows-selection", true, VerifyTabStripFollowsSelectionSelfTest),
+        new("ui.loading-motion", true, VerifyLoadingMotionSelfTest)
     };
 
     private WpfButton[] SettingsButtons(System.Windows.Controls.Panel? panel) =>
@@ -116,6 +123,21 @@ public partial class MainWindow
             Height = 300;
             UpdateLayout();
             UpdateSettingsFlyoutSize();
+            double width = Width;
+            try
+            {
+                Width = 330;
+                UpdateLayout();
+                UpdateSettingsFlyoutSize();
+                Require(_settingsFlyoutFrame!.Width + SidebarColumn.Width.Value <= ActualWidth,
+                    $"Settings is wider than a narrow window: {_settingsFlyoutFrame.Width:0} beside the rail at {ActualWidth:0}.");
+            }
+            finally
+            {
+                Width = width;
+                UpdateLayout();
+                UpdateSettingsFlyoutSize();
+            }
             Require(_settingsFlyoutFrame!.MaxHeight <= Math.Max(180, ActualHeight - 16) + 0.5 &&
                 _settingsFlyoutFrame.Width is >= 240 and <= 410 && _settingsFlyoutFooter!.Visibility == Visibility.Collapsed,
                 "Settings does not fit a short window.");
@@ -169,6 +191,157 @@ public partial class MainWindow
     {
         Require(!IsKnownPreset("1/16") && AreaFraction("1/8") == 0.125, "The retired 1/16 window size is selectable again.");
         return Task.CompletedTask;
+    }
+
+    // Icon-only controls must still be announced by screen readers.
+    private Task VerifyAccessibleNamesSelfTest()
+    {
+        WpfButton[] rail = AppSwitcherExpandedPanel.Children.OfType<WpfButton>().ToArray();
+        Require(rail.Length == 6 && AppSwitcherExpandedPanel.Children.Count == 6, "The rail must hold only the six apps.");
+        foreach (WpfButton button in rail.Concat(new[] { SplitButton, MoreMenuButton, BrowserNewTabButton,
+            BrowserBackButton, BrowserForwardButton, BrowserReloadButton, BrowserQuickButton }))
+        {
+            Require(!string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetName(button)),
+                $"Icon button without an accessible name: {button.Name}.");
+            Require(button.FocusVisualStyle is not null, $"No keyboard focus ring: {button.Name}.");
+        }
+        return Task.CompletedTask;
+    }
+
+    // WCAG 2.x contrast of every text colour on every surface it can sit on.
+    private Task VerifyThemeContrastSelfTest()
+    {
+        double Luminance(string key)
+        {
+            System.Windows.Media.Color color = ((System.Windows.Media.SolidColorBrush)FindResource(key)).Color;
+            static double Channel(byte value) =>
+                value / 255.0 <= 0.04045 ? value / 255.0 / 12.92 : Math.Pow((value / 255.0 + 0.055) / 1.055, 2.4);
+            return 0.2126 * Channel(color.R) + 0.7152 * Channel(color.G) + 0.0722 * Channel(color.B);
+        }
+        var failures = new List<string>();
+        void Check(string text, params string[] surfaces)
+        {
+            foreach (string surface in surfaces)
+            {
+                double a = Luminance(text), b = Luminance(surface);
+                double ratio = (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+                if (ratio < 4.5) failures.Add($"{text} on {surface} = {ratio:0.00}");
+            }
+        }
+        string[] all = { "ShellCanvasBrush", "ShellRailBrush", "ShellSurfaceBrush", "ShellElevatedBrush",
+            "ShellHoverBrush", "ShellAccentSoftBrush" };
+        Check("ShellTextBrush", all);
+        Check("ShellMutedBrush", all);
+        foreach (string status in new[] { "ShellAccentBrush", "ShellPositiveBrush", "ShellWarningBrush", "ShellDangerBrush" })
+            Check(status, "ShellCanvasBrush", "ShellSurfaceBrush", "ShellElevatedBrush", "ShellHoverBrush");
+        Check("ShellOnAccentBrush", "ShellAccentBrush");
+        Require(failures.Count == 0, "Contrast below 4.5:1: " + string.Join("; ", failures));
+        return Task.CompletedTask;
+    }
+
+    // A settings file that cannot be read stays untouched, and Settings says so.
+    private Task VerifySettingsSaveNoticeSelfTest()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "WorkChatNotice-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        double height = Height;
+        try
+        {
+            string path = Path.Combine(directory, "settings.json");
+            File.WriteAllText(path, "{ not json");
+            SettingsStore store = AppSettings.CreateStore(path, _ => { });
+            AppSettings damaged = AppSettings.Load(store);
+            store.Complete(TimeSpan.FromSeconds(2));
+            Require(damaged.IsSavingPaused && !_settings.IsSavingPaused, "The saving state does not follow the settings store.");
+
+            EnsureSettingsFlyout();
+            Height = 300;
+            UpdateLayout();
+            ShowSettingsSaveState(paused: true);
+            Require(_settingsFlyoutFooter!.Visibility == Visibility.Visible && _settingsSaveNotice!.Visibility == Visibility.Visible &&
+                _settingsSaveState!.Visibility == Visibility.Collapsed, "The warning is hidden in a short window.");
+            UpdateSettingsFlyoutSize();
+            Require(_settingsFlyoutFooter!.Visibility == Visibility.Collapsed && _settingsSaveNotice!.Visibility == Visibility.Collapsed,
+                "A healthy settings file still shows the warning.");
+        }
+        finally
+        {
+            Height = height;
+            UpdateLayout();
+            UpdateSettingsFlyoutSize();
+            try { Directory.Delete(directory, recursive: true); } catch (IOException) { }
+        }
+        return Task.CompletedTask;
+    }
+
+    // The new tab offers the latest pages from history, and nothing when history is empty.
+    private async Task VerifyNewTabRecentSelfTest()
+    {
+        await SwitchToSiteAsync(MiniSite.Web);
+        EnsureBrowserHistoryReady();
+        try
+        {
+            _browserHistory!.Clear();
+            UpdateBrowserNewTabOverlay();
+            Require(BrowserNewTabOverlay.Visibility == Visibility.Visible && BrowserRecentPanel.Visibility == Visibility.Collapsed,
+                "An empty history still shows a Recent section.");
+            for (int i = 1; i <= 7; i++)
+                _browserHistory.Record($"https://example.com/recent{i}", $"Recent {i}");
+            UpdateBrowserNewTabOverlay();
+            WpfButton[] rows = BrowserRecentList.Children.OfType<WpfButton>().ToArray();
+            Require(BrowserRecentPanel.Visibility == Visibility.Visible && rows.Length == 5 &&
+                rows.All(row => row.Tag is string url && url.StartsWith("https://example.com/recent", StringComparison.Ordinal)) &&
+                AccessibleNames(rows).All(name => name.StartsWith("Recent ", StringComparison.Ordinal)),
+                $"Recent pages were not offered correctly (rows={rows.Length}).");
+        }
+        finally
+        {
+            _browserHistory!.Clear();
+            UpdateBrowserNewTabOverlay();
+        }
+    }
+
+    // A narrow window cannot show every tab; the current one must still be on screen.
+    private async Task VerifyTabStripFollowsSelectionSelfTest()
+    {
+        double width = Width;
+        try
+        {
+            BrowserTabState[] tabs = await OpenSelfTestTabsAsync(3, load: false);
+            Width = 330;
+            UpdateLayout();
+            bool InView(BrowserTabState tab)
+            {
+                if (tab.TabRoot is not { IsVisible: true } root) return false;
+                double left = root.TranslatePoint(default, BrowserTabsScroller).X;
+                return left >= -0.5 && left + root.ActualWidth <= BrowserTabsScroller.ViewportWidth + 0.5;
+            }
+            // A tab opened while the strip is full.
+            BrowserTabState added = await AddBrowserTabAsync("about:blank")
+                ?? throw new InvalidOperationException("The tab limit was reached too early.");
+            Require(_browserTabs.Count == 5, $"Expected five tabs, found {_browserTabs.Count}.");
+            await WaitUntilAsync(() => BrowserTabsScroller.ScrollableWidth > 0, "the narrow tab strip to overflow", 3000);
+            await WaitUntilAsync(() => InView(added), "the new tab to scroll into view", 3000);
+            await ActivateBrowserTabAsync(_browserTabs[0]);
+            await WaitUntilAsync(() => InView(_browserTabs[0]), "the first tab to scroll back into view", 3000);
+            await ActivateBrowserTabAsync(added);
+            await WaitUntilAsync(() => InView(added), "the last tab to scroll into view", 3000);
+        }
+        finally
+        {
+            Width = width;
+            UpdateLayout();
+        }
+    }
+
+    // No progress animation runs while the loading overlay is hidden.
+    private async Task VerifyLoadingMotionSelfTest()
+    {
+        LoadingOverlay.Visibility = Visibility.Visible;
+        await WaitUntilAsync(() => LoadingProgress.IsIndeterminate == SystemParameters.ClientAreaAnimation,
+            "the loading animation to follow the Windows setting", 3000);
+        LoadingOverlay.Visibility = Visibility.Collapsed;
+        await WaitUntilAsync(() => !LoadingProgress.IsIndeterminate, "the loading animation to stop", 3000);
     }
 
     // The three chat services are independent; enabling one keeps only that one awake.

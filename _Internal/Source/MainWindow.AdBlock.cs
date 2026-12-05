@@ -347,9 +347,7 @@ public partial class MainWindow
         {
             DiagnosticsSummaryText.Text = "Scanning installed blockers...";
             DiagnosticsMetaText.Text = "Checking Edge, Chrome and Brave. You can keep using WorkChat.";
-            DiagnosticsStatusBorder.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(25, 34, 52));
-            DiagnosticsStatusBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(58, 76, 111));
-            DiagnosticsStatusDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(120, 151, 238));
+            DiagnosticsStatusDot.Fill = ThemeBrush("ShellAccentBrush");
             DiagnosticsLastScanText.Text = _lastAdBlockScanAt is null ? "First scan" : $"Last scan {_lastAdBlockScanAt.Value.LocalDateTime:HH:mm}";
             return;
         }
@@ -358,9 +356,7 @@ public partial class MainWindow
         {
             DiagnosticsSummaryText.Text = "Could not refresh blockers";
             DiagnosticsMetaText.Text = _lastAdBlockScanError;
-            DiagnosticsStatusBorder.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(47, 27, 30));
-            DiagnosticsStatusBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(116, 55, 63));
-            DiagnosticsStatusDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(238, 108, 121));
+            DiagnosticsStatusDot.Fill = ThemeBrush("ShellDangerBrush");
             DiagnosticsLastScanText.Text = _lastAdBlockScanAt is null ? "Scan failed" : $"Last scan {_lastAdBlockScanAt.Value.LocalDateTime:HH:mm}";
             return;
         }
@@ -369,9 +365,7 @@ public partial class MainWindow
         {
             DiagnosticsSummaryText.Text = "Preparing blockers...";
             DiagnosticsMetaText.Text = "The startup scan has not finished yet.";
-            DiagnosticsStatusBorder.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(25, 34, 52));
-            DiagnosticsStatusBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(58, 76, 111));
-            DiagnosticsStatusDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(120, 151, 238));
+            DiagnosticsStatusDot.Fill = ThemeBrush("ShellAccentBrush");
             DiagnosticsLastScanText.Text = "Not scanned yet";
             return;
         }
@@ -385,15 +379,11 @@ public partial class MainWindow
             : $"1 active • {count} available • no browser rescan needed to switch";
         if (off)
         {
-            DiagnosticsStatusBorder.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(38, 38, 45));
-            DiagnosticsStatusBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(74, 78, 91));
-            DiagnosticsStatusDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(156, 164, 180));
+            DiagnosticsStatusDot.Fill = ThemeBrush("ShellMutedBrush");
         }
         else
         {
-            DiagnosticsStatusBorder.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(20, 37, 31));
-            DiagnosticsStatusBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(49, 95, 80));
-            DiagnosticsStatusDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(84, 211, 154));
+            DiagnosticsStatusDot.Fill = ThemeBrush("ShellPositiveBrush");
         }
         DiagnosticsLastScanText.Text = _lastAdBlockScanAt is null ? "Not scanned yet" : $"Last scan {_lastAdBlockScanAt.Value.LocalDateTime:HH:mm}";
     }

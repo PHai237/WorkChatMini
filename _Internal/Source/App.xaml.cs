@@ -25,7 +25,7 @@ public partial class App : System.Windows.Application
             if (!AppRuntime.IsSelfTest)
             {
                 System.Windows.MessageBox.Show(
-                    "WorkChat Mini đang chạy rồi. Hãy dùng Alt + Q hoặc icon dưới system tray để mở lại.",
+                    "WorkChat Mini is already running. Press Alt + Q or use its system tray icon to open it.",
                     "WorkChat Mini",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);

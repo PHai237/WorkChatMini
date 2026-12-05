@@ -23,10 +23,10 @@ public partial class MainWindow
         var list = new StackPanel { Orientation = System.Windows.Controls.Orientation.Vertical };
         var border = new Border
         {
-            Background = FrozenBrush(23, 29, 32),
-            BorderBrush = FrozenBrush(48, 59, 62),
+            Background = ThemeBrush("ShellElevatedBrush"),
+            BorderBrush = ThemeBrush("ShellLineStrongBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(4),
             Child = list
         };
@@ -121,7 +121,6 @@ public partial class MainWindow
                 Text = string.IsNullOrWhiteSpace(entry.Title) ? BrowserTitleFromUrl(entry.Url) : entry.Title,
                 Foreground = BrowserTabTitleActiveBrush,
                 FontSize = 12.5,
-                FontWeight = FontWeights.SemiBold,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
             var address = new TextBlock
@@ -137,8 +136,8 @@ public partial class MainWindow
             content.Children.Add(address);
             var row = new Border
             {
-                Background = index == _browserHistorySelection ? FrozenBrush(38, 61, 54) : System.Windows.Media.Brushes.Transparent,
-                CornerRadius = new CornerRadius(7),
+                Background = index == _browserHistorySelection ? ThemeBrush("ShellAccentSoftBrush") : System.Windows.Media.Brushes.Transparent,
+                CornerRadius = new CornerRadius(6),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 Child = content,
                 Tag = index
@@ -206,6 +205,38 @@ public partial class MainWindow
             _browserHistoryPopup.IsOpen = false;
         _browserHistoryVisibleEntries.Clear();
         _browserHistorySelection = -1;
+    }
+
+    // The few latest pages, offered on the new tab. Hidden when there is no history.
+    private void RefreshBrowserRecentPages()
+    {
+        EnsureBrowserHistoryReady();
+        IReadOnlyList<BrowserHistoryEntry> recent = _browserHistory?.Recent(5)
+            ?? Array.Empty<BrowserHistoryEntry>();
+        BrowserRecentList.Children.Clear();
+        foreach (BrowserHistoryEntry entry in recent)
+        {
+            string name = string.IsNullOrWhiteSpace(entry.Title) ? BrowserTitleFromUrl(entry.Url) : entry.Title;
+            var content = new StackPanel();
+            content.Children.Add(new TextBlock
+            {
+                Text = name, Foreground = BrowserTabTitleActiveBrush, TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            content.Children.Add(new TextBlock
+            {
+                Text = CompactHistoryAddress(entry.Url), Foreground = BrowserTabTitleInactiveBrush, FontSize = 11,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            var row = new System.Windows.Controls.Button
+            {
+                Content = content, Tag = entry.Url, ToolTip = entry.Url,
+                Style = (Style)FindResource("BrowserRecentButtonStyle")
+            };
+            System.Windows.Automation.AutomationProperties.SetName(row, name);
+            row.Click += BrowserNewTabQuickLink_Click;
+            BrowserRecentList.Children.Add(row);
+        }
+        BrowserRecentPanel.Visibility = recent.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static string CompactHistoryAddress(string url)

@@ -6,7 +6,7 @@ namespace WorkChatMini;
 internal static class AppRuntime
 {
     internal static bool IsSelfTest { get; private set; }
-    // quick | full | benchmark. "stress" is the name older installed runners use for the full run.
+    // quick | full | benchmark | capture. "stress" is the name older installed runners use for the full run.
     internal static string SelfTestMode { get; private set; } = "quick";
     internal static IReadOnlyList<string> SelfTestCaseFilter { get; private set; } = Array.Empty<string>();
     internal static int? SelfTestShuffleSeed { get; private set; }
@@ -50,7 +50,7 @@ internal static class AppRuntime
         if (IsSelfTest)
         {
             string mode = ArgumentAfter(args, "--selftest").ToLowerInvariant();
-            SelfTestMode = mode is "full" or "benchmark" or "stress" ? mode : "quick";
+            SelfTestMode = mode is "full" or "benchmark" or "stress" or "capture" ? mode : "quick";
             SelfTestCaseFilter = ArgumentAfter(args, "--case")
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             SelfTestShuffleSeed = int.TryParse(ArgumentAfter(args, "--shuffle"), out int seed) && seed != 0 ? seed : null;

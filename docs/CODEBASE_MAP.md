@@ -41,16 +41,22 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | AdBlock | `MainWindow.AdBlock.cs`, `AdBlockImporter.cs` | `AdBlockNuisanceGuard.cs`, `MainWindow.AdBlock.NavigationGuard.cs` |
 | Web tabs | `MainWindow.Browser.cs` | `Browser.Navigation/Resource/Downloads/History/Reopen/Tools.cs`, `BrowserHistoryStore.cs`, `BrowserStyles.xaml` |
 | Split view, companion windows | `MainWindow.SplitView.cs`, `MainWindow.Companion.cs` | `WorkChatCompanion*.cs`, `WorkChatSplitRatio.cs` |
-| Settings flyout (Control Center) | `MainWindow.SettingsFlyout.cs` | `WorkChatControls.xaml` |
+| Settings flyout (Control Center) | `MainWindow.SettingsFlyout.cs` (popup, pages, keyboard) | `MainWindow.SettingsRows.cs` (row templates), `WorkChatControls.xaml` |
 | Rail, responsive layout, zoom | `MainWindow.xaml`, `MainWindow.Ui.cs` | `WorkChatResponsiveLayout.cs`, `MainWindowStyles.xaml` |
-| Theme, icons | `WorkChatTheme.xaml`, `WorkChatIcons.xaml`, `Assets/Icons/` | `MainWindow.Brushes.cs` |
+| Theme, icons (see "UI design system") | `WorkChatTheme.xaml`, `WorkChatIcons.xaml`, `Assets/Icons/` | `MainWindow.Brushes.cs`, `MainWindow.Chrome.cs` (dark caption) |
 | Window geometry, monitors, DPI | `MainWindow.Windowing.cs` | `MainWindow.MonitorGeometry.cs`, `MonitorMemoryEntry.cs`, `MainWindow.Chrome.cs` |
 | Settings persistence | `AppSettings.cs` (schema, normalize, migrate) | `SettingsStore.cs` (background writer, backup, recovery, write protection), `SelfTest/SettingsPersistenceSelfTest.cs` |
 | Logging, crash, perf diagnostics | `AppLogger.cs`, `CrashDiagnostics.cs` | `MainWindow.Performance.cs` (UI heartbeat via `PausableTimer.cs`), `MainWindow.InteractivePerformance.cs`, `PerformanceFlightRecorder.cs` |
 | Resource telemetry and benchmark | `ResourceTelemetry.cs`, `ProcessCounters.cs`, `ResourceBenchmarkRecorder.cs` | `MainWindow.ResourceBenchmark.cs`, `SelfTest/MainWindow.SelfTest.Resource.cs`, `SelfTest/MainWindow.SelfTest.Benchmark.cs`, `_Internal/Tools/Analyze-ResourceBenchmark.ps1` |
 | App update | `AppUpdateFeed.cs`, `AppUpdatePackage.cs`, `_Internal/Updater/Apply-WorkChatUpdate.ps1` (embedded resource) | `AppUpdateWindow.cs`, `MainWindow.Updates.cs` |
-| Tests (`docs/TESTING.md`) | `SelfTest/MainWindow.SelfTest.cs` (harness), `SelfTest/MainWindow.SelfTest.Support.cs` | group files in `SelfTest/`, `_Internal/Updater/Run-WorkChatSelfTest.ps1`, `_Internal/Tools/Test-Release.ps1` |
+| Tests (`docs/TESTING.md`) | `SelfTest/MainWindow.SelfTest.cs` (harness), `SelfTest/MainWindow.SelfTest.Support.cs` | group files and `MainWindow.SelfTest.Capture.cs` (screenshots) in `SelfTest/`, `_Internal/Updater/Run-WorkChatSelfTest.ps1`, `_Internal/Tools/Test-Release.ps1` |
 | VPN (WARP) | `MainWindow.Vpn.cs` | |
+
+## UI design system (Quiet Workspace)
+- Colours come only from the `Shell*` tokens in `WorkChatTheme.xaml`; code reads them with `ThemeBrush(key)`. SOURCE-CHECK rejects gradients in the theme and literal colours in the main XAML and `.cs` files. Exception: `AppUpdateWindow.cs` keeps its own palette.
+- Text sizes: `TextCaptionSize`, `TextBodySize`, `TextTitleSize`, `TextDisplaySize`. Radii: `RadiusSmall`, `RadiusControl`, `RadiusPanel`. Spacing on a 4 DIP grid.
+- Custom button styles keep a keyboard focus ring (`ShellFocusVisual`); icon-only buttons need `AutomationProperties.Name`.
+- Motion is short, one-shot and off when `SystemParameters.ClientAreaAnimation` is off. No looping decoration; the loading bar runs only while its overlay is visible.
 
 ## Build, release, CI
 - Root: `SOURCE-CHECK.bat` → `_Internal/Tools/SOURCE-CHECK.ps1` (regex assertions on source text: renaming members can fail it). `BUILD.bat`, `AUTO-TEST.bat`, `PUSH.bat` → `_Internal/Tools/Ship-GitHub.ps1` (root-file allowlist; prunes stale files under `_Internal/Source` and the exact paths in `retired-paths.txt`).

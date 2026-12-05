@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
+using WpfBrush = System.Windows.Media.Brush;
 using WpfButton = System.Windows.Controls.Button;
 using WpfCheckBox = System.Windows.Controls.CheckBox;
 
@@ -43,8 +43,8 @@ internal sealed class BrowserClearDataDialog : Window
         var titleBlock = new TextBlock
         {
             Text = "Clear browsing data",
-            Foreground = Brush(244, 247, 252),
-            FontSize = 17,
+            Foreground = Theme("ShellTextBrush"),
+            FontSize = 15,
             FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 0, 0, 4)
         };
@@ -52,8 +52,8 @@ internal sealed class BrowserClearDataDialog : Window
         panel.Children.Add(dragHeader);
         panel.Children.Add(new TextBlock
         {
-            Text = "Choose what WorkChat should remove from the shared WebView profile.",
-            Foreground = Brush(151, 162, 180),
+            Text = "Choose what to remove from the profile all WorkChat apps share.",
+            Foreground = Theme("ShellMutedBrush"),
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 16)
@@ -67,8 +67,8 @@ internal sealed class BrowserClearDataDialog : Window
         panel.Children.Add(_cookies);
         panel.Children.Add(new TextBlock
         {
-            Text = "Important: Messenger, Facebook, YouTube, Discord, Zalo and Web currently share the same WebView profile. Clearing cookies & site data can sign those services out too.",
-            Foreground = Brush(239, 184, 92),
+            Text = "Clearing cookies and site data can sign you out of Messenger, Facebook, YouTube, Discord, Zalo and Web.",
+            Foreground = Theme("ShellWarningBrush"),
             FontSize = 11.5,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 7, 0, 17)
@@ -103,10 +103,10 @@ internal sealed class BrowserClearDataDialog : Window
 
         Content = new Border
         {
-            Background = Brush(23, 28, 36),
-            BorderBrush = Brush(58, 68, 84),
+            Background = Theme("ShellSurfaceBrush"),
+            BorderBrush = Theme("ShellLineStrongBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(16),
+            CornerRadius = new CornerRadius(12),
             Padding = new Thickness(24),
             Margin = new Thickness(8),
             Effect = new System.Windows.Media.Effects.DropShadowEffect
@@ -138,14 +138,13 @@ internal sealed class BrowserClearDataDialog : Window
         text.Children.Add(new TextBlock
         {
             Text = title,
-            Foreground = Brush(233, 238, 246),
-            FontSize = 12.5,
-            FontWeight = FontWeights.SemiBold
+            Foreground = Theme("ShellTextBrush"),
+            FontSize = 12.5
         });
         text.Children.Add(new TextBlock
         {
             Text = description,
-            Foreground = Brush(137, 149, 168),
+            Foreground = Theme("ShellMutedBrush"),
             FontSize = 11,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 2, 0, 0)
@@ -153,7 +152,7 @@ internal sealed class BrowserClearDataDialog : Window
         return new WpfCheckBox
         {
             IsChecked = selected,
-            Foreground = Brush(233, 238, 246),
+            Foreground = Theme("ShellTextBrush"),
             Content = text,
             VerticalContentAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 0, 0, 12),
@@ -161,28 +160,26 @@ internal sealed class BrowserClearDataDialog : Window
         };
     }
 
+    // One filled button for the action; Cancel keeps the quiet dialog style.
     private static WpfButton CreateButton(string text, bool primary)
     {
         var button = new WpfButton
         {
             Content = text,
             MinWidth = 94,
-            MinHeight = 38,
             Padding = new Thickness(14, 6, 14, 6),
-            Foreground = Brush(245, 247, 251),
-            Background = primary ? Brush(55, 94, 196) : Brush(43, 50, 62),
-            BorderBrush = primary ? Brush(83, 119, 220) : Brush(66, 76, 92),
-            BorderThickness = new Thickness(1),
             Cursor = System.Windows.Input.Cursors.Hand,
             Style = (Style)System.Windows.Application.Current.FindResource("ModernDialogButton")
         };
+        if (primary)
+        {
+            button.Background = Theme("ShellAccentBrush");
+            button.BorderBrush = Theme("ShellAccentBrush");
+            button.Foreground = Theme("ShellOnAccentBrush");
+            button.FontWeight = FontWeights.SemiBold;
+        }
         return button;
     }
 
-    private static SolidColorBrush Brush(byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
-    }
+    private static WpfBrush Theme(string key) => (WpfBrush)System.Windows.Application.Current.FindResource(key);
 }

@@ -29,7 +29,7 @@ internal sealed class SettingsStore
 
     // File access and write protection.
     private readonly object _fileGate = new();
-    private bool _protected;
+    private volatile bool _protected; // Read without _fileGate so the UI never waits on file I/O.
     private byte[]? _resumeOnlyIfFileEquals;
 
     private readonly object _logGate = new();
@@ -38,6 +38,9 @@ internal sealed class SettingsStore
     private int _suppressedFailures;
 
     internal int SlowWriteReports { get; private set; }
+
+    // True while saving is refused to avoid replacing a file that could not be read.
+    internal bool IsWriteProtected => _protected;
 
     internal SettingsStore(string path, Func<string, bool> isUsable, Action<string> warn)
     {
