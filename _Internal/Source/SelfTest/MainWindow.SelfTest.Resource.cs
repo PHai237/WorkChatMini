@@ -23,7 +23,9 @@ public partial class MainWindow
         new("resource.hibernate-guards", false, VerifyHibernateGuardsSelfTest),
         new("resource.crash-recovery", false, VerifyCrashRecoverySelfTest),
         new("resource.closed-tabs-release", false, VerifyClosedTabsReleaseSelfTest, 40),
-        new("resource.cpu-baselines", false, VerifyCpuBaselineSelfTest)
+        new("resource.cpu-baselines", false, VerifyCpuBaselineSelfTest),
+        new("resource.keepalive-low-hold", true, VerifyKeepAliveLowHoldSelfTest),
+        new("resource.companion-release", false, VerifyCompanionReleaseSelfTest, 90)
     };
 
     private IEnumerable<SelfTestCase> PerformanceCases() => new SelfTestCase[]

@@ -37,7 +37,7 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | Downloads page, pause hold, exit question | `MainWindow.Downloads.Manager.cs`, `MainWindow.Exit.cs` | `ExitDownloadDialog.cs`, `SelfTest/MainWindow.SelfTest.DownloadUx.cs` |
 | URI safety rules | `PageUriPolicy.cs` | `SelfTest/MainWindow.SelfTest.UriPolicy.cs`, `WorkChatCompanionWindow.cs` |
 | Rail context menu, Back/Reload, YouTube recents | `MainWindow.SiteNavigation.cs` | `YouTubeLinks.cs` |
-| Memory Saver, pressure, suspend, hibernate | `MainWindow.MemorySaver.cs`, `MainWindow.ResourceProfiles.cs` | `MainWindow.MemoryTrim.cs`, `ProcessMemoryTrimmer.cs` |
+| Memory Saver, pressure, suspend, hibernate | `MainWindow.MemorySaver.cs`, `MainWindow.ResourceProfiles.cs` | `KeepAliveMemoryTargetPolicy.cs`, `MainWindow.MemoryTrim.cs`, `ProcessMemoryTrimmer.cs` |
 | Smart Wake, opt-in Fast app switching (`FastAppSwitchingEnabled`, off by default), user-away | `MainWindow.SmartWake.cs`, `MainWindow.UserAway.cs` | `UserIdleDetector.cs`, `SelfTest/MainWindow.SelfTest.Resource.cs` |
 | YouTube playback guard, keep PC awake | `MainWindow.SystemAwake.cs` | |
 | Discord call protection | `MainWindow.DiscordCallGuard.cs` | `MainWindow.WebViews.cs` |

@@ -288,15 +288,21 @@ public partial class MainWindow
     // TrySuspend/Resume on the same WebView.
     private void ApplyLiveMemoryTargets() => ApplyKeepAliveMemoryTargets();
 
+    // When each KeepAlive view last left the foreground (see KeepAliveMemoryTargetPolicy).
+    private readonly Dictionary<MiniSite, DateTimeOffset> _keepAliveBackgroundSince = new();
+
     private void ApplyKeepAliveMemoryTargets()
     {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
         foreach (MiniSite site in Enum.GetValues<MiniSite>())
         {
-            if (site is MiniSite.Web or MiniSite.Story or MiniSite.YouTube || _hibernatedSites.Contains(site) || !IsSiteInitialized(site))
+            if (site is MiniSite.Web or MiniSite.Story or MiniSite.YouTube)
                 continue;
-
-            if (GetResourcePolicy(site) != ResourcePolicy.KeepAlive)
+            if (_hibernatedSites.Contains(site) || !IsSiteInitialized(site) || GetResourcePolicy(site) != ResourcePolicy.KeepAlive)
+            {
+                _keepAliveBackgroundSince.Remove(site);
                 continue;
+            }
 
             try
             {
@@ -306,9 +312,20 @@ public partial class MainWindow
 
                 bool foreground = IsForegroundSite(site);
                 bool realtimeCall = site == MiniSite.Discord && IsDiscordCallProtectionActive();
-                CoreWebView2MemoryUsageTargetLevel desired = foreground || realtimeCall || HasActiveDownload(core)
-                    ? CoreWebView2MemoryUsageTargetLevel.Normal
-                    : CoreWebView2MemoryUsageTargetLevel.Low;
+                bool needsNormal = foreground || realtimeCall || HasActiveDownload(core);
+                if (needsNormal)
+                    _keepAliveBackgroundSince.Remove(site);
+                else
+                    _keepAliveBackgroundSince.TryAdd(site, now);
+
+                bool useLow = KeepAliveMemoryTargetPolicy.UseLowTarget(
+                    needsNormal,
+                    _memoryPressureLevel != MemoryPressureLevel.Normal,
+                    _keepAliveBackgroundSince.TryGetValue(site, out DateTimeOffset since) ? since : null,
+                    now);
+                CoreWebView2MemoryUsageTargetLevel desired = useLow
+                    ? CoreWebView2MemoryUsageTargetLevel.Low
+                    : CoreWebView2MemoryUsageTargetLevel.Normal;
 
                 if (core.MemoryUsageTargetLevel == desired)
                     continue;

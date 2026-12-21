@@ -16,10 +16,21 @@ internal sealed class CrashContextState
 
 internal static class CrashDiagnostics
 {
+    // The marker only holds the latest context, so it is written when that context changes
+    // (at most once per delay window) instead of on a fixed timer. An idle app writes nothing.
+    internal static readonly TimeSpan MarkerFlushDelay = TimeSpan.FromSeconds(2);
     private static readonly object Gate = new();
+    private static readonly object WriteGate = new();
     private static readonly System.Threading.Timer FlushTimer = new(_ => FlushMarker(), null, Timeout.Infinite, Timeout.Infinite);
     private static CrashContextState _state = new();
     private static bool _fatalSeen;
+    private static bool _dirty;
+    private static bool _flushScheduled;
+    private static bool _markerClosed;
+    private static int _markerWrites;
+
+    // Number of marker files written by this process; read by self-tests.
+    internal static int MarkerWriteCount => Volatile.Read(ref _markerWrites);
     private static readonly Dictionary<string, DateTimeOffset> LastFailureReportAt = new(StringComparer.OrdinalIgnoreCase);
 
     internal static bool PreviousRunUnclean { get; private set; }
@@ -45,19 +56,30 @@ internal static class CrashDiagnostics
         catch { }
 
         TrimOldReports();
-        _state = new CrashContextState();
+        lock (Gate)
+        {
+            _state = new CrashContextState();
+            _dirty = true;
+        }
         FlushMarker();
-        FlushTimer.Change(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
     }
 
     internal static void UpdateContext(string site, string? host, string action)
     {
+        host ??= string.Empty;
         lock (Gate)
         {
+            if (_state.ActiveSite == site && _state.ActiveHost == host && _state.LastAction == action)
+                return;
             _state.ActiveSite = site;
-            _state.ActiveHost = host ?? string.Empty;
+            _state.ActiveHost = host;
             _state.LastAction = action;
+            _dirty = true;
+            if (_flushScheduled || _markerClosed)
+                return;
+            _flushScheduled = true;
         }
+        FlushTimer.Change(MarkerFlushDelay, Timeout.InfiniteTimeSpan);
     }
 
     internal static void WriteFatalReport(string source, Exception ex, ResourceSnapshot? snapshot = null)
@@ -84,9 +106,16 @@ internal static class CrashDiagnostics
     internal static void MarkCleanExit()
     {
         FlushTimer.Change(Timeout.Infinite, Timeout.Infinite);
-        if (_fatalSeen)
-            return;
-        try { if (File.Exists(MarkerPath)) File.Delete(MarkerPath); } catch { }
+        // WriteGate: a flush already in progress finishes first and none can start afterwards,
+        // so a late write cannot recreate the marker after a clean exit removed it.
+        lock (WriteGate)
+        {
+            lock (Gate)
+                _markerClosed = true;
+            if (_fatalSeen)
+                return;
+            try { if (File.Exists(MarkerPath)) File.Delete(MarkerPath); } catch { }
+        }
     }
 
 
@@ -108,11 +137,15 @@ internal static class CrashDiagnostics
 
     private static void FlushMarker()
     {
-        try
+        lock (WriteGate)
         {
             CrashContextState copy;
             lock (Gate)
             {
+                _flushScheduled = false;
+                if (_markerClosed || !_dirty)
+                    return;
+                _dirty = false;
                 copy = new CrashContextState
                 {
                     StartedAtUtc = _state.StartedAtUtc,
@@ -123,11 +156,27 @@ internal static class CrashDiagnostics
                     LastAction = _state.LastAction
                 };
             }
-            string tmp = MarkerPath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(copy, new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(tmp, MarkerPath, overwrite: true);
+            try
+            {
+                string tmp = MarkerPath + ".tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(copy, new JsonSerializerOptions { WriteIndented = true }));
+                File.Move(tmp, MarkerPath, overwrite: true);
+                Interlocked.Increment(ref _markerWrites);
+            }
+            catch
+            {
+                // Keep the context pending and retry once after the delay (for example while
+                // another program briefly holds the file), as the old fixed timer did.
+                lock (Gate)
+                {
+                    _dirty = true;
+                    if (_flushScheduled || _markerClosed)
+                        return;
+                    _flushScheduled = true;
+                }
+                FlushTimer.Change(MarkerFlushDelay, Timeout.InfiniteTimeSpan);
+            }
         }
-        catch { }
     }
 
 

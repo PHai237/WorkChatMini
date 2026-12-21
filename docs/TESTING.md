@@ -55,10 +55,10 @@ Source: `_Internal/Source/SelfTest/`. The id prefix is the group.
 |---|---|---|
 | `smoke.` | environment, shell, one web page | `MainWindow.SelfTest.Core.cs` |
 | `core.` | Web tabs, history, links, Split View, companion policy, calls, chat alerts | `MainWindow.SelfTest.Core.cs` |
-| `resource.` | WebView creation, sleep, suspend, hibernate, crash recovery, release of closed tabs | `MainWindow.SelfTest.Resource.cs` |
+| `resource.` | WebView creation, sleep, suspend, hibernate, crash recovery, release of closed tabs and companion windows, KeepAlive Low-target hold | `MainWindow.SelfTest.Resource.cs`, `MainWindow.SelfTest.Wakeups.cs` |
 | `performance.` | process counters, heartbeat | `MainWindow.SelfTest.Resource.cs` |
 | `ui.` | Settings navigation, placement and save warning, layout rules, icons, window presets, accessible names, theme contrast, recent pages, tab strip, loading motion, short-window rail, narrow Web chrome, New Tab shortcuts, load failure line | `MainWindow.SelfTest.Ui.cs`, `MainWindow.SelfTest.Polish.cs` |
-| `data.` | settings recovery, damaged history, benchmark privacy, data of retired features | `MainWindow.SelfTest.DataSecurity.cs` |
+| `data.` | settings recovery, damaged history, benchmark privacy, data of retired features, crash marker written only on change | `MainWindow.SelfTest.DataSecurity.cs`, `MainWindow.SelfTest.Wakeups.cs` |
 | `security.` | URI policy, popups, alert origins, Vencord manifest, update feed | `MainWindow.SelfTest.DataSecurity.cs` |
 | `e2e.` | short user journeys | `MainWindow.SelfTest.DataSecurity.cs` |
 | `links.` | link routing between app views, Web tabs and companion windows, sign-in popups, other-program links, tab limit | `MainWindow.SelfTest.Links.cs` |

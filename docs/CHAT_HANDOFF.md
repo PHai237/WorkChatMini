@@ -1,6 +1,15 @@
 # CHAT HANDOFF — WorkChat Mini
 
-Cập nhật: 2026-12-05, WCM-012.
+Cập nhật: 2026-12-21, WCM-013 (commit local trên branch `wcm-013-idle-cost`, chưa push).
+
+## WCM-013 — giảm chi phí khi rảnh (branch local `wcm-013-idle-cost`, chưa push, chưa đổi version)
+- `CrashDiagnostics.cs`: bỏ timer ghi `running-session.json` mỗi 2 giây. Marker chỉ ghi khi site/host/action đổi, gộp các thay đổi trong 2 giây thành một lần ghi (tmp + move), thử lại một lần nếu ghi lỗi; `MarkCleanExit` chặn mọi lần ghi sau khi đã xoá marker. Ý nghĩa marker cho phục hồi sau khi thoát không sạch giữ nguyên.
+- `KeepAliveMemoryTargetPolicy.cs` (mới) + `MainWindow.MemorySaver.cs`: view chat KeepAlive về nền giữ `MemoryUsageTargetLevel.Normal` thêm 3 phút rồi mới về Low; có memory pressure thì Low ngay; foreground, call, download luôn Normal. Mục đích: giảm số lần đổi target (log cũ: 132 lần/2,4 giờ cho Zalo/Messenger/Discord). Không đổi ngưỡng RAM hay chu kỳ sweep.
+- Đây là thay đổi thời gian của Memory Saver: cần Resource Benchmark so sánh được (cùng site, cùng settings, trước/sau) trước khi phát hành.
+- Case mới (`SelfTest/MainWindow.SelfTest.Wakeups.cs`): `data.crash-marker-on-change` (Full), `resource.keepalive-low-hold` (Quick), `resource.companion-release` (Full, 90 s). Vòng đời companion vốn đã giải phóng đúng; chỉ thêm test.
+- Không làm, có lý do: đổi ngưỡng Facebook/chu kỳ sweep (luật benchmark), gỡ bớt ad blocker đã cài (dữ liệu profile), bật/tắt chat alert (lựa chọn của Owner).
+- Kiểm chứng 2026-12-21: SOURCE-CHECK PASS (max 827 dòng), BUILD PASS (2.60.12, không tăng version), Quick 53/53 PASS, Full 81 PASS + 1 FAIL `ui.rail-short-window` (case flaky đã biết; chạy lại riêng 2/2 PASS). Lần Quick đầu ngay sau khi máy khởi động lại có 2 FAIL + 5 BLOCKED ở `links.app-popups`/`downloads.*`; chạy lại riêng 8/8 PASS (tải máy, xem TESTING.md "Machine load"). `git diff --check` sạch.
+- Chưa kiểm: thông báo trên tài khoản thật, Facebook hibernate/recreate trong 2 giờ, benchmark 45 phút trước/sau, cài lên app đang chạy.
 
 ## WCM-012 — personal owner release 2.60.12
 - Release binary 2.60.12 được build từ merge commit `46d6b33541afb614aa6aedd770051e614d0fd17b` của PR #1, tag `v2.60.12`. Windows Release validation 9/9 PASS; Full 78 PASS, 0 FAIL, 1 SKIP (`resource.unreadable-process`: runner mở được mọi process nên chưa thử được fallback thực tế).
