@@ -6,6 +6,9 @@ namespace WorkChatMini;
 internal static class AppRuntime
 {
     internal static bool IsSelfTest { get; private set; }
+    // The small process that waits for the global key while WorkChat is stopped (ParkedHost).
+    internal static bool IsParked { get; private set; }
+    internal static string ParkedKeyId { get; private set; } = string.Empty;
     // quick | full | benchmark | capture. "stress" is the name older installed runners use for the full run.
     internal static string SelfTestMode { get; private set; } = "quick";
     internal static IReadOnlyList<string> SelfTestCaseFilter { get; private set; } = Array.Empty<string>();
@@ -47,10 +50,12 @@ internal static class AppRuntime
     internal static void Configure(string[] args)
     {
         IsSelfTest = args.Any(a => string.Equals(a, "--selftest", StringComparison.OrdinalIgnoreCase));
+        IsParked = !IsSelfTest && args.Any(a => string.Equals(a, ParkedHost.Argument, StringComparison.OrdinalIgnoreCase));
+        ParkedKeyId = IsParked ? ArgumentAfter(args, ParkedHost.Argument) : string.Empty;
         if (IsSelfTest)
         {
             string mode = ArgumentAfter(args, "--selftest").ToLowerInvariant();
-            SelfTestMode = mode is "full" or "benchmark" or "stress" or "capture" ? mode : "quick";
+            SelfTestMode = mode is "full" or "benchmark" or "stress" or "capture" or "lifecycle" ? mode : "quick";
             SelfTestCaseFilter = ArgumentAfter(args, "--case")
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             SelfTestShuffleSeed = int.TryParse(ArgumentAfter(args, "--shuffle"), out int seed) && seed != 0 ? seed : null;

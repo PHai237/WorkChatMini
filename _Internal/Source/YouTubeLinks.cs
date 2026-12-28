@@ -46,6 +46,23 @@ internal static class YouTubeLinks
         return isShort ? $"https://{host}/shorts/{id}" : $"https://{host}/watch?v={id}";
     }
 
+    internal static bool IsYouTube(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps &&
+        (uri.Host.Equals("youtube.com", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase));
+
+    // The same video page, starting at the given second. Other pages and the first seconds of a
+    // video keep their address.
+    internal static string WithPosition(string url, int seconds)
+    {
+        if (seconds < 5 || !TryGetVideo(url, out _, out bool isShort) || isShort || !IsYouTube(url))
+            return url;
+        var uri = new Uri(url, UriKind.Absolute);
+        IEnumerable<string> kept = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Where(part => !part.StartsWith("t=", StringComparison.Ordinal) && !part.StartsWith("start=", StringComparison.Ordinal));
+        return $"{uri.GetLeftPart(UriPartial.Path)}?{string.Join('&', kept.Append($"t={seconds}s"))}";
+    }
+
     // "(3) Song - YouTube" -> "Song"; the bare site title becomes empty so callers can fall back.
     internal static string CleanTitle(string? raw)
     {
@@ -73,6 +90,12 @@ internal static class YouTubeLinks
             TryGetVideo("http://m.youtube.com/watch?v=dQw4w9WgXcQ", out _, out _) ||
             TryGetVideo("https://m.youtube.com/watch?v=../../x", out _, out _) ||
             BuildUrl("dQw4w9WgXcQ", false, true) != "https://m.youtube.com/watch?v=dQw4w9WgXcQ" ||
+            WithPosition("https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=10&list=PL1", 95) !=
+                "https://m.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1&t=95s" ||
+            WithPosition("https://m.youtube.com/watch?v=dQw4w9WgXcQ", 2) != "https://m.youtube.com/watch?v=dQw4w9WgXcQ" ||
+            WithPosition("https://m.youtube.com/", 95) != "https://m.youtube.com/" ||
+            WithPosition("https://www.youtube.com/shorts/abcDEF12345", 95) != "https://www.youtube.com/shorts/abcDEF12345" ||
+            IsYouTube("https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ") ||
             CleanTitle("(3) Song name - YouTube") != "Song name" || CleanTitle("YouTube") != "")
             throw new InvalidOperationException("YouTube link parsing is broken.");
     }

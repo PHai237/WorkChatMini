@@ -18,11 +18,12 @@ if /I "%~1"=="--full" goto :opt_full
 if /I "%~1"=="--benchmark" goto :opt_benchmark
 if /I "%~1"=="--release" goto :opt_release
 if /I "%~1"=="--capture" goto :opt_capture
+if /I "%~1"=="--lifecycle" goto :opt_lifecycle
 if /I "%~1"=="--case" goto :opt_case
 if /I "%~1"=="--rounds" goto :opt_rounds
 if /I "%~1"=="--shuffle" goto :opt_shuffle
 echo Unknown option: %~1
-echo Options: --quick --full --benchmark --release --capture --built --installed --case "id,id" --rounds N --shuffle SEED --nopause
+echo Options: --quick --full --benchmark --release --capture --lifecycle --built --installed --case "id,id" --rounds N --shuffle SEED --nopause
 exit /b 1
 :opt_built
 set "TARGET=built"
@@ -47,6 +48,9 @@ set "MODE=Release"
 goto :next
 :opt_capture
 set "MODE=Capture"
+goto :next
+:opt_lifecycle
+set "MODE=Lifecycle"
 goto :next
 :opt_case
 set "CASE=%~2"

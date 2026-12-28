@@ -89,11 +89,7 @@ public partial class MainWindow
         // The mobile Facebook surface is deliberately used here. It stays single-column
         // and usable at the 1/8 preset instead of squeezing desktop Facebook's
         // left navigation + feed + right contacts into a tiny window.
-        string targetUrl = _hibernateRestoreUrl.TryGetValue(MiniSite.Facebook, out string? restoreUrl) &&
-                           !string.IsNullOrWhiteSpace(restoreUrl) && IsFacebookUri(restoreUrl)
-            ? restoreUrl
-            : GetSiteHomeUrl(MiniSite.Facebook);
-        targetUrl = TakeInitialSiteUrl(MiniSite.Facebook, targetUrl);
+        string targetUrl = TakeInitialSiteUrl(MiniSite.Facebook, TakeRestoreUrl(MiniSite.Facebook));
         FacebookWebView.Source = new Uri(targetUrl);
         _facebookInitialized = true;
         ScheduleResourceSnapshot("site-create-Facebook");
@@ -118,8 +114,10 @@ public partial class MainWindow
         AttachYouTubeHistoryTracking(YouTubeWebView.CoreWebView2);
 
         // Mobile YouTube remains much more useful than the desktop layout in the tiny presets.
-        YouTubeWebView.Source = new Uri(TakeInitialSiteUrl(MiniSite.YouTube, GetSiteHomeUrl(MiniSite.YouTube)));
+        YouTubeWebView.Source = new Uri(TakeInitialSiteUrl(MiniSite.YouTube, TakeRestoreUrl(MiniSite.YouTube)));
         _youtubeInitialized = true;
+        if (_hibernatedSites.Remove(MiniSite.YouTube))
+            AppLogger.Info("RESOURCE", "YouTube recreated from hibernation");
         ApplyLiveMemoryTargets();
         ScheduleResourceSnapshot("site-create-YouTube");
     }
@@ -315,6 +313,8 @@ public partial class MainWindow
         core.ContentLoading += ConfiguredCore_ContentLoading;
         if (site is MiniSite.YouTube or MiniSite.Discord)
             core.IsDocumentPlayingAudioChanged += ConfiguredCore_IsDocumentPlayingAudioChanged;
+        if (_unreadTitles.ContainsKey(site))
+            core.DocumentTitleChanged += UnreadCore_DocumentTitleChanged;
 
         core.IsMuted = !_settings.BackgroundAudioEnabled;
         _selfTestCoreSetup?.Invoke(core);
@@ -372,6 +372,8 @@ public partial class MainWindow
             return;
 
         _shownPages[core] = (e.NavigationId, e.IsErrorPage);
+        if (_unreadTitles.TryGetValue(site, out UnreadTitleTracker? unread))
+            unread.PageLoaded(DateTimeOffset.UtcNow);
         // Reset only when the document is really being replaced: a navigation that turns into a
         // download leaves the call or the video running.
         if (site == MiniSite.Discord)
@@ -425,6 +427,7 @@ public partial class MainWindow
             ForgetDownloads(core);
             if (_configuredCoreSites.TryGetValue(core, out MiniSite configuredSite))
             {
+                core.DocumentTitleChanged -= UnreadCore_DocumentTitleChanged;
                 if (configuredSite is MiniSite.YouTube or MiniSite.Discord)
                     core.IsDocumentPlayingAudioChanged -= ConfiguredCore_IsDocumentPlayingAudioChanged;
                 if (configuredSite == MiniSite.Discord)

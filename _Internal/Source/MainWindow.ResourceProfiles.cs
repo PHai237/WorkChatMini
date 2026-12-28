@@ -64,12 +64,7 @@ public partial class MainWindow
         if (policy == ResourcePolicy.KeepAlive)
             return TimeSpan.MaxValue;
 
-        return _memoryPressureLevel switch
-        {
-            MemoryPressureLevel.Critical => policy == ResourcePolicy.Aggressive ? TimeSpan.FromMinutes(2) : TimeSpan.FromMinutes(5),
-            MemoryPressureLevel.Elevated => policy == ResourcePolicy.Aggressive ? TimeSpan.FromMinutes(5) : TimeSpan.FromMinutes(12),
-            _ => policy == ResourcePolicy.Aggressive ? TimeSpan.FromMinutes(10) : TimeSpan.FromMinutes(30)
-        };
+        return IdleReleasePolicy.Facebook(policy == ResourcePolicy.Aggressive, ReleasePressure, windowHidden: !IsWindowPresented);
     }
 
     private void ResourcePolicyMenuItem_Click(object sender, RoutedEventArgs e)

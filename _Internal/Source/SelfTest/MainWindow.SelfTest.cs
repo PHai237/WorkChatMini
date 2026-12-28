@@ -47,6 +47,11 @@ public partial class MainWindow
         Title = $"WorkChat Mini Self Test ({mode})";
         AppLogger.Info("SELFTEST", $"Starting | mode={mode} | startupMs={startupMs}");
         CrashDiagnostics.UpdateContext("SelfTest", string.Empty, $"selftest-{mode}-start");
+        if (mode == "lifecycle")
+        {
+            await WaitForSessionEndMessagesAsync();
+            return;
+        }
 
         try
         {

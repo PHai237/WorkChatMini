@@ -47,10 +47,10 @@ public partial class MainWindow
         "Overview" => "", "Pop out" => "", "New window" => "",
         "Chat alerts" => "", "Zoom" => "", "Playback" => "",
         "Window" => "", "Tools" => "", "Updates" => "",
-        "Exit" => "", "Size" => "", "Position" => "",
+        "Stop and free RAM" or "Stop and open key" => "\uE71A", "Exit" => "", "Size" => "", "Position" => "",
         "Background audio" => "", "Always on top" => "", "Fast app switching" => "",
         "Resource policy" => "", "VPN" => "", "Health" => "",
-        "Ad blocker" => "", "Keyboard shortcuts" => "",
+        "Ad blocker" => "\uE83D", "Keyboard shortcuts" => "",
         "Discord + Vencord" or "Enable Vencord" or "Disable Vencord" => "",
         "Install official Vencord Web" or "Install from Vencord ZIP" => "",
         "Get latest Vencord ZIP" => "", "Open resource reports folder" => "", "Messenger" => "", "Discord" => "",
@@ -87,7 +87,7 @@ public partial class MainWindow
         bool selected = _settingsPage == page ||
             (_settingsPage is "resource" && page == "playback") ||
             (_settingsPage is "size" or "position" && page == "window") ||
-            (_settingsPage is "shortcuts" or "vencord" && page == "tools");
+            (_settingsPage is "shortcuts" or "vencord" or "stop-key" && page == "tools");
         var row = new DockPanel();
         TextBlock glyph = SettingsSymbol(SettingsGlyph(label), 14, selected ? "ShellAccentBrush" : "ShellMutedBrush");
         glyph.Width = 24;
@@ -111,7 +111,7 @@ public partial class MainWindow
     {
         TextBlock title = SettingsText(heading, SettingsSize("TextCaptionSize"), FontWeights.SemiBold,
             SettingsBrush("ShellMutedBrush"));
-        title.Margin = new Thickness(9, 12, 9, 4);
+        title.Margin = new Thickness(4, 14, 4, 6);
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         _settingsFlyoutRows?.Children.Add(title);
     }
@@ -121,7 +121,7 @@ public partial class MainWindow
         bool selected = false, string? subtitle = null, string? value = null, string? iconKey = null)
     {
         if (_settingsFlyoutRows is null) return;
-        bool choice = _settingsPage is "zoom" or "resource" or "size" or "position";
+        bool choice = _settingsPage is "zoom" or "resource" or "size" or "position" or "stop-key";
         bool danger = text == "Exit";
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(choice ? 0 : 28) });
@@ -181,7 +181,7 @@ public partial class MainWindow
         if (selected) AutomationProperties.SetItemStatus(button, "Selected");
         button.Click += (_, _) =>
         {
-            bool isChoice = _settingsPage is "zoom" or "resource" or "size" or "position";
+            bool isChoice = _settingsPage is "zoom" or "resource" or "size" or "position" or "stop-key";
             string currentPage = _settingsPage;
             if (!next && !isChoice && _settingsFlyout is not null) _settingsFlyout.IsOpen = false;
             action();
@@ -194,17 +194,39 @@ public partial class MainWindow
         _settingsFlyoutRows.Children.Add(button);
     }
 
-    private void SettingsSwitch(string text, bool enabled, Action<bool> onChanged)
+    private void SettingsSwitch(string text, bool enabled, Action<bool> onChanged, string? subtitle = null, string? iconKey = null)
     {
         if (_settingsFlyoutRows is null) return;
         var toggle = new WpfToggleButton
         {
-            Content = text, IsChecked = enabled, Tag = SettingsGlyph(text),
+            Content = subtitle is null && iconKey is null ? text : SwitchContent(text, subtitle, iconKey),
+            IsChecked = enabled, Tag = iconKey is null ? SettingsGlyph(text) : string.Empty,
             Style = (Style)FindResource("SettingsFlyoutSwitchStyle")
         };
         AutomationProperties.SetName(toggle, text);
+        if (subtitle is not null) AutomationProperties.SetHelpText(toggle, subtitle);
         toggle.Click += (_, _) => onChanged(toggle.IsChecked == true);
         _settingsFlyoutRows.Children.Add(toggle);
+    }
+
+    // Title with a second line, and the app's own picture in place of the glyph column.
+    private FrameworkElement SwitchContent(string text, string? subtitle, string? iconKey)
+    {
+        var titles = new StackPanel { VerticalAlignment = System.Windows.VerticalAlignment.Center };
+        titles.Children.Add(SettingsText(text, SettingsSize("TextBodySize"), FontWeights.Normal, SettingsBrush("ShellTextBrush")));
+        if (subtitle is not null)
+            titles.Children.Add(SettingsText(subtitle, SettingsSize("TextCaptionSize"), FontWeights.Normal, SettingsBrush("ShellMutedBrush")));
+        if (iconKey is null)
+            return titles;
+        var image = new WpfImage
+        {
+            Source = (ImageSource)FindResource(iconKey), Width = 20, Height = 20, Margin = new Thickness(-28, 0, 8, 0)
+        };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+        var row = new DockPanel();
+        row.Children.Add(image);
+        row.Children.Add(titles);
+        return row;
     }
 
     // Read-only row: description on the left, key combination as a small keycap on the right.
@@ -236,7 +258,8 @@ public partial class MainWindow
     {
         _settingsFlyoutRows?.Children.Add(new Border
         {
-            Height = 1, Margin = new Thickness(8, 6, 8, 8), Background = SettingsBrush("ShellLineBrush")
+            // Rows have their own surface, so a gap separates groups without another line.
+            Height = 8, Background = System.Windows.Media.Brushes.Transparent
         });
     }
 
@@ -244,7 +267,7 @@ public partial class MainWindow
     {
         TextBlock hint = SettingsText(message, SettingsSize("TextCaptionSize"), FontWeights.Normal,
             SettingsBrush("ShellMutedBrush"));
-        hint.Margin = new Thickness(9, 4, 9, 8);
+        hint.Margin = new Thickness(4, 4, 4, 10);
         _settingsFlyoutRows?.Children.Add(hint);
     }
 }

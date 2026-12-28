@@ -54,11 +54,11 @@ Source: `_Internal/Source/SelfTest/`. The id prefix is the group.
 | Prefix | Covers | File |
 |---|---|---|
 | `smoke.` | environment, shell, one web page | `MainWindow.SelfTest.Core.cs` |
-| `core.` | Web tabs, history, links, Split View, companion policy, calls, chat alerts | `MainWindow.SelfTest.Core.cs` |
-| `resource.` | WebView creation, sleep, suspend, hibernate, crash recovery, release of closed tabs | `MainWindow.SelfTest.Resource.cs` |
+| `core.` | Web tabs, history, links, Split View, companion policy, calls, chat alerts, unread-count alerts, stop key | `MainWindow.SelfTest.Core.cs`, `MainWindow.SelfTest.IdleRelease.cs` |
+| `resource.` | WebView creation, sleep, suspend, hibernate, crash recovery, release of closed tabs and companion windows, KeepAlive Low-target hold, early release and restore of idle views | `MainWindow.SelfTest.Resource.cs`, `MainWindow.SelfTest.Wakeups.cs`, `MainWindow.SelfTest.IdleRelease.cs` |
 | `performance.` | process counters, heartbeat | `MainWindow.SelfTest.Resource.cs` |
 | `ui.` | Settings navigation, placement and save warning, layout rules, icons, window presets, accessible names, theme contrast, recent pages, tab strip, loading motion, short-window rail, narrow Web chrome, New Tab shortcuts, load failure line | `MainWindow.SelfTest.Ui.cs`, `MainWindow.SelfTest.Polish.cs` |
-| `data.` | settings recovery, damaged history, benchmark privacy, data of retired features | `MainWindow.SelfTest.DataSecurity.cs` |
+| `data.` | settings recovery, damaged history, benchmark privacy, data of retired features, crash marker written only on change | `MainWindow.SelfTest.DataSecurity.cs`, `MainWindow.SelfTest.Wakeups.cs` |
 | `security.` | URI policy, popups, alert origins, Vencord manifest, update feed | `MainWindow.SelfTest.DataSecurity.cs` |
 | `e2e.` | short user journeys | `MainWindow.SelfTest.DataSecurity.cs` |
 | `links.` | link routing between app views, Web tabs and companion windows, sign-in popups, other-program links, tab limit | `MainWindow.SelfTest.Links.cs` |
@@ -101,7 +101,8 @@ Link routing on real sites (Shopee and TikTok links, real sign-in) and real file
 
 Needs a person, and is listed again by `--release` as NOT RUN: sign-in on a real profile, chat
 alerts while hidden, Discord calls, YouTube background audio, Vencord toggling, visual checks at
-100/150/200% display scale and narrow or short windows, keyboard-only use, one-click update.
+100/150/200% display scale and narrow or short windows, keyboard-only use, one-click update, and the global key itself (stopping, the waiting
+process, opening again, the key while a game has the focus).
 
 Other script tests: `_Internal/Tools/Test-ReleaseGate.ps1` (offline release gate) and
 `Test-ShipGitHubRunDiscovery.ps1` (publish run discovery).

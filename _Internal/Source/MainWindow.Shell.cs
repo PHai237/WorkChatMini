@@ -43,24 +43,28 @@ public partial class MainWindow
         };
 
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Show / Hide (Alt+Q)", null, (_, _) => Dispatcher.Invoke(ToggleWindow));
+        menu.Items.Add("Show / Hide", null, (_, _) => Dispatcher.Invoke(ToggleWindow));
+        _trayStopItem = menu.Items.Add("Stop and free RAM", null, (_, _) => Dispatcher.Invoke(RequestStop));
         menu.Items.Add("Open Logs folder", null, (_, _) => Dispatcher.Invoke(OpenLogsFolder));
         menu.Items.Add("Check for updates...", null, (_, _) => Dispatcher.Invoke(ShowUpdates));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Dispatcher.Invoke(RequestExit));
         _trayIcon.ContextMenuStrip = menu;
         _trayIcon.DoubleClick += (_, _) => Dispatcher.Invoke(ShowFromTray);
+        _trayIcon.BalloonTipClicked += (_, _) => Dispatcher.Invoke(OpenTrayMessageTarget);
     }
 
     private void MainWindow_SourceInitialized(object? sender, EventArgs e)
     {
         _windowHandle = new WindowInteropHelper(this).Handle;
         TryUseModernWindowChrome();
+        // In every mode, so the self-test can send Windows' session-end messages to this window.
+        HwndSource.FromHwnd(_windowHandle)?.AddHook(SessionEndWndProc);
         if (AppRuntime.IsSelfTest)
             return;
         _hwndSource = HwndSource.FromHwnd(_windowHandle);
         _hwndSource?.AddHook(WndProc);
-        RegisterHotKey(_windowHandle, HotKeyId, ModAlt, VkQ);
+        RegisterStopKey();
 
         // Re-apply geometry after the hwnd exists so DPI conversion is accurate.
         ApplyWindowGeometry();
@@ -69,10 +73,10 @@ public partial class MainWindow
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == WmHotKey && wParam.ToInt32() == HotKeyId)
+        if (msg == GlobalHotKey.WmHotKey && wParam.ToInt32() == GlobalHotKey.Id)
         {
-            AppLogger.Info("UI", "Global hotkey Alt+Q pressed");
-            ToggleWindow();
+            AppLogger.Info("UI", $"Global key pressed | key={_stopKey?.Id ?? "unknown"} | visible={IsVisible}");
+            RequestStop();
             handled = true;
         }
         else if (msg == WmDpiChanged)
@@ -88,9 +92,22 @@ public partial class MainWindow
         return IntPtr.Zero;
     }
 
+    // WM_ENDSESSION can arrive without a WM_QUERYENDSESSION that reached WPF (for example a
+    // forced restart), and the process may end once it has been answered. Never handled here,
+    // so default processing continues.
+    private IntPtr SessionEndWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (SessionLifecycle.IsSessionEndMessage(msg, wParam) &&
+            System.Windows.Application.Current is App app)
+        {
+            app.SaveForSessionEnd($"endsession-{SessionLifecycle.DescribeEndSessionFlags(lParam)}");
+        }
+        return IntPtr.Zero;
+    }
+
     private void ToggleWindow()
     {
-        // Alt+Q is a true visibility toggle. Focus belongs to the app currently being used and
+        // Show/Hide is a true visibility toggle. Focus belongs to the app currently being used and
         // should not turn an already-visible WorkChat into an unexpected "show/focus" action.
         if (IsVisible)
             HideToTray();
@@ -134,6 +151,8 @@ public partial class MainWindow
             }
 
             WakeSiteIfNeeded(_activeSite);
+            if (_activeSite == MiniSite.Web)
+                await RestoreReleasedSurfaceAsync("show-window");
             if (IsSplitVisible && _splitSecondarySite is { } side)
             {
                 WakeSiteIfNeeded(side);
@@ -164,7 +183,7 @@ public partial class MainWindow
         MarkPerformanceAction("hide-window");
         var sw = Stopwatch.StartNew();
         PersistWindowSettings();
-        _lastSiteUsedAt[_activeSite] = DateTimeOffset.UtcNow;
+        MarkActiveSurfaceUsed();
         if (!_settings.BackgroundAudioEnabled)
             MuteAllWebViews();
 
@@ -355,22 +374,36 @@ public partial class MainWindow
         }
     }
 
-    private void ExitApplication()
+    private void StopBackgroundWorkForExit(string reason)
     {
-        AppLogger.Info("APP", "Exiting");
         _isExiting = true;
         _memorySaverTimer.Stop();
         _smartWakeHoverTimer.Stop();
         _responsiveZoomTimer?.Stop();
         _interactiveProbeEpoch++;
         StopPerformanceDiagnostics();
-        ReleaseSystemAwakeGuard("app-exit");
+        ReleaseSystemAwakeGuard(reason);
         PersistWindowSettings();
+    }
+
+    // Windows is ending the session. Only the quick part of ExitApplication runs here: WebView
+    // teardown is left to process exit because Windows may not wait for it.
+    internal void PrepareForSessionEnd()
+    {
+        StopBackgroundWorkForExit("session-end");
+        if (_trayIcon is not null)
+            _trayIcon.Visible = false;
+    }
+
+    private void ExitApplication()
+    {
+        AppLogger.Info("APP", "Exiting");
+        StopBackgroundWorkForExit("app-exit");
         MuteAllWebViews();
         CloseCompanionWindows();
 
-        if (_windowHandle != IntPtr.Zero)
-            UnregisterHotKey(_windowHandle, HotKeyId);
+        _stopKeyRetry?.Stop();
+        GlobalHotKey.Unregister(_windowHandle);
 
         if (_hwndSource is not null)
         {
@@ -405,7 +438,9 @@ public partial class MainWindow
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
-        if (_isExiting)
+        // A close that comes from exiting or from Windows ending the session must go through:
+        // hiding to the tray then would leave the app to be killed before it saved anything.
+        if (!SessionLifecycle.ShouldHideToTrayOnClose(_isExiting, SessionLifecycle.IsEnding))
             return;
 
         // X / Alt+F4 close the visible shell non-destructively: keep WorkChat running in the
@@ -419,14 +454,22 @@ public partial class MainWindow
     {
         UpdateLoadingMotion();
         // Minimize is a normal Windows taskbar action. Visibility is controlled explicitly by
-        // Alt+Q (or the tray Show/Hide command), so minimizing must never silently hide the app.
+        // the tray Show/Hide command, so minimizing must never silently hide the app.
         if (WindowState == WindowState.Minimized)
         {
+            _wasMinimized = true;
+            MarkActiveSurfaceUsed();
             AppLogger.Info("UI", "Window minimized to taskbar");
             PersistWindowSettings();
             UpdateAudioState();
             ApplyLiveMemoryTargets();
             return;
+        }
+
+        if (_wasMinimized)
+        {
+            _wasMinimized = false;
+            _ = RestoreReleasedSurfaceAsync("window-restored");
         }
 
         if (WindowState == WindowState.Maximized)
@@ -669,10 +712,4 @@ public partial class MainWindow
         int dwAttribute,
         out RECT pvAttribute,
         int cbAttribute);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 }

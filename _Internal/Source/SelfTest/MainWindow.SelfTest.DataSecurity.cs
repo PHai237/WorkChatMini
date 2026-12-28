@@ -16,7 +16,9 @@ public partial class MainWindow
             SelfTestNote($"scenarios={SettingsPersistenceSelfTest.ScenarioCount}");
         }), 60),
         new("data.history-corrupt", true, () => { BrowserHistoryStore.VerifyCorruptFileProtection(); return Task.CompletedTask; }),
-        new("data.benchmark-csv-privacy", true, ResourceBenchmarkSelfTest.VerifyAsync)
+        new("data.benchmark-csv-privacy", true, ResourceBenchmarkSelfTest.VerifyAsync),
+        new("data.crash-marker-on-change", false, VerifyCrashMarkerOnChangeSelfTest),
+        new("data.session-end-close", true, VerifySessionEndClosePolicySelfTest)
     };
 
     private IEnumerable<SelfTestCase> SecurityCases() => new SelfTestCase[]

@@ -48,9 +48,9 @@ public partial class MainWindow
         Require(_settingsFlyout is not null && !_settingsFlyout.StaysOpen &&
             !System.Windows.Controls.ContextMenuService.GetIsEnabled(MoreMenuButton),
             "The gear must open the dismissible Settings popup.");
-        string[] desktopActions = { "Pop out", "Updates", "Exit" };
+        string[] desktopActions = { "Pop out", "Updates", "Stop and free RAM", "Exit" };
         string[] sidebarRoutes = { "Overview", "Downloads", "New window", "Chat alerts", "Zoom", "Playback", "Window", "Tools" };
-        string[] compactActions = { "Pop out", "New window", "Downloads", "Chat alerts", "Zoom", "Playback", "Window", "Tools", "Updates", "Exit" };
+        string[] compactActions = { "Pop out", "New window", "Downloads", "Chat alerts", "Zoom", "Playback", "Window", "Tools", "Updates", "Stop and free RAM", "Exit" };
         bool originalCompact = _settingsCompact;
         try
         {
@@ -110,7 +110,7 @@ public partial class MainWindow
     private Task VerifySettingsChoicesSelfTest()
     {
         EnsureSettingsFlyout();
-        foreach (string page in new[] { "zoom", "size", "position", "resource" })
+        foreach (string page in new[] { "zoom", "size", "position", "resource", "stop-key" })
         {
             ShowSettingsPage(page);
             Require(SettingsButtons(_settingsFlyoutRows).Count(button => Equals(button.Tag, "Selected")) == 1,
@@ -377,7 +377,7 @@ public partial class MainWindow
                 _settings.ChatNotificationsEnabled, "The three chat alert choices are not independent.");
             ShowSettingsPage("chat-alerts");
             ToggleButton[] rows = _settingsFlyoutRows!.Children.OfType<ToggleButton>().ToArray();
-            Require(rows.Select(row => row.Content as string).SequenceEqual(new[] { "Messenger", "Discord", "Zalo" }) &&
+            Require(rows.Select(row => System.Windows.Automation.AutomationProperties.GetName(row)).SequenceEqual(new[] { "Messenger", "Discord", "Zalo" }) &&
                 rows.Select(row => row.IsChecked).SequenceEqual(new bool?[] { false, true, false }) &&
                 rows.All(row => !row.IsThreeState), "The Chat alerts page does not show the real three choices.");
         }

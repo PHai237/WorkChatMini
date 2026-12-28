@@ -68,10 +68,6 @@ public partial class MainWindow : Window
         public DateTimeOffset? UpdatedAt { get; set; }
     }
 
-    private const int HotKeyId = 0x4D43; // "MC"
-    private const uint ModAlt = 0x0001;
-    private const uint VkQ = 0x51;
-    private const int WmHotKey = 0x0312;
     private const int DwmwaExtendedFrameBounds = 9;
 
     private readonly AppSettings _settings;

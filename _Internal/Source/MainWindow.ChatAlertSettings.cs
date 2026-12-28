@@ -21,9 +21,10 @@ public partial class MainWindow
         {
             MiniSite selectedSite = site;
             SettingsSwitch(site.ToString(), ChatAlertsKeepAlive(site),
-                enabled => { _ = ApplyChatAlertChoiceAsync(selectedSite, enabled); });
+                enabled => { _ = ApplyChatAlertChoiceAsync(selectedSite, enabled); }, iconKey: $"{site}PixelIcon");
         }
         SettingsRule();
-        SettingsHint("Alerts remain active while WorkChat is running in the background.");
+        SettingsHint("Alerts arrive while WorkChat is open or in the tray, not while it is stopped. " +
+            "An app with alerts on stays loaded, which uses more RAM.");
     }
 }

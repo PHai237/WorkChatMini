@@ -1,3 +1,11 @@
+# WorkChat Mini 2.61.0
+
+- **Alt + Esc stops WorkChat and gives its RAM back; press it again to open it.** Only a small waiting process stays. During a Discord call or a download it asks for a second press. Change the key in Settings → Tools. Alt + Q is no longer used.
+- **Idle apps are released sooner:** Facebook after 3 minutes and Web tabs after 5 (sooner when memory is low or the window is hidden; pinned tabs stay). YouTube is released while the window is hidden, never while playing.
+- **Messenger and Discord alerts:** when the page shows no notification itself, WorkChat announces a rising unread count.
+- **Settings redesign:** the overview shows memory use and which apps are loaded, rows have clear surfaces, and chat apps use their own icons.
+- A page released while the window was hidden is loaded again when the window returns. State is saved when Windows shuts down.
+
 # WorkChat Mini 2.60.12
 
 - Ship the WCM-001 through WCM-011 checkpoints, including settings recovery, unified link routing, download lifecycle protection, compact UI and editable New Tab shortcuts.

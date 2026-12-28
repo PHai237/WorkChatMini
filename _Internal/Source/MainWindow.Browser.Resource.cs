@@ -11,9 +11,6 @@ public partial class MainWindow
     private static readonly TimeSpan BrowserTabSleepThreshold = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan ElevatedBrowserTabSleepThreshold = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan CriticalBrowserTabSleepThreshold = TimeSpan.FromSeconds(45);
-    private static readonly TimeSpan BrowserTabHibernateThreshold = TimeSpan.FromMinutes(20);
-    private static readonly TimeSpan ElevatedBrowserTabHibernateThreshold = TimeSpan.FromMinutes(10);
-    private static readonly TimeSpan CriticalBrowserTabHibernateThreshold = TimeSpan.FromMinutes(5);
 
     private void AttachBrowserCoreHandlers(CoreWebView2 core)
     {
@@ -350,12 +347,7 @@ public partial class MainWindow
             MemoryPressureLevel.Elevated => ElevatedBrowserTabSleepThreshold,
             _ => BrowserTabSleepThreshold
         };
-        TimeSpan hibernateThreshold = _memoryPressureLevel switch
-        {
-            MemoryPressureLevel.Critical => CriticalBrowserTabHibernateThreshold,
-            MemoryPressureLevel.Elevated => ElevatedBrowserTabHibernateThreshold,
-            _ => BrowserTabHibernateThreshold
-        };
+        TimeSpan hibernateThreshold = IdleReleasePolicy.WebTab(ReleasePressure, windowHidden: !IsWindowPresented);
         bool hardReleaseIssued = false;
 
         // Oldest-first makes pressure relief deterministic and avoids disposing several Chromium
@@ -376,9 +368,9 @@ public partial class MainWindow
             if (_settings.BackgroundAudioEnabled && core.IsDocumentPlayingAudio)
                 continue;
 
-            // Like Chromium's tab discard behavior, very old hidden tabs release the controller
+            // Like Chromium's tab discard behavior, idle hidden tabs release the controller
             // entirely and keep only URL/title metadata. This is the strongest browser RAM saver.
-            // It is deliberately conservative in normal mode, but much faster under real pressure.
+            // Web tabs are used little, so this happens early (IdleReleasePolicy). Pinned tabs stay.
             if (!hardReleaseIssued && idle >= hibernateThreshold && !tab.IsBlank && !tab.Pinned)
             {
                 await HibernateBrowserTabAsync(tab, _memoryPressureLevel == MemoryPressureLevel.Normal ? "idle-timeout" : $"memory-{_memoryPressureLevel.ToString().ToLowerInvariant()}");

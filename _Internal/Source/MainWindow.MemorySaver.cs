@@ -202,6 +202,11 @@ public partial class MainWindow
         if (!IsSiteInitialized(site) || _hibernatedSites.Contains(site))
             return;
         if (IsYouTubePlaybackProtectionActive() || HasActiveDownload(site))
+        {
+            _youtubeBusyAt = now;
+            return;
+        }
+        if (await TryReleaseIdleYouTubeAsync(now))
             return;
 
         bool activeVisible = IsForegroundSite(site);
@@ -288,15 +293,21 @@ public partial class MainWindow
     // TrySuspend/Resume on the same WebView.
     private void ApplyLiveMemoryTargets() => ApplyKeepAliveMemoryTargets();
 
+    // When each KeepAlive view last left the foreground (see KeepAliveMemoryTargetPolicy).
+    private readonly Dictionary<MiniSite, DateTimeOffset> _keepAliveBackgroundSince = new();
+
     private void ApplyKeepAliveMemoryTargets()
     {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
         foreach (MiniSite site in Enum.GetValues<MiniSite>())
         {
-            if (site is MiniSite.Web or MiniSite.Story or MiniSite.YouTube || _hibernatedSites.Contains(site) || !IsSiteInitialized(site))
+            if (site is MiniSite.Web or MiniSite.Story or MiniSite.YouTube)
                 continue;
-
-            if (GetResourcePolicy(site) != ResourcePolicy.KeepAlive)
+            if (_hibernatedSites.Contains(site) || !IsSiteInitialized(site) || GetResourcePolicy(site) != ResourcePolicy.KeepAlive)
+            {
+                _keepAliveBackgroundSince.Remove(site);
                 continue;
+            }
 
             try
             {
@@ -306,9 +317,20 @@ public partial class MainWindow
 
                 bool foreground = IsForegroundSite(site);
                 bool realtimeCall = site == MiniSite.Discord && IsDiscordCallProtectionActive();
-                CoreWebView2MemoryUsageTargetLevel desired = foreground || realtimeCall || HasActiveDownload(core)
-                    ? CoreWebView2MemoryUsageTargetLevel.Normal
-                    : CoreWebView2MemoryUsageTargetLevel.Low;
+                bool needsNormal = foreground || realtimeCall || HasActiveDownload(core);
+                if (needsNormal)
+                    _keepAliveBackgroundSince.Remove(site);
+                else
+                    _keepAliveBackgroundSince.TryAdd(site, now);
+
+                bool useLow = KeepAliveMemoryTargetPolicy.UseLowTarget(
+                    needsNormal,
+                    _memoryPressureLevel != MemoryPressureLevel.Normal,
+                    _keepAliveBackgroundSince.TryGetValue(site, out DateTimeOffset since) ? since : null,
+                    now);
+                CoreWebView2MemoryUsageTargetLevel desired = useLow
+                    ? CoreWebView2MemoryUsageTargetLevel.Low
+                    : CoreWebView2MemoryUsageTargetLevel.Normal;
 
                 if (core.MemoryUsageTargetLevel == desired)
                     continue;
@@ -652,103 +674,6 @@ public partial class MainWindow
             MarkPerformanceAction("resource-sweep");
         }
     }
-
-    private void HibernateFacebook(string reason = "idle-timeout")
-    {
-        const MiniSite site = MiniSite.Facebook;
-        if (!IsSiteInitialized(site) || _hibernatedSites.Contains(site) || HasActiveDownload(site))
-            return;
-
-        try
-        {
-            WebView2 oldWebView = FacebookWebView;
-            string restoreUrl = oldWebView.CoreWebView2?.Source
-                ?? oldWebView.Source?.AbsoluteUri
-                ?? GetSiteHomeUrl(site);
-
-            if (!IsFacebookUri(restoreUrl))
-                restoreUrl = GetSiteHomeUrl(site);
-
-            _hibernateRestoreUrl[site] = restoreUrl;
-
-            WebView2 replacement = CreateReplacementWebView();
-            oldWebView.NavigationCompleted -= FacebookWebView_NavigationCompleted;
-            DetachConfiguredWebView(oldWebView);
-            try
-            {
-                if (oldWebView.CoreWebView2 is { } oldCore && !oldCore.IsSuspended)
-                    oldCore.Stop();
-            }
-            catch
-            {
-                // Navigation may already be idle or tearing down. Dispose below is authoritative.
-            }
-
-            // Detach immediately so the hidden controller is no longer part of WPF layout. Dispose
-            // is deferred to ApplicationIdle so releasing Chromium does not stall whichever app the
-            // user is actively clicking at the exact 5/10-minute resource threshold.
-            oldWebView.Visibility = Visibility.Collapsed;
-            WebViewHostGrid.Children.Remove(oldWebView);
-
-            FacebookWebView = replacement;
-            int overlayIndex = WebViewHostGrid.Children.IndexOf(LoadingOverlay);
-            if (overlayIndex < 0)
-                WebViewHostGrid.Children.Add(FacebookWebView);
-            else
-                WebViewHostGrid.Children.Insert(overlayIndex, FacebookWebView);
-
-            _facebookInitialized = false;
-            _sleepingSites.Remove(site);
-            _hibernatedSites.Add(site);
-            _nextSuspendAttemptAt[site] = DateTimeOffset.MinValue;
-            _lastSleepingSyncAt[site] = DateTimeOffset.MinValue;
-
-            // Cancel any stale recovery callback that belonged to the disposed renderer.
-            _recoveryEpoch[site]++;
-            _recoveryAttempts[site] = 0;
-            _recoveryScheduledSites.Remove(site);
-
-            SiteHealthInfo health = _siteHealth[site];
-            health.State = "Not opened";
-            health.Host = SafeHost(restoreUrl);
-            health.Error = null;
-            health.UpdatedAt = DateTimeOffset.Now;
-
-            AppLogger.Info("RESOURCE", $"Facebook hibernated | reason={reason} | restoreHost={SafeHost(restoreUrl)} | rendererRelease=scheduled");
-            RecordPerformanceEvent("HIBERNATE", "site=Facebook");
-            _ = DisposeDetachedPinnedWebViewAsync(oldWebView, site);
-            UpdateHealthPanel();
-            UpdateToolbarState();
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Error("RESOURCE", "Facebook hibernate failed", ex);
-        }
-    }
-
-    private async Task DisposeDetachedPinnedWebViewAsync(WebView2 webView, MiniSite site)
-    {
-        try
-        {
-            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            webView.Dispose();
-            sw.Stop();
-            AppLogger.Info("RESOURCE", $"Detached WebView disposed | site={site} | disposeMs={sw.ElapsedMilliseconds}");
-            ScheduleResourceSnapshot($"site-hibernated-{site}", TimeSpan.FromMilliseconds(700));
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Warn("RESOURCE", $"Detached WebView dispose failed | site={site} | {ex.Message}");
-        }
-    }
-
-    private static WebView2 CreateReplacementWebView() => new()
-    {
-        Visibility = Visibility.Collapsed,
-        HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
-        VerticalAlignment = System.Windows.VerticalAlignment.Stretch
-    };
 
     private void WakeSiteIfNeeded(MiniSite site, bool markUsed = true)
     {

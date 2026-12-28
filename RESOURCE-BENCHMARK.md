@@ -25,6 +25,7 @@ This version intentionally keeps the 2.60.10 suspension/hibernation thresholds, 
 - **TRIM** only trims the WPF host's working set while hidden; a resident-memory drop after `TRIM` alone does not prove WebView hibernation works.
 - **Notifications**: if enabled, Messenger, Discord and Zalo are forced to KeepAlive, intentionally limiting how much RAM Resource Saver may reclaim without breaking alerts. Discord calls and YouTube playback also prevent suspension.
 - **Normal idle thresholds in 2.60.11**: browser tab suspend about 2 minutes, hibernate about 20 minutes (unless pinned); Facebook aggressive hibernate about 10 minutes; YouTube idle about 8 minutes. Some exceptions apply when there is system memory pressure, active audio or foreground use.
+- **Unreleased, after 2.60.12** (`IdleReleasePolicy.cs`, chosen by the owner from how the apps are used; no before/after benchmark yet): Facebook is released after 3 / 2 / 1 minutes (normal / elevated / critical) and 1 minute with the window hidden; Web tabs after 5 / 3 / 1.5 minutes and at most 2 minutes hidden, unless pinned; YouTube after 3 minutes with the window hidden, or 4 minutes under critical memory, never while playing.
 
 The report's before/after deltas are **whole-environment** differences; they cannot isolate one tab from a shared browser/GPU process and they are not a controlled A/B experiment. If you send the three CSVs and the current Task Manager screenshots back, we can identify the safest next threshold changes using measured results.
 

@@ -28,7 +28,9 @@ public partial class MainWindow
         new("core.split-loading", true, VerifySplitLoadingSelfTest),
         new("core.companion-policy", true, VerifyCompanionPolicySelfTest),
         new("core.call-protection", true, VerifyCallProtectionSelfTest),
-        new("core.chat-alert-choices", true, VerifyChatAlertChoicesSelfTest)
+        new("core.chat-alert-choices", true, VerifyChatAlertChoicesSelfTest),
+        new("core.unread-alerts", true, VerifyUnreadAlertsSelfTest),
+        new("core.stop-key", true, VerifyStopKeySelfTest)
     };
 
     private Task VerifyEnvironmentSelfTest()

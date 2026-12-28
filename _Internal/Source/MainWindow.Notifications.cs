@@ -77,6 +77,8 @@ public partial class MainWindow
             // Do NOT mark handled unless we implement ReportShown/Clicked/Closed ourselves.
             if (!allow)
                 e.Handled = true;
+            else
+                _pageAlertAt[site] = DateTimeOffset.UtcNow;
             AppLogger.Info("NOTIFY", $"Notification | site={site} | allowed={allow}");
         }
         catch (Exception ex)

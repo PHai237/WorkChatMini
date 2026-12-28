@@ -155,6 +155,7 @@ public partial class MainWindow
         _activeSite = MiniSite.Messenger;
         _settings.ActiveSite = nameof(MiniSite.Messenger);
         ResetSelfTestLinkState();
+        ResetSelfTestStopAndAlerts();
         DisposeSelfTestBrowser();
         if (!IsVisible)
             Show();

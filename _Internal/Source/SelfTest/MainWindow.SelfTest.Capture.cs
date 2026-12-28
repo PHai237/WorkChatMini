@@ -122,9 +122,10 @@ public partial class MainWindow
     {
         await ResizeForCaptureAsync(960, 640);
         _activeSite = MiniSite.Messenger; // Settings content only; no app page is loaded.
+        _lastResourceSnapshot = ResourceTelemetry.Capture(_webEnvironment);
         EnsureSettingsFlyout();
         ToggleSettingsFlyout();
-        foreach (string page in new[] { "root", "new-window", "chat-alerts", "playback", "resource", "window", "size", "zoom", "tools", "shortcuts", "vencord" })
+        foreach (string page in new[] { "root", "new-window", "chat-alerts", "playback", "resource", "window", "size", "zoom", "tools", "shortcuts", "vencord", "stop-key" })
         {
             ShowSettingsPage(page);
             await CaptureAsync($"settings-{page}-960", this, _settingsFlyoutFrame!);

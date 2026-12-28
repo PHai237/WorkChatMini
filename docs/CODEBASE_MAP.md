@@ -1,4 +1,4 @@
-# WorkChat Mini — Codebase map (2.60.12)
+# WorkChat Mini — Codebase map (2.61.0)
 
 Official working copy: `Workchat`. The complete repository and local owner evidence were consolidated here; see `CHAT_HANDOFF.md` for cleanup blockers.
 
@@ -30,18 +30,20 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 ## Files by task
 | Task | Read first | Then if needed |
 |---|---|---|
-| Startup, shutdown, tray, hotkey, keyboard, audio mute, restart | `MainWindow.xaml.cs`, `MainWindow.Shell.cs` | `App.xaml.cs` |
+| Startup, shutdown, tray, keyboard, audio mute, restart | `MainWindow.xaml.cs`, `MainWindow.Shell.cs` | `App.xaml.cs` |
+| Global key (stop everything / open again) | `MainWindow.StopKey.cs`, `GlobalHotKey.cs` (keys, fallback), `ParkedHost.cs` (process that waits while stopped) | `App.xaml.cs`, `SelfTest/MainWindow.SelfTest.IdleRelease.cs` |
+| Releasing idle Facebook, YouTube and Web tabs; restoring them | `IdleReleasePolicy.cs` (times), `MainWindow.IdleRelease.cs` | `MainWindow.MemorySaver.cs`, `MainWindow.Browser.Resource.cs` |
 | Site init, switching, process failure, recovery | `MainWindow.WebViews.cs` | `MainWindow.Ui.cs` (`GetWebView`, site health) |
 | Where a link or popup opens (see "Link routing") | `LinkRouter.cs` (rules), `MainWindow.LinkRouting.cs` | `MainWindow.Browser.Links.cs`, `MainWindow.Notice.cs`, `SelfTest/MainWindow.SelfTest.Links.cs` |
 | Downloads of every view, their protection and status line | `MainWindow.Downloads.cs` | `MainWindow.Browser.Downloads.cs`, `MainWindow.Companion.cs`, `SelfTest/MainWindow.SelfTest.Downloads.cs` |
 | Downloads page, pause hold, exit question | `MainWindow.Downloads.Manager.cs`, `MainWindow.Exit.cs` | `ExitDownloadDialog.cs`, `SelfTest/MainWindow.SelfTest.DownloadUx.cs` |
 | URI safety rules | `PageUriPolicy.cs` | `SelfTest/MainWindow.SelfTest.UriPolicy.cs`, `WorkChatCompanionWindow.cs` |
 | Rail context menu, Back/Reload, YouTube recents | `MainWindow.SiteNavigation.cs` | `YouTubeLinks.cs` |
-| Memory Saver, pressure, suspend, hibernate | `MainWindow.MemorySaver.cs`, `MainWindow.ResourceProfiles.cs` | `MainWindow.MemoryTrim.cs`, `ProcessMemoryTrimmer.cs` |
+| Memory Saver, pressure, suspend, hibernate | `MainWindow.MemorySaver.cs`, `MainWindow.ResourceProfiles.cs` | `KeepAliveMemoryTargetPolicy.cs`, `MainWindow.MemoryTrim.cs`, `ProcessMemoryTrimmer.cs` |
 | Smart Wake, opt-in Fast app switching (`FastAppSwitchingEnabled`, off by default), user-away | `MainWindow.SmartWake.cs`, `MainWindow.UserAway.cs` | `UserIdleDetector.cs`, `SelfTest/MainWindow.SelfTest.Resource.cs` |
 | YouTube playback guard, keep PC awake | `MainWindow.SystemAwake.cs` | |
 | Discord call protection | `MainWindow.DiscordCallGuard.cs` | `MainWindow.WebViews.cs` |
-| Chat notifications | `MainWindow.Notifications.cs` | `MainWindow.ChatAlertSettings.cs` |
+| Chat notifications | `MainWindow.Notifications.cs` (from the page), `MainWindow.UnreadAlerts.cs` (from the unread count in the title) | `UnreadTitleTracker.cs`, `MainWindow.ChatAlertSettings.cs` |
 | Vencord | `MainWindow.Vencord.cs`, `VencordWebPackage.cs` | |
 | AdBlock | `MainWindow.AdBlock.cs`, `AdBlockImporter.cs` | `AdBlockNuisanceGuard.cs`, `MainWindow.AdBlock.NavigationGuard.cs` |
 | Web tabs | `MainWindow.Browser.cs` | `Browser.Links/Navigation/Resource/Downloads/History/Reopen/Tools.cs`, `BrowserHistoryStore.cs`, `BrowserStyles.xaml` |
@@ -49,7 +51,7 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | New Tab page and shortcuts | `MainWindow.Browser.NewTab.cs` | `BrowserShortcuts.cs`, `BrowserShortcutDialog.cs`, `BrowserStyles.xaml` |
 | Loading overlay, app load failure line | `MainWindow.LoadingMotion.cs`, `MainWindow.LoadFailure.cs` | `MainWindow.Notice.cs` |
 | Split view, companion windows | `MainWindow.SplitView.cs`, `MainWindow.Companion.cs` | `WorkChatCompanion*.cs`, `WorkChatSplitRatio.cs` |
-| Settings flyout (Control Center) | `MainWindow.SettingsFlyout.cs` (popup, pages, keyboard) | `MainWindow.SettingsRows.cs` (row templates), `WorkChatControls.xaml` |
+| Settings flyout (Control Center) | `MainWindow.SettingsFlyout.cs` (popup, pages, keyboard) | `MainWindow.SettingsRows.cs` (row templates), `MainWindow.SettingsStatus.cs` (memory and app status on Overview), `WorkChatControls.xaml` |
 | Rail, responsive layout, zoom | `MainWindow.Rail.cs`, `MainWindow.xaml`, `MainWindow.Ui.cs` | `WorkChatResponsiveLayout.cs`, `MainWindowStyles.xaml` |
 | Theme, icons (see "UI design system") | `WorkChatTheme.xaml`, `WorkChatIcons.xaml`, `Assets/Icons/` | `MainWindow.Brushes.cs`, `MainWindow.Chrome.cs` (dark caption) |
 | Window geometry, monitors, DPI | `MainWindow.Windowing.cs` | `MainWindow.MonitorGeometry.cs`, `MonitorMemoryEntry.cs`, `MainWindow.Chrome.cs` |

@@ -173,6 +173,7 @@ public partial class MainWindow
             health.Error = null;
             ResetSiteRecovery(site);
             ClearSiteLoadNotice(site);
+            _ = LogPageAlertStateAsync(site);
         }
         else
         {

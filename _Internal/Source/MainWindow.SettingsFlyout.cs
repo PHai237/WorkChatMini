@@ -17,8 +17,8 @@ namespace WorkChatMini;
 // MainWindow.SettingsRows.cs.
 public partial class MainWindow
 {
-    private const double SettingsDesktopWidth = 560;
-    private const double SettingsNavWidth = 148;
+    private const double SettingsDesktopWidth = 600;
+    private const double SettingsNavWidth = 156;
 
     private Popup? _settingsFlyout;
     private StackPanel? _settingsFlyoutRows;
@@ -36,7 +36,7 @@ public partial class MainWindow
     private bool _settingsCompact;
 
     private static readonly string[] SettingsPages =
-        { "root", "downloads", "chat-alerts", "new-window", "zoom", "playback", "resource", "window", "size", "position", "tools", "shortcuts", "vencord" };
+        { "root", "downloads", "chat-alerts", "new-window", "zoom", "playback", "resource", "window", "size", "position", "tools", "shortcuts", "vencord", "stop-key" };
 
     private void ToggleSettingsFlyout()
     {
@@ -56,7 +56,7 @@ public partial class MainWindow
     private void EnsureSettingsFlyout()
     {
         if (_settingsFlyout is not null) return;
-        _settingsFlyoutRows = new StackPanel { Margin = new Thickness(8) };
+        _settingsFlyoutRows = new StackPanel { Margin = new Thickness(12) };
         _settingsNavigation = new StackPanel { Margin = new Thickness(8) };
         _settingsFlyoutHeading = SettingsText("Settings", SettingsSize("TextTitleSize"), FontWeights.SemiBold,
             SettingsBrush("ShellTextBrush"));
@@ -241,7 +241,7 @@ public partial class MainWindow
 
     private static string ParentSettingsPage(string page) => page switch
     {
-        "resource" => "playback", "size" or "position" => "window", "shortcuts" or "vencord" => "tools", _ => "root"
+        "resource" => "playback", "size" or "position" => "window", "shortcuts" or "vencord" or "stop-key" => "tools", _ => "root"
     };
 
     private void ShowSettingsPage(string page)
@@ -262,7 +262,8 @@ public partial class MainWindow
             "root" => "Overview", "downloads" => "Downloads", "chat-alerts" => "Chat alerts", "new-window" => "New window",
             "zoom" => $"Zoom · {_activeSite}", "playback" => "Playback", "resource" => $"Resource policy · {_activeSite}",
             "window" => "Window", "size" => "Window size", "position" => "Position", "tools" => "Tools",
-            "shortcuts" => "Keyboard shortcuts", "vencord" => "Discord + Vencord", _ => "Settings"
+            "shortcuts" => "Keyboard shortcuts", "vencord" => "Discord + Vencord", "stop-key" => "Stop and open key",
+            _ => "Settings"
         };
         PopulateSettingsNavigation();
         switch (page)
@@ -333,9 +334,11 @@ public partial class MainWindow
                 SettingsAction("Discord + Vencord", () => ShowSettingsPage("vencord"), next: true,
                     value: _settings.VencordWebEnabled ? "On" : "Off");
                 SettingsAction("Keyboard shortcuts", () => ShowSettingsPage("shortcuts"), next: true);
+                SettingsAction("Stop and open key", () => ShowSettingsPage("stop-key"), next: true, value: StopKeySummary());
                 break;
             case "vencord": AddVencordSettingsRows(); break;
             case "shortcuts": AddShortcutSettingsRows(); break;
+            case "stop-key": AddStopKeySettingsRows(); break;
         }
         _settingsFlyoutScroll?.ScrollToTop();
         UpdateSettingsSaveState();
@@ -351,6 +354,7 @@ public partial class MainWindow
 
     private void AddOverviewSettingsRows()
     {
+        AddMemoryStatusPanel();
         bool canPopOut = _activeSite is not MiniSite.Web and not MiniSite.Story;
         SettingsAction("Pop out", () => OpenCompanionWindow(_activeSite), enabled: canPopOut,
             value: canPopOut ? _activeSite.ToString() : "Not for Web");
@@ -373,12 +377,13 @@ public partial class MainWindow
             // The two switches people reach for most, showing their live state.
             SettingsRule();
             SettingsSwitch("Background audio", _settings.BackgroundAudioEnabled,
-                _ => BackgroundAudioButton_Click(this, new RoutedEventArgs()));
+                _ => BackgroundAudioButton_Click(this, new RoutedEventArgs()), "Keep playing when you switch apps or hide the window");
             SettingsSwitch("Always on top", _settings.AlwaysOnTop,
                 value => AlwaysOnTopCheckBox.IsChecked = value);
         }
         SettingsRule();
         SettingsAction("Updates", ShowUpdates);
+        SettingsAction("Stop and free RAM", RequestStop, value: StopKeySummary());
         SettingsAction("Exit", RequestExit);
     }
 
@@ -386,7 +391,8 @@ public partial class MainWindow
     {
         SettingsSwitch("Background audio", _settings.BackgroundAudioEnabled,
             _ => { BackgroundAudioButton_Click(this, new RoutedEventArgs());
-                Dispatcher.BeginInvoke(new Action(() => ShowSettingsPage("playback"))); });
+                Dispatcher.BeginInvoke(new Action(() => ShowSettingsPage("playback"))); },
+            "Keep playing when you switch apps or hide the window");
         SettingsSwitch("Fast app switching", _settings.FastAppSwitchingEnabled, SetFastAppSwitching);
         SettingsHint("Fast app switching loads an app when you point at its icon. Uses more RAM.");
         if (_activeSite is MiniSite.YouTube or MiniSite.Web)
@@ -429,6 +435,11 @@ public partial class MainWindow
         SettingsShortcutRow("Right-click icon", "Back, reload, home, recent videos");
         SettingsShortcutRow("Ctrl + Shift + O", "Pop out current app");
         SettingsShortcutRow("Ctrl + Shift + 2", "Split screen");
+        if (GlobalHotKey.Find(_settings.StopKey) is not null)
+        {
+            SettingsSection("Anywhere in Windows");
+            SettingsShortcutRow(StopKeySummary(), "Stop WorkChat and free RAM, or open it again");
+        }
         SettingsSection("Settings");
         SettingsShortcutRow("Ctrl + ,", "Open or close Settings");
         SettingsShortcutRow("Ctrl + J", "Downloads");

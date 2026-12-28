@@ -52,6 +52,6 @@ Filename: "{app}\{#AppExe}"; Description: "Launch WorkChat Mini"; Flags: nowait 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
-  if CheckForMutexes('Local\WorkChatMini.Singleton') then
+  if CheckForMutexes('Local\WorkChatMini.Singleton,Local\WorkChatMini.Parked') then
     Result := 'Close WorkChat Mini completely from its tray menu before updating.';
 end;

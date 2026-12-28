@@ -1,6 +1,26 @@
 # CHAT HANDOFF — WorkChat Mini
 
-Cập nhật: 2026-12-05, WCM-012.
+Cập nhật: 2026-12-28, WCM-015, version 2.61.0 (commit trên branch `wcm-015-stop-key-settings`, gồm cả WCM-014).
+
+## WCM-015 — dừng hẳn bằng phím, giải phóng sớm, thông báo dự phòng (commit chung với WCM-014)
+- **Phím toàn cục:** bỏ Alt+Q (đụng phím game, và giữ phím làm cửa sổ bật/tắt liên tục). Mặc định Alt+Esc: dừng toàn bộ view, WebView2 và process chính; một process chờ `WorkChatMini.exe --parked` (không cửa sổ, không WebView2, không mở settings/log) giữ phím và icon khay, bấm lại thì mở WorkChat rồi tự thoát. Đổi phím ở Settings → Tools → Stop and open key. Đang call Discord hoặc đang tải thì cần bấm lần hai trong 6 giây. Alt+Esc bị chiếm thì tự dùng phím kế tiếp và báo.
+- **Giải phóng sớm (Owner yêu cầu):** Facebook 3/2/1 phút, Web 5/3/1,5 phút (trừ tab ghim), YouTube khi cửa sổ ẩn 3 phút hoặc RAM critical 4 phút; không đụng video đang phát, call, download. Messenger/Discord/Zalo bật alert vẫn KeepAlive. Đây là đổi ngưỡng Memory Saver theo yêu cầu trực tiếp; **chưa có benchmark so sánh**.
+- Sửa kèm: tab Web hoặc app đang chọn bị giải phóng lúc cửa sổ ẩn/thu nhỏ nay được tải lại khi mở cửa sổ (trước đó có thể hiện trang trống).
+- **Thông báo:** log dùng thật chỉ có sự kiện từ Zalo; Messenger và Discord không tạo sự kiện nào nên app không có gì để hiện. Nay số chưa đọc trong tiêu đề trang tăng thì WorkChat tự báo qua icon khay; trang tự báo được thì không báo trùng. Log có thêm dòng `Page alert state` (quyền thông báo của trang), không ghi tiêu đề hay nội dung.
+- Giới hạn: tin tiếp theo trong cùng một cuộc trò chuyện Messenger chưa đọc có thể không làm tăng số, nên không báo lại.
+- Case mới: `core.stop-key`, `core.unread-alerts`, `resource.idle-release-policy` (Quick); `resource.youtube-release`, `resource.hidden-web-restore` (Full).
+- Kiểm chứng 2026-12-28: trước phần Settings: BUILD PASS, Full 88/88 và session-end 2/2 PASS trên Windows; Alt+Esc đăng ký được ngay lần đầu; báo tin Messenger từ số chưa đọc đã chạy trong dùng thật.
+- Sửa sau dùng thử: số chưa đọc đầu tiên sau khi tải trang (có thể tới muộn gần một phút) là tin cũ, không báo.
+- **Settings (2.61.0):** Overview có RAM và trạng thái từng app, hàng có nền riêng, icon pixel cho chat alerts, bỏ đường kẻ. BUILD PASS; Full 87/88 (case còn lại `core.chat-alert-choices` do test đọc nội dung hàng cũ, đã sửa và chạy riêng PASS); đã xem ảnh capture. Sau ảnh chỉ đổi chữ cho cửa sổ hẹp và một icon, để Release validation trên GitHub kiểm lại.
+
+## WCM-013 — giảm chi phí khi rảnh (branch local `wcm-013-idle-cost`, chưa push, chưa đổi version)
+- `CrashDiagnostics.cs`: bỏ timer ghi `running-session.json` mỗi 2 giây. Marker chỉ ghi khi site/host/action đổi, gộp các thay đổi trong 2 giây thành một lần ghi (tmp + move), thử lại một lần nếu ghi lỗi; `MarkCleanExit` chặn mọi lần ghi sau khi đã xoá marker. Ý nghĩa marker cho phục hồi sau khi thoát không sạch giữ nguyên.
+- `KeepAliveMemoryTargetPolicy.cs` (mới) + `MainWindow.MemorySaver.cs`: view chat KeepAlive về nền giữ `MemoryUsageTargetLevel.Normal` thêm 3 phút rồi mới về Low; có memory pressure thì Low ngay; foreground, call, download luôn Normal. Mục đích: giảm số lần đổi target (log cũ: 132 lần/2,4 giờ cho Zalo/Messenger/Discord). Không đổi ngưỡng RAM hay chu kỳ sweep.
+- Đây là thay đổi thời gian của Memory Saver: cần Resource Benchmark so sánh được (cùng site, cùng settings, trước/sau) trước khi phát hành.
+- Case mới (`SelfTest/MainWindow.SelfTest.Wakeups.cs`): `data.crash-marker-on-change` (Full), `resource.keepalive-low-hold` (Quick), `resource.companion-release` (Full, 90 s). Vòng đời companion vốn đã giải phóng đúng; chỉ thêm test.
+- Không làm, có lý do: đổi ngưỡng Facebook/chu kỳ sweep (luật benchmark), gỡ bớt ad blocker đã cài (dữ liệu profile), bật/tắt chat alert (lựa chọn của Owner).
+- Kiểm chứng 2026-12-21: SOURCE-CHECK PASS (max 827 dòng), BUILD PASS (2.60.12, không tăng version), Quick 53/53 PASS, Full 81 PASS + 1 FAIL `ui.rail-short-window` (case flaky đã biết; chạy lại riêng 2/2 PASS). Lần Quick đầu ngay sau khi máy khởi động lại có 2 FAIL + 5 BLOCKED ở `links.app-popups`/`downloads.*`; chạy lại riêng 8/8 PASS (tải máy, xem TESTING.md "Machine load"). `git diff --check` sạch.
+- Chưa kiểm: thông báo trên tài khoản thật, Facebook hibernate/recreate trong 2 giờ, benchmark 45 phút trước/sau, cài lên app đang chạy.
 
 ## WCM-012 — personal owner release 2.60.12
 - Release binary 2.60.12 được build từ merge commit `46d6b33541afb614aa6aedd770051e614d0fd17b` của PR #1, tag `v2.60.12`. Windows Release validation 9/9 PASS; Full 78 PASS, 0 FAIL, 1 SKIP (`resource.unreadable-process`: runner mở được mọi process nên chưa thử được fallback thực tế).

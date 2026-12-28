@@ -3,7 +3,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Executable,
     [Parameter(Mandatory=$true)][string]$ReportDirectory,
-    [ValidateSet('Quick','Full','Benchmark','Capture')][string]$Mode = 'Full',
+    [ValidateSet('Quick','Full','Benchmark','Capture','Lifecycle')][string]$Mode = 'Full',
     [string]$Case = '',
     [int]$Shuffle = 0,
     [ValidateRange(1,20)][int]$Rounds = 3,
@@ -11,7 +11,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $modeName = $Mode.ToLowerInvariant()
-if ($TimeoutSeconds -eq 0) { $TimeoutSeconds = @{ quick = 150; full = 420; benchmark = 240; capture = 200 }[$modeName] }
+if ($TimeoutSeconds -eq 0) { $TimeoutSeconds = @{ quick = 150; full = 420; benchmark = 240; capture = 200; lifecycle = 60 }[$modeName] }
 
 # These behaviours protect user data, logins and security: a Quick or Full run without
 # an explicit -Case must report every one of them as PASS.
@@ -120,12 +120,140 @@ function Show-Failure([string]$Text, $Cases) {
     }
 }
 
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class WcmSessionEnd {
+    private delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc callback, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, StringBuilder name, int size);
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeoutMs, out IntPtr result);
+    // The app's own top-level WPF windows, hidden ones included. Windows sends the session-end
+    // messages to every top-level window; the system's input-method windows that also live in
+    // the process are not the app's to answer for.
+    public static IntPtr[] Windows(int pid) {
+        var list = new List<IntPtr>();
+        EnumProc callback = (hwnd, unused) => {
+            uint owner; GetWindowThreadProcessId(hwnd, out owner);
+            var name = new StringBuilder(256); GetClassName(hwnd, name, name.Capacity);
+            if (owner == (uint)pid && name.ToString().StartsWith("HwndWrapper[")) list.Add(hwnd);
+            return true;
+        };
+        EnumWindows(callback, IntPtr.Zero);
+        GC.KeepAlive(callback);
+        return list.ToArray();
+    }
+    // The window's answer; -1 when it did not answer in time (SMTO_ABORTIFHUNG); -2 when the
+    // window no longer exists because the app already closed it.
+    public static long Send(IntPtr hwnd, uint msg, long wParam, long lParam, uint timeoutMs) {
+        IntPtr answer;
+        IntPtr ok = SendMessageTimeout(hwnd, msg, new IntPtr(wParam), new IntPtr(lParam), 0x0002, timeoutMs, out answer);
+        if (ok != IntPtr.Zero) return answer.ToInt64();
+        return Marshal.GetLastWin32Error() == 1400 ? -2 : -1;
+    }
+}
+'@
+
+# Ends the session of a lifecycle-mode app the way Windows does: WM_QUERYENDSESSION (unless
+# $SkipQuery, as in a forced restart) and WM_ENDSESSION to every top-level window, then the process
+# is ended without waiting, which Windows may do once WM_ENDSESSION is answered. The app must not
+# veto or stall, and must already have saved its state. Returns a list of problems.
+function Invoke-SessionEndCheck([string]$Name, [switch]$SkipQuery) {
+    $running = @(Get-CimInstance Win32_Process -Filter "Name='WorkChatMini.exe'" |
+        Where-Object { $_.CommandLine -match '--selftest' })
+    if ($running.Count -gt 0) { throw "BLOCKED: another self-test is running (PID $($running[0].ProcessId))." }
+    Reset-TestState
+    $marker = Join-Path $testData 'running-session.json'
+    $logs = Join-Path $testData 'Logs'
+    $started = Get-Date
+    $problems = [System.Collections.Generic.List[string]]::new()
+    $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -ArgumentList @('--selftest', 'lifecycle') -PassThru
+    $null = $process.Handle
+    $log = $null
+    try {
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $ready = $false
+        while (-not $ready -and -not $process.HasExited -and $clock.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
+            Start-Sleep -Milliseconds 300
+            # The session log name ends with the process id, so an earlier run's log never counts.
+            $log = Get-ChildItem -LiteralPath $logs -Filter "workchat-*-$($process.Id).log" -ErrorAction SilentlyContinue |
+                Where-Object { $_.LastWriteTime -ge $started.AddSeconds(-2) } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($log) { $ready = [bool](Select-String -LiteralPath $log.FullName -SimpleMatch 'Lifecycle ready for session-end messages' -Quiet) }
+        }
+        if (-not $ready) { throw "BLOCKED: session-end.$Name - the app did not get ready in $TimeoutSeconds s." }
+        if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) { throw "BLOCKED: session-end.$Name - no running-session marker while the app runs." }
+        $windows = [WcmSessionEnd]::Windows($process.Id)
+        if ($windows.Count -eq 0) { throw "BLOCKED: session-end.$Name - the app has no top-level window." }
+
+        $answerClock = [Diagnostics.Stopwatch]::StartNew()
+        # A window that is already gone (-2) means the app is closing, which is allowed.
+        if (-not $SkipQuery) {
+            foreach ($hwnd in $windows) {
+                $answer = [WcmSessionEnd]::Send($hwnd, 0x0011, 0, 0, 5000)
+                if ($answer -eq 0) { $problems.Add('the app vetoed WM_QUERYENDSESSION (it would block shutdown)') }
+                elseif ($answer -eq -1) { $problems.Add('WM_QUERYENDSESSION was not answered within 5 s') }
+            }
+        }
+        foreach ($hwnd in $windows) {
+            if ([WcmSessionEnd]::Send($hwnd, 0x0016, 1, 0, 5000) -eq -1) { $problems.Add('WM_ENDSESSION was not answered within 5 s') }
+        }
+        $answerMs = $answerClock.ElapsedMilliseconds
+    }
+    finally {
+        if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+        $null = $process.WaitForExit(10000)
+        Stop-TestLeftovers
+    }
+
+    if (Test-Path -LiteralPath $marker -PathType Leaf) { $problems.Add('the running-session marker was left; the next start would report an unclean run') }
+    $text = Get-Content -LiteralPath $log.FullName -Raw -Encoding UTF8
+    if ($text -notmatch 'Windows session ending') { $problems.Add('no "Windows session ending" log line') }
+    $saved = [regex]::Match($text, 'Session end state saved \| elapsedMs=(\d+)')
+    if (-not $saved.Success) { $problems.Add('no "Session end state saved" log line') }
+    elseif ([int]$saved.Groups[1].Value -gt 2000) { $problems.Add("saving took $($saved.Groups[1].Value) ms (limit 2000)") }
+    if ($text -match 'Close requested; hiding to tray') { $problems.Add('the window hid to the tray while the session ended') }
+    if ($text -match 'Latest settings were not confirmed') { $problems.Add('settings were not confirmed on disk') }
+    if (-not (Test-Path -LiteralPath (Join-Path $testData 'settings.json') -PathType Leaf)) { $problems.Add('settings.json was not written') }
+    $savedMs = if ($saved.Success) { $saved.Groups[1].Value } else { '?' }
+    [pscustomobject]@{ Id = "session-end.$Name"; Problems = $problems; Details = "answeredMs=$answerMs savedMs=$savedMs windows=$($windows.Count)" }
+}
+
+# Both Windows paths; writes SESSION-END-REPORT.txt and returns the number of failed checks.
+function Invoke-SessionEndChecks {
+    $lines = @("WorkChat Mini session-end check - $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')", "Binary: $exe", '')
+    $failed = 0
+    foreach ($check in @(@{ Name = 'query-then-end'; Skip = $false }, @{ Name = 'end-only'; Skip = $true })) {
+        $result = Invoke-SessionEndCheck -Name $check.Name -SkipQuery:$check.Skip
+        if ($result.Problems.Count -eq 0) {
+            $lines += "PASS $($result.Id) $($result.Details)"
+            Write-Host "PASS $($result.Id) $($result.Details)" -ForegroundColor Green
+        }
+        else {
+            $failed++
+            $lines += "FAIL $($result.Id) $($result.Details)"
+            foreach ($problem in $result.Problems) { $lines += "    | $problem"; Write-Host "FAIL $($result.Id): $problem" -ForegroundColor Red }
+        }
+    }
+    $lines | Set-Content -LiteralPath (Join-Path $reportDir 'SESSION-END-REPORT.txt') -Encoding UTF8
+    $failed
+}
+
 function Get-Percentile([double[]]$Sorted, [double]$Fraction) {
     $Sorted[[Math]::Min($Sorted.Count - 1, [int][Math]::Ceiling($Fraction * $Sorted.Count) - 1)]
 }
 
 $started = [Diagnostics.Stopwatch]::StartNew()
 try {
+    if ($modeName -eq 'lifecycle') {
+        $failedChecks = Invoke-SessionEndChecks
+        if ($failedChecks -gt 0) { Write-Host "FAILED lifecycle - $failedChecks check(s)" -ForegroundColor Red; exit 1 }
+        Write-Host "PASSED lifecycle -> $(Join-Path $reportDir 'SESSION-END-REPORT.txt')" -ForegroundColor Green
+        exit 0
+    }
+
     if ($modeName -eq 'benchmark') {
         $series = [ordered]@{}
         for ($round = 1; $round -le $Rounds; $round++) {
@@ -191,6 +319,14 @@ try {
         Show-Failure $run.Text $parsed.Cases
         Write-Host "BLOCKED $modeName - $totals -> $target" -ForegroundColor Yellow
         exit 2
+    }
+    # The session-end messages end the app, so they run in their own processes after the suite.
+    if ($modeName -eq 'full' -and -not $Case) {
+        $failedChecks = Invoke-SessionEndChecks
+        if ($failedChecks -gt 0) {
+            Write-Host "FAILED full - $totals; $failedChecks session-end check(s) failed" -ForegroundColor Red
+            exit 1
+        }
     }
     if ($modeName -eq 'capture') {
         $shots = Join-Path $reportDir 'screenshots'

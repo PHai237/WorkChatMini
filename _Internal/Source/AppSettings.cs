@@ -34,6 +34,8 @@ public sealed class AppSettings
     public bool BackgroundAudioEnabled { get; set; } = false;
     // Opt-in: load an app as soon as the pointer rests on its icon. Costs RAM for apps never opened.
     public bool FastAppSwitchingEnabled { get; set; } = false;
+    // The global key that stops WorkChat and opens it again (GlobalHotKey.Choices, or "Off").
+    public string StopKey { get; set; } = GlobalHotKey.DefaultId;
     // Allow service-origin notifications while WorkChat stays running (including tray).
     public bool ChatNotificationsEnabled { get; set; } = true;
     // Separate chat alerts. The legacy global flag is preserved for downgrade
@@ -187,6 +189,7 @@ public sealed class AppSettings
             settings.Top = null;
         }
 
+        settings.StopKey = GlobalHotKey.Normalize(settings.StopKey);
         if (string.IsNullOrWhiteSpace(settings.SelectedAdBlocker))
             settings.SelectedAdBlocker = "AdBlock";
 
