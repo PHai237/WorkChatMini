@@ -30,6 +30,7 @@ public partial class MainWindow
     private readonly List<string> _selfTestNotes = new();
     private SelfTestWebServer? _selfTestServer;
     private bool _selfTestCaseHung;
+    private int _selfTestBrowserExits;
 
     private void SelfTestNote(string text) => _selfTestNotes.Add(text);
 
@@ -134,6 +135,7 @@ public partial class MainWindow
     private async Task<SelfTestResult> RunSelfTestCaseAsync(SelfTestCase item)
     {
         _selfTestNotes.Clear();
+        int browserExits = _selfTestBrowserExits;
         var clock = Stopwatch.StartNew();
         SelfTestStatus status = SelfTestStatus.Pass;
         string reason = string.Empty, evidence = string.Empty;
@@ -170,6 +172,11 @@ public partial class MainWindow
                 reason = $"{reason} Cleanup failed: {ex.Message}".Trim();
                 evidence = SelfTestEvidence(ex);
             }
+        }
+        if (_selfTestBrowserExits > browserExits)
+        {
+            status = SelfTestStatus.Fail;
+            reason = $"{reason} The WebView2 browser process ended unexpectedly.".Trim();
         }
         string details = string.Join("; ", _selfTestNotes.Prepend(reason).Where(text => text.Length > 0));
         AppLogger.Info("SELFTEST", $"{status} | {item.Id} | {clock.ElapsedMilliseconds}ms | {details}");

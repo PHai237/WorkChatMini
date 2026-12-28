@@ -77,7 +77,14 @@ function Invoke-SelfTestProcess([string[]]$Arguments) {
         if (-not $process.HasExited) { & taskkill.exe /PID $process.Id /T /F | Out-Null }
         Stop-TestLeftovers
     }
-    if (-not (Test-Path -LiteralPath $appReport -PathType Leaf)) { throw "FAIL: no report was written (exit code $($process.ExitCode))." }
+    if (-not (Test-Path -LiteralPath $appReport -PathType Leaf)) {
+        # Show where the app stopped: the test profile holds no user data.
+        $lastLog = Join-Path $testData 'Logs\latest.log'
+        if (Test-Path -LiteralPath $lastLog -PathType Leaf) {
+            Get-Content -LiteralPath $lastLog -Tail 25 -Encoding UTF8 | ForEach-Object { Write-Host "    | $_" }
+        }
+        throw "FAIL: no report was written (exit code $($process.ExitCode))."
+    }
     [pscustomobject]@{ ExitCode = $process.ExitCode; Text = (Get-Content -LiteralPath $appReport -Raw -Encoding UTF8) }
 }
 

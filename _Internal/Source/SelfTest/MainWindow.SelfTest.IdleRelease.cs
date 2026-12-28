@@ -72,10 +72,19 @@ public partial class MainWindow
         return Task.CompletedTask;
     }
 
+    // In use, Messenger is always loaded. Without any other view, releasing the last one ends the
+    // shared browser process while the next view is already being created.
+    private async Task KeepBrowserAliveAsync()
+    {
+        await OpenFixtureAppAsync(MiniSite.Messenger);
+        Require(IsSiteInitialized(MiniSite.Messenger), "The view that keeps the browser process alive is missing.");
+    }
+
     // Hidden window: YouTube is released, a playing one is not, and it opens where it was.
     private async Task VerifyYouTubeReleaseSelfTest()
     {
         UseLinkFixtures();
+        await KeepBrowserAliveAsync();
         CoreWebView2 youtube = await OpenFixtureAppAsync(MiniSite.YouTube);
         string page = youtube.Source;
         AgeSites(MiniSite.YouTube);
@@ -108,6 +117,8 @@ public partial class MainWindow
     // A Web tab released behind a hidden or minimised window must not come back as an empty page.
     private async Task VerifyHiddenWebRestoreSelfTest()
     {
+        UseLinkFixtures();
+        await KeepBrowserAliveAsync();
         BrowserTabState tab = (await OpenSelfTestTabsAsync(1, load: true))[0];
         tab.LastUsedAt = DateTimeOffset.UtcNow - TimeSpan.FromHours(1);
         HideToTray();

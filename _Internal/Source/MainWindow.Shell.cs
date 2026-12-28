@@ -338,6 +338,14 @@ public partial class MainWindow
         if (_fullRecoveryScheduled || _isExiting)
             return;
 
+        if (AppRuntime.IsSelfTest)
+        {
+            // Restarting would end the run without a report and open the app outside its test profile.
+            _selfTestBrowserExits++;
+            AppLogger.Error("SELFTEST", "The WebView2 browser process ended during a case");
+            return;
+        }
+
         _fullRecoveryScheduled = true;
         AppLogger.Warn("RECOVERY", "Full app recovery scheduled after browser-process exit");
         RecordPerformanceEvent("RECOVERY", "full-app-restart scheduled");
