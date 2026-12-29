@@ -42,7 +42,7 @@ public partial class MainWindow
             $"Confirmed exit did not cancel first: {operation.State}/{operation.InterruptReason}");
         RequireNoDownloads();
 
-        // Closing, Escape and Enter all keep WorkChat running.
+        // Closing, Escape and Enter all keep Tapple running.
         var dialog = new ExitDownloadDialog(this, new[] { "a.zip", "b.zip" });
         Require(dialog.KeepButton.IsDefault && dialog.KeepButton.IsCancel && !dialog.ExitButton.IsDefault &&
             !dialog.ExitButton.IsCancel, "The safe answer is not the default.");

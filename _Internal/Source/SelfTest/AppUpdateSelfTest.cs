@@ -22,6 +22,13 @@ internal static class AppUpdateSelfTest
         Require(!AppUpdateFeed.IsHttps("http://example.com/latest.json"), "HTTP feed accepted");
         Require(!AppUpdateFeed.IsHttps("https://user:secret@example.com/latest.json"), "user-info feed accepted");
         Require(AppUpdateFeed.IsHttps("https://example.com/latest.json"), "HTTPS feed rejected");
+        AppUpdateFeedInfo Feed(string json) => JsonSerializer.Deserialize<AppUpdateFeedInfo>(json,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        Require(Feed("{\"version\":\"9.9.9\"}").ReadNotes().Count == 0, "a feed without notes must still work");
+        Require(Feed("{\"version\":\"9.9.9\",\"notes\":\"text\"}").ReadNotes().Count == 0, "malformed notes must be ignored");
+        IReadOnlyList<string> notes = Feed("{\"packageSize\":5,\"notes\":[\" One \",\"\",7,\"Two\\u0007\",\"" +
+            new string('x', 400) + "\"]}").ReadNotes();
+        Require(notes.Count == 3 && notes[0] == "One" && notes[1] == "Two" && notes[2].Length == 160, "release notes are not cleaned");
         Require(AppUpdatePackage.HasBundledUpdater(), "single-file EXE must embed updater helper");
         // Feed signature: valid, tampered, unsigned and wrong-key cases.
         using (ECDsa signer = ECDsa.Create(ECCurve.NamedCurves.nistP256))
@@ -85,7 +92,7 @@ internal static class AppUpdateSelfTest
             await File.WriteAllBytesAsync(unrelated, fakeExecutable);
             Require(!AppUpdatePackage.DiscardPrepared(new PreparedAppUpdate(
                 "2.30.0-preview18", unrelated, hash)) && File.Exists(unrelated),
-                "staging cleanup touched a file outside WorkChat Pending");
+                "staging cleanup touched a file outside Tapple Pending");
         }
         finally
         {

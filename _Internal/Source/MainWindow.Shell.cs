@@ -39,7 +39,7 @@ public partial class MainWindow
         {
             Icon = trayIcon,
             Visible = true,
-            Text = "WorkChat Mini"
+            Text = "Tapple"
         };
 
         var menu = new Forms.ContextMenuStrip();
@@ -84,7 +84,7 @@ public partial class MainWindow
             int dpiX = wParam.ToInt32() & 0xFFFF;
             int dpiY = (wParam.ToInt32() >> 16) & 0xFFFF;
             AppLogger.Info("UI", $"Per-monitor DPI changed | dpi={dpiX}x{dpiY}");
-            // PerMonitorV2 + WPF own the actual DPI resize. WorkChat only observes the new
+            // PerMonitorV2 + WPF own the actual DPI resize. Tapple only observes the new
             // monitor after Windows settles; it no longer fights Windows with a second resize.
             ScheduleMonitorObservation("wm-dpichanged");
         }
@@ -108,7 +108,7 @@ public partial class MainWindow
     private void ToggleWindow()
     {
         // Show/Hide is a true visibility toggle. Focus belongs to the app currently being used and
-        // should not turn an already-visible WorkChat into an unexpected "show/focus" action.
+        // should not turn an already-visible Tapple into an unexpected "show/focus" action.
         if (IsVisible)
             HideToTray();
         else
@@ -225,15 +225,18 @@ public partial class MainWindow
 
     private void MainWindow_Activated(object? sender, EventArgs e)
     {
-        if (_userAwayMode || _awaySuspendedYouTube)
+        if (_userAwayMode)
             HandleUserReturnFromAway("window-activated");
         UpdateAudioState();
+        RefreshRailBadges();
     }
 
     private void MainWindow_Deactivated(object? sender, EventArgs e) => UpdateAudioState();
 
     private void UpdateAudioState()
     {
+        // Runs on every switch, show, hide and minimise: a playing video goes on or off screen then.
+        UpdateSystemAwakeGuard("surface");
         ApplyLiveMemoryTargets();
         UpdateCompanionAudioState();
 
@@ -259,7 +262,7 @@ public partial class MainWindow
         if (_discordCallActive)
             SetSiteMuted(MiniSite.Discord, false);
 
-        // A focused WorkChat companion counts as foreground for the main
+        // A focused Tapple companion counts as foreground for the main
         // window: YouTube must not be silenced while typing in Messenger next to it.
         if (!IsVisible || (!IsActive && !HasActiveCompanion))
             return;
@@ -372,7 +375,7 @@ public partial class MainWindow
             PersistWindowSettings();
             AppSettings.FlushPendingWrites(TimeSpan.FromMilliseconds(1500));
             Process.Start(new ProcessStartInfo(executable) { UseShellExecute = true });
-            AppLogger.Info("RECOVERY", "Replacement WorkChat process launched");
+            AppLogger.Info("RECOVERY", "Replacement Tapple process launched");
             ExitApplication();
         }
         catch (Exception ex)
@@ -451,7 +454,7 @@ public partial class MainWindow
         if (!SessionLifecycle.ShouldHideToTrayOnClose(_isExiting, SessionLifecycle.IsEnding))
             return;
 
-        // X / Alt+F4 close the visible shell non-destructively: keep WorkChat running in the
+        // X / Alt+F4 close the visible shell non-destructively: keep Tapple running in the
         // notification area. The minimize button remains a normal taskbar minimize action.
         e.Cancel = true;
         AppLogger.Info("UI", "Close requested; hiding to tray");
@@ -483,7 +486,7 @@ public partial class MainWindow
         if (WindowState == WindowState.Maximized)
         {
             // Drag-to-top, double-clicking the title bar, the maximize button, and preset 1 all
-            // converge here. Windows is the geometry authority; WorkChat only remembers it.
+            // converge here. Windows is the geometry authority; Tapple only remembers it.
             if (_settings.WindowSizePreset != "1")
             {
                 if (_settings.WindowSizePreset is ("1/8" or "1/4" or "1/2"))
@@ -589,7 +592,7 @@ public partial class MainWindow
         }
 
         // When Web is active, use familiar browser shortcuts instead of stealing Ctrl+Tab
-        // for app switching. Other surfaces keep the original WorkChat app-cycle behavior.
+        // for app switching. Other surfaces keep the original Tapple app-cycle behavior.
         if (_activeSite == MiniSite.Web)
         {
             Key webKey = e.Key == Key.System ? e.SystemKey : e.Key;

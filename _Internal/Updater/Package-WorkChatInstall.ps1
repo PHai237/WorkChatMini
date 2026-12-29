@@ -1,4 +1,4 @@
-# WorkChat Mini - standalone first-install package (deterministic ZIP entry paths).
+# Tapple - standalone first-install package (deterministic ZIP entry paths).
 # Deliberately use ZipArchive.CreateEntryFromFile with explicit POSIX entry names:
 # Windows PowerShell 5.1 and GitHub runners must produce IDENTICAL ZIP paths.
 param(
@@ -48,12 +48,12 @@ try {
     New-Item -ItemType Directory -Force -Path $working | Out-Null
     $readmePath = Join-Path $working 'FIRST-INSTALL.txt'
     $readme = @(
-        'WorkChat Mini - first installation',
+        'Tapple - first installation',
         '',
         '1. Extract the entire ZIP into a folder.',
-        '2. Exit any running WorkChat Mini from the system tray.',
+        '2. Exit any running Tapple from the system tray.',
         '3. Run INSTALL-APP.bat. It installs in LocalAppData and adds a Start menu shortcut.',
-        '4. Open WorkChat from Start, then use More > Updates for later releases.',
+        '4. Open Tapple from Start, then use More > Updates for later releases.',
         '',
         'Your Stories, WebView2 sessions and settings are NOT stored in the install folder.',
         'Do not delete %LOCALAPPDATA%\WorkChatMini.',

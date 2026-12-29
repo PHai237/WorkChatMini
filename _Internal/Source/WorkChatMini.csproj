@@ -9,17 +9,20 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <ApplicationIcon>Assets\workchat.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\tapple.ico</ApplicationIcon>
     <AssemblyName>WorkChatMini</AssemblyName>
     <RootNamespace>WorkChatMini</RootNamespace>
+    <!-- The name Windows shows. The EXE keeps its first name: older versions only accept an update with it. -->
+    <AssemblyTitle>Tapple</AssemblyTitle>
+    <Product>Tapple</Product>
     <Platforms>AnyCPU;x64</Platforms>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishSingleFile>false</PublishSingleFile>
-    <Version>2.61.0</Version>
-    <FileVersion>2.61.0.0</FileVersion>
-    <AssemblyVersion>2.61.0.0</AssemblyVersion>
-    <InformationalVersion>2.61.0</InformationalVersion>
+    <Version>2.62.0</Version>
+    <FileVersion>2.62.0.0</FileVersion>
+    <AssemblyVersion>2.62.0.0</AssemblyVersion>
+    <InformationalVersion>2.62.0</InformationalVersion>
     <!-- Memory: no background-GC thread or tiered-PGO instrumentation; keep the heap compact. -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredPGO>false</TieredPGO>
@@ -52,7 +55,7 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Assets\workchat.ico" />
+    <Resource Include="Assets\tapple.ico" />
     <Resource Include="Assets\Icons\*.png" />
   </ItemGroup>
 </Project>

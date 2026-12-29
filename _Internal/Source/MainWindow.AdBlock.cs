@@ -346,7 +346,7 @@ public partial class MainWindow
         if (busy)
         {
             DiagnosticsSummaryText.Text = "Scanning installed blockers...";
-            DiagnosticsMetaText.Text = "Checking Edge, Chrome and Brave. You can keep using WorkChat.";
+            DiagnosticsMetaText.Text = "Checking Edge, Chrome and Brave. You can keep using Tapple.";
             DiagnosticsStatusDot.Fill = ThemeBrush("ShellAccentBrush");
             DiagnosticsLastScanText.Text = _lastAdBlockScanAt is null ? "First scan" : $"Last scan {_lastAdBlockScanAt.Value.LocalDateTime:HH:mm}";
             return;

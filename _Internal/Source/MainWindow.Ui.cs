@@ -41,14 +41,14 @@ public partial class MainWindow
     {
         Title = _activeSite switch
         {
-            MiniSite.Messenger => "WorkChat Mini · Messenger",
-            MiniSite.Facebook => "WorkChat Mini · Facebook",
-            MiniSite.YouTube => "WorkChat Mini · YouTube",
-            MiniSite.Discord => "WorkChat Mini · Discord",
-            MiniSite.Zalo => "WorkChat Mini · Zalo",
-            MiniSite.Web => "WorkChat Mini · Web",
-            MiniSite.Story => "WorkChat Mini · Story Companion",
-            _ => "WorkChat Mini"
+            MiniSite.Messenger => "Tapple · Messenger",
+            MiniSite.Facebook => "Tapple · Facebook",
+            MiniSite.YouTube => "Tapple · YouTube",
+            MiniSite.Discord => "Tapple · Discord",
+            MiniSite.Zalo => "Tapple · Zalo",
+            MiniSite.Web => "Tapple · Web",
+            MiniSite.Story => "Tapple · Story Companion",
+            _ => "Tapple"
         };
 
         // Story was removed from Core. Its legacy fallback maps to MessengerButton:
@@ -75,6 +75,7 @@ public partial class MainWindow
         UpdateCurrentAppIndicator();
         UpdateResponsiveCommandBar();
         FollowActiveRailItem();
+        RefreshRailBadges();
     }
 
     private void UpdateDropdownState()
@@ -135,8 +136,19 @@ public partial class MainWindow
 
     private void ReloadActiveHealthButton_Click(object sender, RoutedEventArgs e)
     {
-        AppLogger.Info("UI", $"Session health reload active | site={_activeSite}");
-        ReloadActiveSite();
+        MiniSite[] failed = StatusSites.Where(site => _siteHealth[site].State == "Error").ToArray();
+        AppLogger.Info("UI", $"Session health reload | failed={failed.Length} | active={_activeSite}");
+        if (failed.Length == 0)
+            ReloadActiveSite();
+        foreach (MiniSite site in failed)
+        {
+            if (site == MiniSite.Web)
+                ReloadActiveBrowserTab();
+            else if (IsSiteInitialized(site))
+                ReloadSite(site);
+            else
+                _ = EnsureSiteInitializedAsync(site);
+        }
     }
 
     private void OpenHealthLogsButton_Click(object sender, RoutedEventArgs e) => OpenLogsFolder();
@@ -154,7 +166,7 @@ public partial class MainWindow
 
     private void MarkSiteNavigationCompleted(MiniSite site, CoreWebView2NavigationCompletedEventArgs e, Uri? source)
     {
-        // A link WorkChat sent elsewhere is not a failed page and must not start a reload.
+        // A link Tapple sent elsewhere is not a failed page and must not start a reload.
         if (ConsumeHandledNavigation(GetWebView(site).CoreWebView2, e.NavigationId))
             return;
         SiteHealthInfo health = _siteHealth[site];
@@ -218,9 +230,9 @@ public partial class MainWindow
         if (SessionHealthPanel is null || SessionHealthPanel.Visibility != Visibility.Visible)
             return;
 
-        HealthSummaryText.Text = errors > 0 || recovering > 0
-            ? $"{ready} ready · {loading} loading · {recovering} recovering · {errors} issue(s)"
-            : $"{ready} ready · {loading} loading · {trackedHealth.Length - ready - loading} not opened";
+        HealthSummaryText.Text = issues > 0 ? issues == 1 ? "1 app has a problem" : $"{issues} apps have a problem"
+            : loading > 0 ? "Loading…"
+            : ready == 0 ? "No app is open yet" : "All open apps are working";
 
         SetHealthRow(MiniSite.Messenger, HealthMessengerDot, HealthMessengerText);
         SetHealthRow(MiniSite.Facebook, HealthFacebookDot, HealthFacebookText);
@@ -234,6 +246,9 @@ public partial class MainWindow
     private void SetHealthRow(MiniSite site, System.Windows.Shapes.Ellipse dot, TextBlock text)
     {
         SiteHealthInfo health = _siteHealth[site];
+        // Only what needs attention gets a row; Settings already shows which apps are loaded.
+        if (dot.Parent is FrameworkElement row)
+            row.Visibility = health.State is "Error" or "Recovering" or "Loading" ? Visibility.Visible : Visibility.Collapsed;
         dot.Fill = health.State switch
         {
             "Ready" => HealthReadyBrush,
@@ -452,7 +467,7 @@ public partial class MainWindow
         bool enabled = _settings.BackgroundAudioEnabled;
         BackgroundAudioButton.Tag = enabled ? "Active" : null;
         BackgroundAudioButton.ToolTip = enabled
-            ? "Background audio: On — audio keeps playing when WorkChat loses focus or you switch site"
+            ? "Background audio: On — audio keeps playing when Tapple loses focus or you switch site"
             : "Background audio: Off — background sites are muted";
         if (MoreBackgroundAudioMenuItem is not null)
             MoreBackgroundAudioMenuItem.IsChecked = enabled;

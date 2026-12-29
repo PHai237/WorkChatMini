@@ -17,6 +17,8 @@ internal sealed class UnreadTitleTracker
 
     private readonly string[] _pageNames;
     private int _known;
+    // The part of the count that was there when the app was last looked at.
+    private int _seen;
     private bool _alertPending;
     private DateTimeOffset? _clearSince;
     private DateTimeOffset _settleUntil = DateTimeOffset.MaxValue;
@@ -27,6 +29,7 @@ internal sealed class UnreadTitleTracker
     internal void PageLoaded(DateTimeOffset now)
     {
         _known = 0;
+        _seen = 0;
         _alertPending = false;
         _clearSince = null;
         _settleUntil = now + FirstCountLimit;
@@ -35,7 +38,15 @@ internal sealed class UnreadTitleTracker
 
     internal void MarkAlerted() => _alertPending = true;
 
-    internal void MarkSeen() => _alertPending = false;
+    internal void MarkSeen()
+    {
+        _alertPending = false;
+        _seen = _known;
+    }
+
+    // How many arrived since the app was last looked at; 0 once the page shows no count for a while.
+    internal int NewCount(DateTimeOffset now) =>
+        _clearSince is { } since && now - since >= ClearTimeAfterAlert ? 0 : Math.Max(0, _known - _seen);
 
     // The new count when it rose, otherwise 0.
     internal int Observe(string? title, DateTimeOffset now)
@@ -49,7 +60,7 @@ internal sealed class UnreadTitleTracker
         }
 
         if (_clearSince is { } since && now - since >= (_alertPending ? ClearTimeAfterAlert : ClearTime))
-            _known = 0;
+            _known = _seen = 0;
         _clearSince = null;
         bool rose = count > _known;
         _known = count;
@@ -59,6 +70,8 @@ internal sealed class UnreadTitleTracker
             if (now < _settleUntil && now + SettleTime < _settleUntil)
                 _settleUntil = now + SettleTime;
         }
+        // Messages that were already there when the page loaded are not new; a lower count means some were read.
+        _seen = now < _settleUntil ? count : Math.Min(_seen, count);
         return rose && now >= _settleUntil ? count : 0;
     }
 

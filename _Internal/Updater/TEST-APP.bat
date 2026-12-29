@@ -4,7 +4,7 @@ cd /d "%~dp0"
 set "APP=%CD%\WorkChatMini.exe"
 set "RUNNER=%CD%\_Updater\Run-WorkChatSelfTest.ps1"
 if not exist "%APP%" (
-  echo [ERROR] Open this file from an installed WorkChat folder.
+  echo [ERROR] Open this file from an installed Tapple folder.
   pause
   exit /b 1
 )

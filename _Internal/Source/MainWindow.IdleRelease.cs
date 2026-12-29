@@ -38,12 +38,13 @@ public partial class MainWindow
         HibernatePinnedSite(MiniSite.Facebook, IsFacebookUri(url) ? url : GetSiteHomeUrl(MiniSite.Facebook), reason);
     }
 
-    // Returns true when YouTube was released. A playing video, a visible one and a download are
-    // never touched; a paused video comes back at the same position when the page tells it.
+    // Returns true when YouTube was released. A playing video and a download are never touched, and a
+    // visible page only when nobody has used the PC for UserAwayThreshold; a paused video comes back at the same position when the page tells it.
     private async Task<bool> TryReleaseIdleYouTubeAsync(DateTimeOffset now)
     {
         const MiniSite site = MiniSite.YouTube;
-        if (IdleReleasePolicy.YouTube(ReleasePressure, windowHidden: !IsWindowPresented) is not { } threshold || IsForegroundSite(site))
+        if (IdleReleasePolicy.YouTube(ReleasePressure, windowHidden: !IsWindowPresented, _userAwayMode) is not { } threshold ||
+            (IsForegroundSite(site) && !_userAwayMode))
             return false;
         DateTimeOffset lastUsed = _lastSiteUsedAt[site] > _youtubeBusyAt ? _lastSiteUsedAt[site] : _youtubeBusyAt;
         if (now - lastUsed < threshold || YouTubeWebView.CoreWebView2 is not { } core)
@@ -53,12 +54,16 @@ public partial class MainWindow
         if (!core.IsSuspended)
             url = YouTubeLinks.WithPosition(url, await ReadVideoPositionAsync(core));
         // The page may have been opened or started while it was answering.
-        if (_isExiting || !IsSiteInitialized(site) || IsForegroundSite(site) || HasActiveDownload(site) ||
+        if (_isExiting || !IsSiteInitialized(site) || (IsForegroundSite(site) && !_userAwayMode) || HasActiveDownload(site) ||
             IsYouTubePlaybackProtectionActive() || _lastSiteUsedAt[site] > lastUsed)
             return false;
         HibernatePinnedSite(site, YouTubeLinks.IsYouTube(url) ? url : GetSiteHomeUrl(site),
-            IsWindowPresented ? "memory-critical" : "window-hidden");
-        return _hibernatedSites.Contains(site);
+            !IsWindowPresented ? "window-hidden" : _userAwayMode ? "user-away" : "memory-critical");
+        if (!_hibernatedSites.Contains(site))
+            return false;
+        if (IsForegroundSite(site))
+            StartReturnWatch();
+        return true;
     }
 
     private static async Task<int> ReadVideoPositionAsync(CoreWebView2 core)
@@ -133,7 +138,6 @@ public partial class MainWindow
             {
                 YouTubeWebView = replacement;
                 _youtubeInitialized = false;
-                _awaySuspendedYouTube = false;
                 ResetYouTubePlaybackStateForNavigation();
             }
             _sleepingSites.Remove(site);

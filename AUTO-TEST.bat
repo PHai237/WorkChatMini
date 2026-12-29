@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-title WorkChat Mini - Tests
+title Tapple - Tests
 set "TARGET="
 set "MODE=Full"
 set "NOPAUSE=0"

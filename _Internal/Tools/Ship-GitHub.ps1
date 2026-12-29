@@ -1,5 +1,5 @@
 ﻿# Publishes this checked source to the EXISTING public WorkChatMini repository.
-# Does not build locally, alter the installed WorkChat app, or touch Story data.
+# Does not build locally, alter the installed Tapple app, or touch Story data.
 param(
     [Parameter(Mandatory=$true)][string]$SourceRoot,
     # Offline dry run: print the publish inventory and stop before any network use.
@@ -268,7 +268,7 @@ try {
     & git -C $repoWork checkout -b $preflightBranch
     if ($LASTEXITCODE -ne 0) { throw 'Could not create temporary preflight branch.' }
     if ($hasSourceChanges) {
-        & git -C $repoWork commit -m "WorkChat $version - Windows compile preflight"
+        & git -C $repoWork commit -m "Tapple $version - Windows compile preflight"
         if ($LASTEXITCODE -ne 0) { throw 'Git commit failed. Set git user.name/email once if needed.' }
     }
     $testedSha = (& git -C $repoWork rev-parse HEAD).Trim()
@@ -281,7 +281,7 @@ try {
     $preflightPushed = $true
     Write-Host 'Waiting for Windows compile preflight. No local .NET SDK needed.' -ForegroundColor Cyan
     $preflightRunId = $null
-    $preflightWorkflow = 'WorkChat Mini - Windows Compile Preflight'
+    $preflightWorkflow = 'Tapple - Windows Compile Preflight'
     $encodedBranch = [uri]::EscapeDataString($preflightBranch)
     $runsApi = "repos/$repository/actions/runs?branch=$encodedBranch&event=push&per_page=100"
     $apiFailures = 0
@@ -435,7 +435,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Push succeeded, but starting workflow failed. Run it manually from GitHub Actions.' }
     Write-Host "DONE: GitHub MAIN SOURCE is $version, workflow requested (NOT YET BUILT)." -ForegroundColor Green
     Write-Host 'Watch https://github.com/PHai237/WorkChatMini/actions' -ForegroundColor Green
-    Write-Host 'After ALL jobs pass, open WorkChat > More > Updates > Check.'
+    Write-Host 'After ALL jobs pass, open Tapple > More > Updates > Check.'
 }
 catch {
     # Keep the real cause visible even when the cleanup phase runs afterward.

@@ -17,7 +17,7 @@ internal class ThemedDialog : Window
     protected ThemedDialog(Window owner, string title, double preferredWidth)
     {
         Title = title;
-        // A hidden owner (WorkChat in the tray) can neither centre nor parent a dialog.
+        // A hidden owner (Tapple in the tray) can neither centre nor parent a dialog.
         if (owner.IsVisible && owner.WindowState != WindowState.Minimized)
         {
             Owner = owner;

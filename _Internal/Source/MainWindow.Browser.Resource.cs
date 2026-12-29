@@ -65,7 +65,7 @@ public partial class MainWindow
         BrowserTabState? tab = FindBrowserTabForCore(sender);
         if (IsNotificationPermissionBlocked(e.PermissionKind))
         {
-            // WorkChat intentionally blocks Web Notification permission. Browser tabs never
+            // Tapple intentionally blocks Web Notification permission. Browser tabs never
             // surface Windows/browser notification popups from page content.
             e.State = CoreWebView2PermissionState.Deny;
             AppLogger.Info("BROWSER", $"Permission denied by quiet policy | kind=Notifications | host={SafeHost(e.Uri)}");

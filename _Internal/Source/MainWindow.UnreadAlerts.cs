@@ -4,7 +4,7 @@ using Forms = System.Windows.Forms;
 
 namespace WorkChatMini;
 
-// Alerts WorkChat shows itself. Messenger and Discord do not always create a web notification in
+// Alerts Tapple shows itself. Messenger and Discord do not always create a web notification in
 // WebView2, so a rising unread count in their title is announced from the tray icon instead.
 public partial class MainWindow
 {
@@ -34,11 +34,9 @@ public partial class MainWindow
         if (!_unreadTitles.TryGetValue(site, out UnreadTitleTracker? tracker))
             return;
         int count = tracker.Observe(title, now);
+        RefreshRailBadges();
         if (IsBeingRead(site))
-        {
-            tracker.MarkSeen();
             return;
-        }
         if (count == 0 || !ChatAlertsKeepAlive(site))
             return;
         tracker.MarkAlerted();

@@ -1,6 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- WorkChat original pixel-art PNGs, shipped as WPF resources; do not replace with vectors. -->
+    <!-- Tapple original pixel-art PNGs, shipped as WPF resources; do not replace with vectors. -->
     <BitmapImage x:Key="MessengerPixelIcon" UriSource="pack://application:,,,/Assets/Icons/messenger.png"/>
     <BitmapImage x:Key="FacebookPixelIcon" UriSource="pack://application:,,,/Assets/Icons/facebook.png"/>
     <BitmapImage x:Key="YouTubePixelIcon" UriSource="pack://application:,,,/Assets/Icons/youtube.png"/>

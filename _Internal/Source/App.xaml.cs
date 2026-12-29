@@ -10,7 +10,7 @@ public partial class App : System.Windows.Application
     private Mutex? _singleInstanceMutex;
     private bool _runtimeInitialized;
     private ParkedHost? _parkedHost;
-    // Set when WorkChat is stopped with the global key: what to wait for once this process is gone.
+    // Set when Tapple is stopped with the global key: what to wait for once this process is gone.
     private string? _waitForKeyAfterExit;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -39,8 +39,8 @@ public partial class App : System.Windows.Application
             if (!AppRuntime.IsSelfTest)
             {
                 System.Windows.MessageBox.Show(
-                    "WorkChat Mini is already running. Use its system tray icon to open it.",
-                    "WorkChat Mini",
+                    "Tapple is already running. Use its system tray icon to open it.",
+                    "Tapple",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
             }

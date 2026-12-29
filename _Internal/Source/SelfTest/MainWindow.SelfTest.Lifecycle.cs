@@ -13,11 +13,11 @@ public partial class MainWindow
     private Task VerifySessionEndClosePolicySelfTest()
     {
         Require(SessionLifecycle.ShouldHideToTrayOnClose(appExiting: false, sessionEnding: false),
-            "A normal close no longer hides WorkChat to the tray.");
+            "A normal close no longer hides Tapple to the tray.");
         Require(!SessionLifecycle.ShouldHideToTrayOnClose(appExiting: true, sessionEnding: false),
             "Exit from the tray menu would hide to the tray instead of exiting.");
         Require(!SessionLifecycle.ShouldHideToTrayOnClose(appExiting: false, sessionEnding: true),
-            "Windows ending the session would hide WorkChat to the tray.");
+            "Windows ending the session would hide Tapple to the tray.");
 
         Require(SessionLifecycle.IsSessionEndMessage(SessionLifecycle.WmEndSession, new IntPtr(1)),
             "WM_ENDSESSION(TRUE) is not recognised as the end of the session.");

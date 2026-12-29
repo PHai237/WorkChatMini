@@ -628,7 +628,7 @@ public partial class MainWindow
         if (tab.Closing)
             return;
 
-        // An address WorkChat itself asked for (address bar, bookmark, restore) is not a followed link.
+        // An address Tapple itself asked for (address bar, bookmark, restore) is not a followed link.
         // WebView2 reports those as user initiated too.
         bool ownAddress = tab.HostRequestedNavigationExpiresUtc >= DateTimeOffset.UtcNow &&
             UrlsEquivalent(tab.HostRequestedNavigationUrl, e.Uri);

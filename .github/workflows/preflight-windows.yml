@@ -1,6 +1,6 @@
 # A temporary validation branch is compiled before Ship-GitHub.ps1 promotes
 # its exact tested commit to main. This job does NOT publish releases or data.
-name: WorkChat Mini - Windows Compile Preflight
+name: Tapple - Windows Compile Preflight
 
 on:
   pull_request:

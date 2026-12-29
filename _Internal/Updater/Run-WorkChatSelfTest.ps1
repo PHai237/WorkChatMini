@@ -230,7 +230,7 @@ function Invoke-SessionEndCheck([string]$Name, [switch]$SkipQuery) {
 
 # Both Windows paths; writes SESSION-END-REPORT.txt and returns the number of failed checks.
 function Invoke-SessionEndChecks {
-    $lines = @("WorkChat Mini session-end check - $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')", "Binary: $exe", '')
+    $lines = @("Tapple session-end check - $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')", "Binary: $exe", '')
     $failed = 0
     foreach ($check in @(@{ Name = 'query-then-end'; Skip = $false }, @{ Name = 'end-only'; Skip = $true })) {
         $result = Invoke-SessionEndCheck -Name $check.Name -SkipQuery:$check.Skip
@@ -280,7 +280,7 @@ try {
             }
             Write-Host "Benchmark round $round/$Rounds done."
         }
-        $summary = @("WorkChat Mini benchmark - $Rounds round(s), offline workload, memory pressure pinned to Normal",
+        $summary = @("Tapple benchmark - $Rounds round(s), offline workload, memory pressure pinned to Normal",
                      "Binary: $exe", "Time: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')",
                      'p95 is shown only for 20 or more samples.', '')
         foreach ($key in $series.Keys) {

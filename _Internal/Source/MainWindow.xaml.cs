@@ -114,7 +114,7 @@ public partial class MainWindow : Window
     private static readonly TimeSpan ElevatedMemorySaverSweepInterval = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan CriticalMemorySaverSweepInterval = TimeSpan.FromSeconds(10);
 
-    // Adaptive RAM pressure has three levels. App-private memory can move WorkChat to Elevated,
+    // Adaptive RAM pressure has three levels. App-private memory can move Tapple to Elevated,
     // but only genuinely low system memory triggers Critical behavior. This avoids spending hours
     // in emergency mode simply because several legitimate WebView surfaces total ~2 GB.
     private long _memoryPressureEnterBytes = 3584L * 1024L * 1024L;
@@ -140,7 +140,7 @@ public partial class MainWindow : Window
         .ToDictionary(site => site, _ => DateTimeOffset.MinValue);
     private readonly Dictionary<MiniSite, int> _sleepingSyncBackoffStep = Enum.GetValues<MiniSite>()
         .ToDictionary(site => site, _ => 0);
-    // In Normal mode keep one recently-used non-active service warm while WorkChat is visible.
+    // In Normal mode keep one recently-used non-active service warm while Tapple is visible.
     // This trades a modest amount of RAM for much faster back-and-forth switching.
     private MiniSite? _normalModeWarmSite;
     private readonly HashSet<MiniSite> _sleepingSites = new();
@@ -158,11 +158,10 @@ public partial class MainWindow : Window
     private readonly HashSet<MiniSite> _intentPrewarmSites = new();
 
     // User-away optimization is intentionally invisible. A visible YouTube surface may be
-    // suspended only after the whole Windows session has been idle for a long time and no audio
+    // released only after the whole Windows session has been idle for a long time and no audio
     // is playing. Any return input/activation wakes it immediately.
     private static readonly TimeSpan UserAwayThreshold = TimeSpan.FromMinutes(20);
     private bool _userAwayMode;
-    private bool _awaySuspendedYouTube;
 
     // Auto recovery: transient WebView/navigation failures get a small bounded retry budget.
     private const int MaxAutoRecoveryAttempts = 3;
@@ -195,12 +194,11 @@ public partial class MainWindow : Window
             _settings.FastAppSwitchingEnabled = false;
             _settings.AlwaysOnTop = false;
         }
-        // Always start on Messenger. Other site choices are session-only navigation, so there
-        // is no reason to synchronously rewrite settings.json during every startup/switch.
-        _activeSite = MiniSite.Messenger;
-        _settings.ActiveSite = MiniSite.Messenger.ToString();
+        // Start where the last session ended. The chat apps with alerts on load a few seconds later.
+        _activeSite = AppRuntime.IsSelfTest ? MiniSite.Messenger : StartupSite(_settings.ActiveSite, CrashDiagnostics.PreviousRunUnclean);
+        _settings.ActiveSite = _activeSite.ToString();
         _positionMode = ParsePositionMode(_settings.WindowPositionMode);
-        AppLogger.Info("UI", $"MainWindow constructed | startupSite=Messenger | size={_settings.WindowSizePreset} | position={_settings.WindowPositionMode} | alwaysOnTop={_settings.AlwaysOnTop} | backgroundAudio={_settings.BackgroundAudioEnabled} | selectedAdBlocker={_settings.SelectedAdBlocker} | startupMs={_startupStopwatch.ElapsedMilliseconds}");
+        AppLogger.Info("UI", $"MainWindow constructed | startupSite={_activeSite} | size={_settings.WindowSizePreset} | position={_settings.WindowPositionMode} | alwaysOnTop={_settings.AlwaysOnTop} | backgroundAudio={_settings.BackgroundAudioEnabled} | selectedAdBlocker={_settings.SelectedAdBlocker} | startupMs={_startupStopwatch.ElapsedMilliseconds}");
         Topmost = _settings.AlwaysOnTop;
         AlwaysOnTopCheckBox.IsChecked = _settings.AlwaysOnTop;
         ApplyToolbarVisibility();
@@ -210,6 +208,7 @@ public partial class MainWindow : Window
         {
             InitializePerformanceDiagnostics();
             InitializeMemorySaver();
+            StartUpdateReminder();
             AppLogger.Info("RESOURCE", "Policy loaded | per-app-profiles=true | defaults=Messenger:Balanced,Facebook:Aggressive,YouTube:SmartKeepAlive,Discord:Balanced,Zalo:Balanced | web=max5-adaptive-tabs | pressure=normal+elevated+critical");
         }
 
@@ -262,11 +261,13 @@ public partial class MainWindow : Window
                 return;
             }
 
-            await EnsureSiteInitializedAsync(MiniSite.Messenger);
-            await SwitchToSiteAsync(MiniSite.Messenger);
-            AppLogger.Info("APP", $"Startup UI ready on Messenger | startupMs={_startupStopwatch.ElapsedMilliseconds}");
+            MiniSite first = _activeSite;
+            if (first != MiniSite.Web)
+                await EnsureSiteInitializedAsync(first);
+            await SwitchToSiteAsync(first);
+            AppLogger.Info("APP", $"Startup UI ready on {first} | startupMs={_startupStopwatch.ElapsedMilliseconds}");
 
-            // Non-essential work is deliberately delayed until Messenger is usable.
+            // Non-essential work is deliberately delayed until the first app is usable.
             _ = RunPostStartupTasksAsync();
         }
         catch (Exception ex)
@@ -280,13 +281,19 @@ public partial class MainWindow : Window
             }
             System.Windows.MessageBox.Show(
                 "WebView2 could not start.\n\n" +
-                "Check that the Microsoft Edge WebView2 Runtime is installed, then reopen WorkChat.\n\n" +
+                "Check that the Microsoft Edge WebView2 Runtime is installed, then reopen Tapple.\n\n" +
                 $"Details: {ex.Message}",
-                "WorkChat Mini",
+                "Tapple",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
     }
+
+    // After an unclean exit the last page may be the cause, so that start uses Messenger.
+    private static MiniSite StartupSite(string? saved, bool previousRunUnclean) =>
+        !previousRunUnclean && Enum.TryParse(saved, ignoreCase: true, out MiniSite site) && Enum.IsDefined(site) && site != MiniSite.Story
+            ? site : MiniSite.Messenger;
+
     private async Task RunPostStartupTasksAsync()
     {
         try
@@ -309,6 +316,7 @@ public partial class MainWindow : Window
                 AppLogger.Warn("APP", $"Deferred blocker initialization failed | {ex.Message}");
             }
             await EnsureChatAlertSitesReadyAsync();
+            ShortcutRename.Run();
             AppLogger.Info("APP", $"Post-startup work completed | elapsedMs={_startupStopwatch.ElapsedMilliseconds} | chatAlerts={_settings.ChatNotificationsEnabled} | vpnProbe=on-demand");
         }
         catch (Exception ex)

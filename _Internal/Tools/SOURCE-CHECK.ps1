@@ -35,7 +35,7 @@ $legacyStorySources = @(
 )
 foreach ($old in $legacyStorySources) {
     if (Test-Path -LiteralPath $old) {
-        $errors.Add("Retired AI Story source still exists: $old. Extract WorkChat Core into an EMPTY folder before PUSH.")
+        $errors.Add("Retired AI Story source still exists: $old. Extract Tapple Core into an EMPTY folder before PUSH.")
     }
 }
 $sourceFiles = @(Get-ChildItem -LiteralPath $source -File -Recurse | Where-Object {
@@ -132,6 +132,13 @@ foreach ($name in @('BUILD.bat')) {
     if ((Get-Content -LiteralPath (Join-Path $root $name) -Raw) -notmatch [regex]::Escape($expected)) {
         $errors.Add("Version label missing/mismatched in $name")
     }
+}
+
+# The Updates window of the previous version shows these lines, so they must belong to this version.
+$whatsNew = @([IO.File]::ReadAllLines((Join-Path $root '_Internal\WHATS-NEW.txt')) | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if ($whatsNew.Count -lt 2 -or $whatsNew.Count -gt 7 -or $whatsNew[0] -cne $expected -or
+    @($whatsNew | Where-Object { $_.Length -gt 160 }).Count -gt 0) {
+    $errors.Add('WHATS-NEW.txt needs this version on its first line, then 1 to 6 short lines.')
 }
 
 # Core shell UX invariants: the 2.45 rail and narrow-window fallback both
@@ -353,7 +360,7 @@ if ($shellXaml -notmatch 'ContextMenuService.IsEnabled="False"' -or
     $shellUi -notmatch 'ToggleSettingsFlyout\(' -or
     $settingsFlyoutSource -notmatch 'private void ShowSettingsPage\(' -or
     $settingsFlyoutSource -notmatch 'StaysOpen = false' -or
-    $settingsFlyoutSource -notmatch 'SettingsAction\("Updates", ShowUpdates\)' -or
+    $settingsFlyoutSource -notmatch 'SettingsAction\("Updates", ShowUpdates' -or
     $settingsFlyoutSource -notmatch 'SettingsAction\("Exit", RequestExit\)' -or
     $settingsFlyoutSource -notmatch 'SettingsAction\("Chat alerts", \(\) => ShowSettingsPage\("chat-alerts"\)' -or
     $controlStyles -notmatch 'x:Key="SettingsFlyoutRowStyle"' -or

@@ -1,3 +1,15 @@
+## Tapple 2.62.0
+
+- **New name and icon.** WorkChat Mini is now Tapple, with a pixel apple. Sign-ins, settings and updates carry over; Start menu and desktop shortcuts are renamed on the first start. The EXE, data folder, package names and repository keep their first name so that existing installations can still update.
+- **Updates in one click.** The Updates window shows what is new and has one main button. "Update now" downloads, verifies the SHA-256 and restarts; a call, playing video or download stops the restart until you choose it. Installing from a ZIP moved to Advanced.
+- **A dot on the gear** shows when an update is ready. Tapple reads the release feed at most once a day for this; it never downloads or installs by itself.
+- **New-message counts** on the Messenger, Discord and Zalo icons: what arrived since you last looked, not the whole backlog.
+- **YouTube is released when nobody has used the PC for 20 minutes**, never while playing, and comes back at the same position.
+- **The screen may turn off while YouTube plays out of sight.** It stays on while the video is visible and during Discord calls.
+- **Sleep timer:** pause YouTube after 30, 60 or 90 minutes, from Settings → Playback or a right-click on the YouTube icon.
+- **Tapple opens the app you used last**, or Messenger after an unclean exit.
+- Health lists only apps with a problem, app menus list only what can be done, and Split has its own icon.
+
 ## WorkChat Mini 2.61.0
 
 - **Alt + Esc stops WorkChat and gives its RAM back; press it again to open it.** Only a small waiting process stays. During a Discord call or a download it asks for a second press. Change the key in Settings → Tools. Alt + Q is no longer used.

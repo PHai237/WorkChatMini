@@ -10,7 +10,7 @@ if (-not (Test-Path -LiteralPath $exe -PathType Leaf) -or -not (Test-Path -Liter
 $running = @(Get-Process -Name WorkChatMini -ErrorAction SilentlyContinue | Where-Object {
     try { [string]::Equals($_.Path, $exe, [StringComparison]::OrdinalIgnoreCase) } catch { $false }
 })
-if ($running.Count -gt 0) { throw 'Exit WorkChat Mini using the tray menu before restoring the previous version.' }
+if ($running.Count -gt 0) { throw 'Exit Tapple using the tray menu before restoring the previous version.' }
 [IO.File]::Replace($backup, $exe, $failed, $true)
 Start-Process -FilePath $exe -WorkingDirectory $InstallRoot
-Write-Host 'Previous WorkChat Mini version restored. User profile and Stories were not touched.'
+Write-Host 'Previous Tapple version restored. User profile and Stories were not touched.'

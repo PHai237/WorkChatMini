@@ -274,7 +274,7 @@ public partial class MainWindow
             ? "Split screen (Ctrl+Shift+2). Right-click to choose or swap panes."
             : IsSplitVisible
                 ? $"Close split · {side} on right (Ctrl+Shift+2). Right-click to change."
-                : "Make WorkChat wider to show both apps. Click to close split.";
+                : "Make Tapple wider to show both apps. Click to close split.";
         SplitHandleButton.ToolTip = SplitButton.ToolTip;
     }
 

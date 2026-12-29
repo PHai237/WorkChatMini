@@ -52,7 +52,7 @@ internal sealed class BrowserClearDataDialog : Window
         panel.Children.Add(dragHeader);
         panel.Children.Add(new TextBlock
         {
-            Text = "Choose what to remove from the profile all WorkChat apps share.",
+            Text = "Choose what to remove from the profile all Tapple apps share.",
             Foreground = Theme("ShellMutedBrush"),
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,

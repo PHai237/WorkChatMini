@@ -4,7 +4,7 @@ using Forms = System.Windows.Forms;
 namespace WorkChatMini;
 
 // The global key stops everything: every view, WebView2 and this process end, so their RAM goes
-// back to Windows. A small waiting process (ParkedHost) keeps the key and opens WorkChat again.
+// back to Windows. A small waiting process (ParkedHost) keeps the key and opens Tapple again.
 public partial class MainWindow
 {
     private static readonly TimeSpan StopConfirmWindow = TimeSpan.FromSeconds(6);
@@ -47,7 +47,7 @@ public partial class MainWindow
             if (last)
             {
                 AppLogger.Warn("UI", $"No global key could be registered | wanted={preferred.Id}");
-                ShowNotice($"{preferred.Label} is taken by another program. Use the tray icon to stop WorkChat.");
+                ShowNotice($"{preferred.Label} is taken by another program. Use the tray icon to stop Tapple.");
             }
             return last;
         }
@@ -81,7 +81,7 @@ public partial class MainWindow
         foreach (HotKeyChoice choice in GlobalHotKey.Choices)
             SettingsAction(choice.Label, () => SetStopKey(choice.Id), selected: _settings.StopKey == choice.Id);
         SettingsAction("Off", () => SetStopKey(GlobalHotKey.OffId), selected: _settings.StopKey == GlobalHotKey.OffId);
-        SettingsHint("Press once to stop WorkChat and give its RAM back, again to open it. " +
+        SettingsHint("Press once to stop Tapple and give its RAM back, again to open it. " +
             "No chat alerts arrive while it is stopped.");
     }
 
@@ -99,10 +99,10 @@ public partial class MainWindow
         if (StopWouldInterrupt() is { } activity && now >= _stopConfirmUntil)
         {
             _stopConfirmUntil = now.Add(StopConfirmWindow);
-            string message = $"{activity} Do it again within {StopConfirmWindow.TotalSeconds:0} seconds to stop WorkChat anyway.";
+            string message = $"{activity} Do it again within {StopConfirmWindow.TotalSeconds:0} seconds to stop Tapple anyway.";
             AppLogger.Info("APP", $"Stop needs confirmation | {activity}");
             ShowNotice(message);
-            ShowTrayMessage("WorkChat is still running", message, site: null);
+            ShowTrayMessage("Tapple is still running", message, site: null);
             return;
         }
 

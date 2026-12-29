@@ -27,7 +27,8 @@ internal static class IdleReleasePolicy
         return windowHidden && hidden < visible ? hidden : visible;
     }
 
-    // Null: keep it. A visible window keeps YouTube ready unless Windows is nearly out of memory.
-    internal static TimeSpan? YouTube(Pressure pressure, bool windowHidden) =>
-        windowHidden ? TimeSpan.FromMinutes(3) : pressure == Pressure.Critical ? TimeSpan.FromMinutes(4) : null;
+    // Null: keep it. A visible window keeps YouTube ready unless nobody is at the PC or Windows is
+    // nearly out of memory.
+    internal static TimeSpan? YouTube(Pressure pressure, bool windowHidden, bool userAway = false) =>
+        windowHidden || userAway ? TimeSpan.FromMinutes(3) : pressure == Pressure.Critical ? TimeSpan.FromMinutes(4) : null;
 }

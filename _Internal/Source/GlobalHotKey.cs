@@ -2,8 +2,8 @@ using System.Runtime.InteropServices;
 
 namespace WorkChatMini;
 
-// The one system-wide key: it stops WorkChat to give its RAM back, and opens it again.
-// Shared by the running app and by the small process that waits while WorkChat is stopped.
+// The one system-wide key: it stops Tapple to give its RAM back, and opens it again.
+// Shared by the running app and by the small process that waits while Tapple is stopped.
 internal sealed record HotKeyChoice(string Id, string Label, uint Modifiers, uint Key);
 
 internal static class GlobalHotKey
@@ -40,7 +40,7 @@ internal static class GlobalHotKey
     }
 
     // The chosen key first. Another one only when Windows or another program keeps the chosen
-    // key for good, so WorkChat never stays without a way back.
+    // key for good, so Tapple never stays without a way back.
     internal static IEnumerable<HotKeyChoice> Candidates(string? id, bool allowFallback)
     {
         if (Find(id) is not { } preferred)

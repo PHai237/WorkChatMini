@@ -38,7 +38,7 @@ internal static class AppLogger
             _previousPath = Path.Combine(LogsDirectory, "previous.log");
 
             // Preserve the previous launch before latest.log is reset. This makes a crash
-            // report recoverable even if WorkChat is reopened before the user sends logs.
+            // report recoverable even if Tapple is reopened before the user sends logs.
             try
             {
                 if (File.Exists(_latestPath) && new FileInfo(_latestPath).Length > 0)
@@ -187,7 +187,7 @@ internal static class AppLogger
         }
         catch
         {
-            // Diagnostics are best-effort. Never crash WorkChat if a log file becomes unavailable.
+            // Diagnostics are best-effort. Never crash Tapple if a log file becomes unavailable.
         }
     }
 

@@ -27,7 +27,7 @@ internal static class SessionLifecycle
         return true;
     }
 
-    // X, Alt+F4 and the taskbar's Close hide WorkChat to the tray, unless the app or Windows is
+    // X, Alt+F4 and the taskbar's Close hide Tapple to the tray, unless the app or Windows is
     // ending it.
     internal static bool ShouldHideToTrayOnClose(bool appExiting, bool sessionEnding) =>
         !appExiting && !sessionEnding;

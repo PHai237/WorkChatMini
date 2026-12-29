@@ -25,7 +25,7 @@ internal sealed class WorkChatCompanionWindow : Window
     {
         _home = home;
         _environment = environment;
-        Title = $"{service} · WorkChat";
+        Title = $"{service} · Tapple";
         Width = 760;
         Height = 590;
         MinWidth = 360;
@@ -161,7 +161,7 @@ internal sealed class WorkChatCompanionWindow : Window
             // WebView is initialized AFTER the window becomes active; its initial
             // mute state is supplied by the host in the completion callback.
             BrowserReady?.Invoke(this, EventArgs.Empty);
-            _status.ToolTip = $"Shared WorkChat login profile · started in {timer.ElapsedMilliseconds} ms";
+            _status.ToolTip = $"Shared Tapple login profile · started in {timer.ElapsedMilliseconds} ms";
             AppLogger.Info("COMPANION", $"Window WebView ready | host={_home.Host} | initMs={timer.ElapsedMilliseconds}");
         }
         catch (Exception ex)

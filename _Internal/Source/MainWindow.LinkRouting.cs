@@ -12,7 +12,7 @@ public partial class MainWindow
 
     // Address a not-yet-created app view should load instead of its home page.
     private readonly Dictionary<MiniSite, string> _initialSiteUrls = new();
-    // Navigations WorkChat stopped or handed over: their completion is not a page failure.
+    // Navigations Tapple stopped or handed over: their completion is not a page failure.
     private readonly HashSet<(CoreWebView2 Core, ulong Id)> _handledElsewhere = new();
     private readonly Dictionary<CoreWebView2, string> _confirmableLinks = new();
     private (string Link, DateTimeOffset At) _lastLinkFallback;
@@ -168,7 +168,7 @@ public partial class MainWindow
         if (!userInitiated && _lastBlockedLinkNotice.Scheme == scheme && now - _lastBlockedLinkNotice.At < LinkRepeatWindow)
             return;
         _lastBlockedLinkNotice = (scheme, now);
-        ShowLinkNotice(surface, core, $"That link asks for another program ({scheme}:). WorkChat did not open it.");
+        ShowLinkNotice(surface, core, $"That link asks for another program ({scheme}:). Tapple did not open it.");
     }
 
     // A popup from an app view or a companion window.

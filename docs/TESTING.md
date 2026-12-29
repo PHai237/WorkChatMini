@@ -1,4 +1,4 @@
-# Testing WorkChat Mini
+# Testing Tapple
 
 All tests run against a built `WorkChatMini.exe` in an isolated profile
 (`%LOCALAPPDATA%\WorkChatMini-SelfTest`). The real profile is never opened, no account is

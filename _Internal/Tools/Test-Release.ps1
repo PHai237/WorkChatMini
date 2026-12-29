@@ -93,7 +93,7 @@ $checklist = @(
     'Keyboard-only pass through the rail, Settings and Web tabs.',
     'One-click update from the previous release.')
 $bad = @($steps | Where-Object Status -ne 'PASS')
-$summary = @("WorkChat Mini release checks - $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')", '')
+$summary = @("Tapple release checks - $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')", '')
 $summary += $steps | ForEach-Object { '{0,-8}{1}  {2}' -f $_.Status, $_.Name, $_.Note }
 $summary += @('', 'Manual QA - NOT RUN by this script, needs a person:')
 $summary += $checklist | ForEach-Object { "  [ ] $_" }

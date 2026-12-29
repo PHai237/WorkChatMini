@@ -43,7 +43,7 @@ internal readonly record struct LinkRequest(
     bool SizedPopup = false);
 
 /// <summary>
-/// Decides which WorkChat surface a link belongs to. Pure rules on top of <see cref="PageUriPolicy"/>:
+/// Decides which Tapple surface a link belongs to. Pure rules on top of <see cref="PageUriPolicy"/>:
 /// nothing here navigates, and nothing is ever handed to the Windows shell. Hosts are compared label
 /// by label, so look-alike and suffix domains never match.
 /// </summary>

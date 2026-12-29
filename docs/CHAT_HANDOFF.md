@@ -1,6 +1,18 @@
-# CHAT HANDOFF — WorkChat Mini
+# CHAT HANDOFF — Tapple (trước 2.62.0: WorkChat Mini)
 
-Cập nhật: 2026-12-28, WCM-015, version 2.61.0 (commit trên branch `wcm-015-stop-key-settings`, gồm cả WCM-014).
+Cập nhật: 2026-12-29, WCM-017, version 2.62.0 (branch `wcm-017-tapple`).
+
+## WCM-017 — Tapple 2.62.0 (đổi tên, icon táo, Updates mới, hiệu suất, UI)
+- **Tên:** mọi chữ người dùng thấy là Tapple. **Cố ý giữ tên cũ:** `WorkChatMini.exe`, tên gói `WorkChat-*.zip`, `%LOCALAPPDATA%\WorkChatMini`, mutex, namespace, tên repo và URL feed. Updater của 2.61.0 trở về trước chỉ nhận ZIP có đúng `WorkChatMini.exe`; đổi repo thì URL feed cũ mất. Muốn đổi nốt phải làm qua một bản trung gian.
+- `ShortcutRename.cs`: lần mở đầu đổi tên lối tắt Start/Desktop, chỉ khi lối tắt trỏ đúng EXE đang chạy. Lối tắt ghim ở taskbar không đụng.
+- **Icon:** `Assets/tapple.ico|png`, vẽ riêng ở lưới 16, 24 và 32 px.
+- **Updates:** `AppUpdateWindow.cs` viết lại theo từng trạng thái. Feed có thêm `packageSize` và `notes` (tuỳ chọn, không nằm trong chữ ký), lấy từ `_Internal/WHATS-NEW.txt`; dòng đầu file này phải là version, SOURCE-CHECK kiểm tra. Kiểm tra feed tối đa 1 lần/ngày để hiện chấm trên bánh răng; không tự tải hay cài.
+- **Hiệu suất:** YouTube đang hiện được giải phóng khi rời máy 20 phút (trước đây chỉ suspend); bỏ chặn tắt màn hình khi YouTube phát mà không hiện; hẹn giờ tắt nhạc 30/60/90 phút; mở lại app dùng gần nhất. Đây là đổi hành vi Memory Saver theo yêu cầu Owner, **chưa có benchmark so sánh**.
+- **Giới hạn:** YouTube đang hiện trên màn hình vẫn giữ màn hình sáng, vì có thể Owner đang xem.
+- **UI:** số tin mới trên icon (Zalo đếm theo thông báo vì tiêu đề không có số), Health chỉ hiện app lỗi, menu app bỏ dòng mờ, icon Split mới.
+- Case mới (Quick): `core.new-message-badges`, `core.startup-app`, `core.app-menu-items`, `core.update-window`, `core.sleep-timer`, `core.shortcut-rename`; mở rộng `resource.youtube-release`, `security.update-feed`.
+- Kiểm chứng: 2026-12-29 trên Windows: BUILD PASS, Full 94/94, session-end 2/2, capture PASS; đã xem ảnh Updates, rail, Health, menu, Settings. Sau đó chỉ chỉnh lề nút Advanced và một dòng chữ ở Health (biên dịch C# và SOURCE-CHECK PASS), để Release validation trên GitHub kiểm lại. Chưa thử với tài khoản thật: số tin mới, giải phóng YouTube khi rời máy, tắt màn hình, đổi tên lối tắt, Update now.
+- Để sau: YouTube thứ hai trong Split (dự kiến 2.63.0).
 
 ## WCM-015 — dừng hẳn bằng phím, giải phóng sớm, thông báo dự phòng (commit chung với WCM-014)
 - **Phím toàn cục:** bỏ Alt+Q (đụng phím game, và giữ phím làm cửa sổ bật/tắt liên tục). Mặc định Alt+Esc: dừng toàn bộ view, WebView2 và process chính; một process chờ `WorkChatMini.exe --parked` (không cửa sổ, không WebView2, không mở settings/log) giữ phím và icon khay, bấm lại thì mở WorkChat rồi tự thoát. Đổi phím ở Settings → Tools → Stop and open key. Đang call Discord hoặc đang tải thì cần bấm lần hai trong 6 giây. Alt+Esc bị chiếm thì tự dùng phím kế tiếp và báo.

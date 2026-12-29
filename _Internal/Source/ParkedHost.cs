@@ -6,8 +6,8 @@ using Forms = System.Windows.Forms;
 
 namespace WorkChatMini;
 
-// What is left running while WorkChat is stopped: no window, no WebView2, no saved data opened.
-// It only waits for the global key or the tray icon, starts WorkChat again, and leaves.
+// What is left running while Tapple is stopped: no window, no WebView2, no saved data opened.
+// It only waits for the global key or the tray icon, starts Tapple again, and leaves.
 internal sealed class ParkedHost : IDisposable
 {
     internal const string Argument = "--parked";
@@ -33,7 +33,7 @@ internal sealed class ParkedHost : IDisposable
         _leave = leave;
     }
 
-    // Null when there is nothing to wait for: WorkChat runs already, or another one is waiting.
+    // Null when there is nothing to wait for: Tapple runs already, or another one is waiting.
     internal static ParkedHost? TryStart(string? keyId, Action leave)
     {
         if (Mutex.TryOpenExisting(AppMutexName, out Mutex? app))
@@ -52,7 +52,7 @@ internal sealed class ParkedHost : IDisposable
         return host;
     }
 
-    // Called by a starting WorkChat, however it was opened, so the waiting process leaves.
+    // Called by a starting Tapple, however it was opened, so the waiting process leaves.
     internal static bool SignalOpened()
     {
         try
@@ -68,7 +68,7 @@ internal sealed class ParkedHost : IDisposable
         }
     }
 
-    // Called by WorkChat as its very last step, after its own instance lock was released.
+    // Called by Tapple as its very last step, after its own instance lock was released.
     internal static void LaunchAfterExit(string keyId)
     {
         if (OwnExecutable() is not { } executable)
@@ -105,11 +105,11 @@ internal sealed class ParkedHost : IDisposable
         try { icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? icon; }
         catch (Exception ex) when (ex is IOException or ArgumentException) { }
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Open WorkChat", null, (_, _) => Leave(open: true));
+        menu.Items.Add("Open Tapple", null, (_, _) => Leave(open: true));
         menu.Items.Add("Exit", null, (_, _) => Leave(open: false));
         _tray = new Forms.NotifyIcon
         {
-            Icon = icon, Visible = true, ContextMenuStrip = menu, Text = "WorkChat Mini (stopped)"
+            Icon = icon, Visible = true, ContextMenuStrip = menu, Text = "Tapple (stopped)"
         };
         _tray.DoubleClick += (_, _) => Leave(open: true);
 
@@ -129,7 +129,7 @@ internal sealed class ParkedHost : IDisposable
         bool last = ++_attempts >= GlobalHotKey.PreferredAttempts;
         if (GlobalHotKey.TryRegister(_window.Handle, _keyId, allowFallback: last) is { } choice)
         {
-            _tray.Text = $"WorkChat Mini (stopped) - {choice.Label} to open";
+            _tray.Text = $"Tapple (stopped) - {choice.Label} to open";
             ProcessMemoryTrimmer.Trim();
             return true;
         }
@@ -151,14 +151,14 @@ internal sealed class ParkedHost : IDisposable
         if (_leaving)
             return;
         _leaving = true;
-        // The key and the lock are free before WorkChat starts, so it can take the key at once.
+        // The key and the lock are free before Tapple starts, so it can take the key at once.
         Dispose();
         if (open && OwnExecutable() is { } executable)
         {
             try { Process.Start(new ProcessStartInfo(executable) { UseShellExecute = false })?.Dispose(); }
             catch (Exception ex)
             {
-                System.Windows.MessageBox.Show($"WorkChat could not be opened.\n\nDetails: {ex.Message}", "WorkChat Mini");
+                System.Windows.MessageBox.Show($"Tapple could not be opened.\n\nDetails: {ex.Message}", "Tapple");
             }
         }
         _leave();

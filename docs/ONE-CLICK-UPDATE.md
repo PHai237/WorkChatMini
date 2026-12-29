@@ -1,4 +1,4 @@
-# Cập nhật WorkChat trên Windows mà không xóa app
+# Cập nhật Tapple trên Windows mà không xóa app
 
 ## Khi bạn đang ở preview20 / preview21.1
 
@@ -6,9 +6,9 @@
 
 1. Giải nén `WorkChatMini-source-v2.30.0-preview21.2.zip` vào một thư mục riêng, không ghi đè app đã dùng.
 2. Nhấn đúp `UPDATE-NOW.bat` trong thư mục vừa giải nén. Bạn không cần tự chạy `BUILD.bat`.
-3. Bản này tự build bằng .NET SDK sẵn có trên máy, tạo gói ZIP nhị phân, kiểm tra SHA-256 và nhận diện EXE WorkChat đang dùng.
-4. Nếu WorkChat còn chạy, hãy hoàn thành Story save, cuộc gọi và download, chọn **Exit** trong system tray (bấm X chỉ ẩn ứng dụng), rồi nhấn Enter để tiếp tục.
-5. Script thay EXE và mở lại WorkChat. Dữ liệu `%LOCALAPPDATA%\WorkChatMini` không bị xóa.
+3. Bản này tự build bằng .NET SDK sẵn có trên máy, tạo gói ZIP nhị phân, kiểm tra SHA-256 và nhận diện EXE Tapple đang dùng.
+4. Nếu Tapple còn chạy, hãy hoàn thành Story save, cuộc gọi và download, chọn **Exit** trong system tray (bấm X chỉ ẩn ứng dụng), rồi nhấn Enter để tiếp tục.
+5. Script thay EXE và mở lại Tapple. Dữ liệu `%LOCALAPPDATA%\WorkChatMini` không bị xóa.
 
 **Sửa nhanh preview21.1 không cần tải lại full ZIP:** Đặt file `RETRY-UPDATE-NOW.bat` tải riêng vào chính thư mục source preview21.1 đang có (nằm cùng `UPDATE-NOW.bat`), rồi nhấn đúp file mới. Nó sửa duy nhất cách truyền `-SourceRoot` và vẫn build/cập nhật preview21.1. Không có Windows SDK thì phương án build cục bộ chưa chạy được.
 

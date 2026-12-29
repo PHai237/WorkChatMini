@@ -16,6 +16,14 @@ public partial class MainWindow
         _youtubeBusyAt = DateTimeOffset.MinValue;
         _hibernateRestoreUrl.Clear();
         _settings.StopKey = GlobalHotKey.DefaultId;
+        _userAwayMode = false;
+        _returnWatch?.Stop();
+        SetSleepTimer(0);
+        _settings.KnownUpdateVersion = null;
+        UpdateUpdateDot();
+        _zaloNewCount = 0;
+        foreach (UnreadTitleTracker tracker in _unreadTitles.Values)
+            tracker.PageLoaded(DateTimeOffset.UtcNow);
     }
 
     private async Task VerifyStopKeySelfTest()
@@ -40,7 +48,7 @@ public partial class MainWindow
             await RequestStopAsync();
             Require(stops == 0 && messages.Count == 1, "The key ended a Discord call without asking.");
             await RequestStopAsync();
-            Require(stops == 1, "A second press did not stop WorkChat during a call.");
+            Require(stops == 1, "A second press did not stop Tapple during a call.");
             await RequestStopAsync();
             Require(stops == 1 && messages.Count == 2, "An old confirmation was used again.");
             _discordCallActive = false;
@@ -67,7 +75,8 @@ public partial class MainWindow
         }
         Require(IdleReleasePolicy.YouTube(IdleReleasePolicy.Pressure.Normal, windowHidden: false) is null &&
             IdleReleasePolicy.YouTube(IdleReleasePolicy.Pressure.Elevated, windowHidden: false) is null &&
-            IdleReleasePolicy.YouTube(IdleReleasePolicy.Pressure.Normal, windowHidden: true) is not null,
+            IdleReleasePolicy.YouTube(IdleReleasePolicy.Pressure.Normal, windowHidden: true) is not null &&
+            IdleReleasePolicy.YouTube(IdleReleasePolicy.Pressure.Normal, windowHidden: false, userAway: true) is not null,
             "YouTube must stay ready while the window is visible and memory is not critical.");
         return Task.CompletedTask;
     }
@@ -91,6 +100,15 @@ public partial class MainWindow
         DateTimeOffset now = DateTimeOffset.UtcNow;
         await MaybeSuspendIdleYouTubeAsync(now);
         Require(IsSiteInitialized(MiniSite.YouTube), "The visible YouTube view was released.");
+
+        // Nobody at the PC: the visible page is released too, and is back with the first input.
+        _userAwayMode = true;
+        AgeSites(MiniSite.YouTube);
+        await MaybeSuspendIdleYouTubeAsync(DateTimeOffset.UtcNow);
+        Require(_hibernatedSites.Contains(MiniSite.YouTube), "YouTube kept its RAM while nobody was at the PC.");
+        HandleUserReturnFromAway("self-test");
+        await WaitUntilAsync(() => IsSiteInitialized(MiniSite.YouTube) && YouTubeWebView.CoreWebView2?.Source == page &&
+            YouTubeWebView.Visibility == Visibility.Visible, "YouTube to come back when the user returns");
 
         HideToTray();
         await MaybeSuspendIdleYouTubeAsync(DateTimeOffset.UtcNow);
@@ -157,7 +175,9 @@ public partial class MainWindow
             "A slowly blinking title was announced again.");
         tracker.Observe("Messenger", At(500));
         Require(tracker.Observe("(1) Messenger", At(600)) == 1, "A message after everything was read elsewhere was missed.");
+        Require(tracker.NewCount(At(600)) == 1, "The new message is not counted.");
         tracker.MarkSeen();
+        Require(tracker.NewCount(At(601)) == 0, "A message that was looked at still counts as new.");
         tracker.Observe("Messenger", At(610));
         Require(tracker.Observe("(1) Messenger", At(620)) == 1, "A message soon after reading was missed.");
 

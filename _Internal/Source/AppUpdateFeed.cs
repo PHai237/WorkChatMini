@@ -14,6 +14,22 @@ internal sealed class AppUpdateFeedInfo
     public string PackageSha256 { get; set; } = string.Empty;
     // Base64 ECDSA P-256 (IEEE P1363) signature over version|packageUrl|sha256 (see SignaturePayload).
     public string Signature { get; set; } = string.Empty;
+    // Optional and informational only: older feeds lack them and neither is covered by the signature.
+    public long PackageSize { get; set; }
+    public JsonElement Notes { get; set; }
+
+    // Plain text for the Updates window. Anything unexpected in the feed is dropped, never an error.
+    internal IReadOnlyList<string> ReadNotes()
+    {
+        if (Notes.ValueKind != JsonValueKind.Array)
+            return Array.Empty<string>();
+        return Notes.EnumerateArray()
+            .Where(item => item.ValueKind == JsonValueKind.String)
+            .Select(item => new string((item.GetString() ?? string.Empty).Where(c => !char.IsControl(c)).ToArray()).Trim())
+            .Where(text => text.Length > 0)
+            .Select(text => text.Length > 160 ? text[..159] + "…" : text)
+            .Take(6).ToArray();
+    }
 }
 
 internal static class AppUpdateFeed
@@ -64,7 +80,8 @@ internal static class AppUpdateFeed
         }
     }
 
-    internal static async Task<string> DownloadAsync(AppUpdateFeedInfo feed, CancellationToken token)
+    internal static async Task<string> DownloadAsync(AppUpdateFeedInfo feed, CancellationToken token,
+        IProgress<(long Done, long Total)>? progress = null)
     {
         if (!IsHttps(feed.PackageUrl) || !AppUpdatePackage.IsValidSha256(feed.PackageSha256))
             throw new InvalidDataException("Invalid update package address or digest.");
@@ -79,7 +96,8 @@ internal static class AppUpdateFeed
         {
             await using (Stream input = await response.Content.ReadAsStreamAsync(token))
             await using (Stream output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
-                await CopyLimitedAsync(input, output, AppUpdatePackage.MaxDownloadBytes, token);
+                await CopyLimitedAsync(input, output, AppUpdatePackage.MaxDownloadBytes, token,
+                    progress, response.Content.Headers.ContentLength ?? 0);
             string hash = await AppUpdatePackage.ComputeSha256Async(path, token);
             if (!hash.Equals(feed.PackageSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Downloaded ZIP SHA-256 differs from the update feed.");
@@ -119,16 +137,22 @@ internal static class AppUpdateFeed
         throw new InvalidDataException("Too many update redirects.");
     }
 
-    private static async Task CopyLimitedAsync(Stream input, Stream output, long limit, CancellationToken token)
+    private static async Task CopyLimitedAsync(Stream input, Stream output, long limit, CancellationToken token,
+        IProgress<(long Done, long Total)>? progress = null, long expected = 0)
     {
         byte[] buffer = new byte[81920];
-        long total = 0;
+        long total = 0, reported = 0;
         int read;
         while ((read = await input.ReadAsync(buffer, token)) != 0)
         {
             total += read;
             if (total > limit) throw new InvalidDataException("Update exceeds the allowed size.");
             await output.WriteAsync(buffer.AsMemory(0, read), token);
+            if (progress is not null && total - reported >= 512 * 1024)
+            {
+                reported = total;
+                progress.Report((total, expected));
+            }
         }
     }
 }

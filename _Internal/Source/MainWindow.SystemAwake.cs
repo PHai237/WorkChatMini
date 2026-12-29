@@ -7,7 +7,8 @@ public partial class MainWindow
 {
     private const string YouTubePlaybackMessagePrefix = "wcm-youtube-playback:";
     private bool _youtubePlaybackActive;
-    private bool _systemAwakeRequestActive;
+    // What Windows was last asked to keep on; 0 when nothing is asked for.
+    private ExecutionState _awakeRequest;
 
     [Flags]
     private enum ExecutionState : uint
@@ -57,7 +58,7 @@ public partial class MainWindow
         AppLogger.Info("POWER", $"YouTube playback state changed | active={active}");
         RecordPerformanceEvent("POWER", $"youtube playback active={active}");
 
-        if (active && (_userAwayMode || _awaySuspendedYouTube))
+        if (active && _userAwayMode)
             HandleUserReturnFromAway("youtube-playback");
 
         UpdateSystemAwakeGuard("youtube-playback");
@@ -102,14 +103,14 @@ public partial class MainWindow
         bool youtube = IsYouTubePlaybackProtectionActive();
         bool discord = IsDiscordPowerActivityActive();
         bool shouldKeepAwake = youtube || discord;
-        if (shouldKeepAwake == _systemAwakeRequestActive)
+        // Music needs the PC, not the screen. The screen stays on for a call, or while the video can be seen.
+        bool display = discord || (youtube && IsForegroundSite(MiniSite.YouTube));
+        ExecutionState wanted = !shouldKeepAwake ? 0
+            : display ? ExecutionState.SystemRequired | ExecutionState.DisplayRequired : ExecutionState.SystemRequired;
+        if (wanted == _awakeRequest)
             return;
 
-        ExecutionState requested = shouldKeepAwake
-            ? ExecutionState.Continuous | ExecutionState.SystemRequired | ExecutionState.DisplayRequired
-            : ExecutionState.Continuous;
-
-        ExecutionState previous = SetThreadExecutionState(requested);
+        ExecutionState previous = SetThreadExecutionState(ExecutionState.Continuous | wanted);
         if (previous == 0)
         {
             int error = Marshal.GetLastWin32Error();
@@ -117,11 +118,11 @@ public partial class MainWindow
             return;
         }
 
-        _systemAwakeRequestActive = shouldKeepAwake;
+        _awakeRequest = wanted;
         AppLogger.Info(
             "POWER",
             shouldKeepAwake
-                ? $"Windows sleep/display idle blocked | source={source} | youtube={youtube} | discord={discord}"
+                ? $"Windows sleep/display idle blocked | source={source} | youtube={youtube} | discord={discord} | display={display}"
                 : $"Windows sleep/display idle block released | source={source}");
         RecordPerformanceEvent(
             "POWER",
@@ -132,7 +133,7 @@ public partial class MainWindow
 
     private void ReleaseSystemAwakeGuard(string source)
     {
-        if (!_systemAwakeRequestActive)
+        if (_awakeRequest == 0)
             return;
 
         ExecutionState previous = SetThreadExecutionState(ExecutionState.Continuous);
@@ -143,7 +144,7 @@ public partial class MainWindow
             return;
         }
 
-        _systemAwakeRequestActive = false;
+        _awakeRequest = 0;
         AppLogger.Info("POWER", $"Windows sleep/display idle block released | source={source}");
     }
 

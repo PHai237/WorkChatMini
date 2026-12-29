@@ -195,7 +195,7 @@ public partial class MainWindow
                 await RevealBrowserTabAsync(popupTab);
             QueuePersistBrowserTabs();
             AppLogger.Info("BROWSER",
-                $"Popup attached to WorkChat tab | tab={popupTab.Id} | source={source} | opener={opener?.Id ?? 0} | host={SafeHost(uri)}");
+                $"Popup attached to Tapple tab | tab={popupTab.Id} | source={source} | opener={opener?.Id ?? 0} | host={SafeHost(uri)}");
         }
         catch (Exception ex)
         {

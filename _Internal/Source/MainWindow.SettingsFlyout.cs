@@ -36,7 +36,7 @@ public partial class MainWindow
     private bool _settingsCompact;
 
     private static readonly string[] SettingsPages =
-        { "root", "downloads", "chat-alerts", "new-window", "zoom", "playback", "resource", "window", "size", "position", "tools", "shortcuts", "vencord", "stop-key" };
+        { "root", "downloads", "chat-alerts", "new-window", "zoom", "playback", "resource", "window", "size", "position", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer" };
 
     private void ToggleSettingsFlyout()
     {
@@ -213,7 +213,7 @@ public partial class MainWindow
         _settingsCompact = compact;
         // The popup opens beside the rail, so the rail is not available width.
         _settingsFlyoutFrame.Width = compact ? Math.Clamp(ActualWidth - SidebarColumn.Width.Value - 24, 240, 410) : SettingsDesktopWidth;
-        // Stay inside even a very small WorkChat window; the page content scrolls.
+        // Stay inside even a very small Tapple window; the page content scrolls.
         bool shortWindow = ActualHeight < 410;
         double available = Math.Max(180, ActualHeight - 16);
         _settingsFlyoutFrame.MaxHeight = available;
@@ -241,7 +241,7 @@ public partial class MainWindow
 
     private static string ParentSettingsPage(string page) => page switch
     {
-        "resource" => "playback", "size" or "position" => "window", "shortcuts" or "vencord" or "stop-key" => "tools", _ => "root"
+        "resource" or "sleep-timer" => "playback", "size" or "position" => "window", "shortcuts" or "vencord" or "stop-key" => "tools", _ => "root"
     };
 
     private void ShowSettingsPage(string page)
@@ -263,7 +263,7 @@ public partial class MainWindow
             "zoom" => $"Zoom · {_activeSite}", "playback" => "Playback", "resource" => $"Resource policy · {_activeSite}",
             "window" => "Window", "size" => "Window size", "position" => "Position", "tools" => "Tools",
             "shortcuts" => "Keyboard shortcuts", "vencord" => "Discord + Vencord", "stop-key" => "Stop and open key",
-            _ => "Settings"
+            "sleep-timer" => "Sleep timer", _ => "Settings"
         };
         PopulateSettingsNavigation();
         switch (page)
@@ -339,6 +339,7 @@ public partial class MainWindow
             case "vencord": AddVencordSettingsRows(); break;
             case "shortcuts": AddShortcutSettingsRows(); break;
             case "stop-key": AddStopKeySettingsRows(); break;
+            case "sleep-timer": AddSleepTimerSettingsRows(); break;
         }
         _settingsFlyoutScroll?.ScrollToTop();
         UpdateSettingsSaveState();
@@ -382,7 +383,7 @@ public partial class MainWindow
                 value => AlwaysOnTopCheckBox.IsChecked = value);
         }
         SettingsRule();
-        SettingsAction("Updates", ShowUpdates);
+        SettingsAction("Updates", ShowUpdates, value: WaitingUpdate is { } newer ? $"{newer} is ready" : null);
         SettingsAction("Stop and free RAM", RequestStop, value: StopKeySummary());
         SettingsAction("Exit", RequestExit);
     }
@@ -393,6 +394,7 @@ public partial class MainWindow
             _ => { BackgroundAudioButton_Click(this, new RoutedEventArgs());
                 Dispatcher.BeginInvoke(new Action(() => ShowSettingsPage("playback"))); },
             "Keep playing when you switch apps or hide the window");
+        SettingsAction("Sleep timer", () => ShowSettingsPage("sleep-timer"), next: true, value: SleepTimerSummary());
         SettingsSwitch("Fast app switching", _settings.FastAppSwitchingEnabled, SetFastAppSwitching);
         SettingsHint("Fast app switching loads an app when you point at its icon. Uses more RAM.");
         if (_activeSite is MiniSite.YouTube or MiniSite.Web)
@@ -438,7 +440,7 @@ public partial class MainWindow
         if (GlobalHotKey.Find(_settings.StopKey) is not null)
         {
             SettingsSection("Anywhere in Windows");
-            SettingsShortcutRow(StopKeySummary(), "Stop WorkChat and free RAM, or open it again");
+            SettingsShortcutRow(StopKeySummary(), "Stop Tapple and free RAM, or open it again");
         }
         SettingsSection("Settings");
         SettingsShortcutRow("Ctrl + ,", "Open or close Settings");

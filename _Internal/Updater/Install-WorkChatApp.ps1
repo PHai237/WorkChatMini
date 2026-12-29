@@ -23,7 +23,7 @@ $destExe = Join-Path $install 'WorkChatMini.exe'
 # The single-instance mutex is shared by installed and legacy portable binaries.
 Get-Process -Name WorkChatMini -ErrorAction SilentlyContinue | ForEach-Object {
     try { if ($_.Path -and [IO.Path]::GetFileName($_.Path) -ieq 'WorkChatMini.exe') {
-        throw 'Close WorkChat Mini completely from the tray before installing the new version.'
+        throw 'Close Tapple completely from the tray before installing the new version.'
     }} catch [System.ComponentModel.Win32Exception] { } catch [System.InvalidOperationException] { }
 }
 # Keep a recoverable previous version if upgrading an installed app.
@@ -60,13 +60,16 @@ if ((Test-Path -LiteralPath $testBatch -PathType Leaf) -and (Test-Path -LiteralP
     Copy-Item -LiteralPath $testHelper -Destination (Join-Path $install '_Updater\Run-WorkChatSelfTest.ps1') -Force
 }
 $programs = [Environment]::GetFolderPath('Programs')
-$link = Join-Path $programs 'WorkChat Mini.lnk'
+$link = Join-Path $programs 'Tapple.lnk'
+# The app was called WorkChat Mini before 2.62.0.
+$oldLink = Join-Path $programs 'WorkChat Mini.lnk'
+if (Test-Path -LiteralPath $oldLink -PathType Leaf) { Remove-Item -LiteralPath $oldLink -Force -ErrorAction SilentlyContinue }
 $shell = New-Object -ComObject WScript.Shell
 $shortcut = $shell.CreateShortcut($link)
 $shortcut.TargetPath = $destExe
 $shortcut.WorkingDirectory = $install
 $shortcut.IconLocation = $destExe
-$shortcut.Description = 'WorkChat Mini - messaging, web and Story'
+$shortcut.Description = 'Tapple - Messenger, Discord, Zalo, YouTube and Web in one window'
 $shortcut.Save()
-Write-Host ('Installed WorkChat Mini at: ' + $install)
+Write-Host ('Installed Tapple at: ' + $install)
 Write-Host 'Shortcut created in the Start menu. Your chats, Story and WebView2 data were not changed.'

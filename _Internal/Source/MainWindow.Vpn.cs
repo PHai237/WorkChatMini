@@ -43,7 +43,7 @@ public partial class MainWindow
 
         if (!_vpnInstalled)
         {
-            UpdateVpnPanel("Cloudflare WARP is not installed. Install it once, then WorkChat can connect/disconnect it here.");
+            UpdateVpnPanel("Cloudflare WARP is not installed. Install it once, then Tapple can connect/disconnect it here.");
             return;
         }
 
@@ -54,7 +54,7 @@ public partial class MainWindow
             WarpCliResult result = await RunWarpCliAsync(_vpnConnected ? "--accept-tos disconnect" : "--accept-tos connect", TimeSpan.FromSeconds(20));
 
             // A fresh consumer install may not be registered yet. Create the free consumer
-            // registration once, then retry connect. No credentials are stored by WorkChat.
+            // registration once, then retry connect. No credentials are stored by Tapple.
             if (!_vpnConnected && (result.ExitCode != 0 || ContainsRegistrationMissing(result)))
             {
                 AppLogger.Info("VPN", "WARP registration missing; creating consumer registration");

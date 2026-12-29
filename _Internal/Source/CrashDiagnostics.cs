@@ -187,7 +187,7 @@ internal static class CrashDiagnostics
             Directory.CreateDirectory(CrashReportsDirectory);
             string path = Path.Combine(CrashReportsDirectory, $"unclean-recovery-{DateTime.Now:yyyyMMdd-HHmmss}.txt");
             var sb = new StringBuilder();
-            sb.AppendLine("WorkChat Mini unclean-exit recovery report");
+            sb.AppendLine("Tapple unclean-exit recovery report");
             sb.AppendLine($"Detected: {DateTimeOffset.Now:O}");
             sb.AppendLine($"Previous PID: {previous?.ProcessId}");
             sb.AppendLine($"Previous version: {previous?.Version}");
@@ -215,7 +215,7 @@ internal static class CrashDiagnostics
             Directory.CreateDirectory(CrashReportsDirectory);
             string path = Path.Combine(CrashReportsDirectory, $"{kind}-{DateTime.Now:yyyyMMdd-HHmmss}-{Environment.ProcessId}.txt");
             var sb = new StringBuilder();
-            sb.AppendLine($"WorkChat Mini diagnostic report");
+            sb.AppendLine($"Tapple diagnostic report");
             sb.AppendLine($"Kind: {kind}");
             sb.AppendLine($"Source: {source}");
             sb.AppendLine($"Time: {DateTimeOffset.Now:O}");

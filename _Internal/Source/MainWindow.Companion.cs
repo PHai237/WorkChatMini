@@ -11,7 +11,7 @@ namespace WorkChatMini;
 public partial class MainWindow
 {
     // Independent windows are intentionally on-demand. We keep the original
-    // WebView2 inside WorkChat untouched, so active playback/calls cannot be
+    // WebView2 inside Tapple untouched, so active playback/calls cannot be
     // broken by a cross-HWND reparent. Maximum two to bound extra RAM use.
     private readonly Dictionary<MiniSite, WorkChatCompanionWindow> _companions = new();
     private readonly Dictionary<CoreWebView2, WorkChatCompanionWindow> _companionCores = new();
@@ -91,7 +91,7 @@ public partial class MainWindow
         {
             AppLogger.Warn("COMPANION", $"Unsupported service: {site}");
             WpfMessageBox.Show(this, "Companion windows support Messenger, Facebook, YouTube, Discord and Zalo. The Web view cannot be popped out.",
-                "WorkChat · Companion window", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Tapple · Companion window", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (_companions.TryGetValue(site, out WorkChatCompanionWindow? previous))
@@ -106,20 +106,20 @@ public partial class MainWindow
         if (_webEnvironment is null)
         {
             AppLogger.Warn("COMPANION", "WebView2 environment not ready yet");
-            WpfMessageBox.Show(this, "WebView2 is still starting. Open a companion window after WorkChat has loaded.",
-                "WorkChat · Starting up", MessageBoxButton.OK, MessageBoxImage.Information);
+            WpfMessageBox.Show(this, "WebView2 is still starting. Open a companion window after Tapple has loaded.",
+                "Tapple · Starting up", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (_discordCallActive && site == MiniSite.Discord)
         {
             WpfMessageBox.Show(this, "A Discord call is active. Keep using Discord in the main window so the call is not disturbed.",
-                "WorkChat · Protect Discord call", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Tapple · Protect Discord call", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (_companions.Count >= WorkChatCompanionPolicy.MaxWindows)
         {
             WpfMessageBox.Show(this, "Two companion windows are already open. That limit keeps memory use down; close one first.",
-                "WorkChat · Companion windows", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Tapple · Companion windows", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         WorkChatCompanionWindow companion = CreateCompanion(site, home);

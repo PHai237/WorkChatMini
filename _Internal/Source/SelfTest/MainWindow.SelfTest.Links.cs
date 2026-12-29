@@ -8,7 +8,7 @@ using Microsoft.Web.WebView2.Wpf;
 namespace WorkChatMini;
 
 // Link routing. Every https address is answered from memory by the fixture below, so no case reaches
-// the internet or an account, and no custom scheme used here is one WorkChat may hand to Windows.
+// the internet or an account, and no custom scheme used here is one Tapple may hand to Windows.
 public partial class MainWindow
 {
     private readonly List<(CoreWebView2 Core, string Uri, bool Cancelled)> _fixtureNavigations = new();

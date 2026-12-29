@@ -55,7 +55,7 @@ public partial class MainWindow
         "Install official Vencord Web" or "Install from Vencord ZIP" => "",
         "Get latest Vencord ZIP" => "", "Open resource reports folder" => "", "Messenger" => "", "Discord" => "",
         "Zalo" => "", "Record RAM / CPU (up to 45 min)" => "",
-        "Downloads" or "Browser download list" => "\uE896",
+        "Sleep timer" => "\uE916", "Downloads" or "Browser download list" => "\uE896",
         "Stop resource recording" => "",
         _ => ""
     };
@@ -85,7 +85,7 @@ public partial class MainWindow
     {
         if (_settingsNavigation is null) return;
         bool selected = _settingsPage == page ||
-            (_settingsPage is "resource" && page == "playback") ||
+            (_settingsPage is "resource" or "sleep-timer" && page == "playback") ||
             (_settingsPage is "size" or "position" && page == "window") ||
             (_settingsPage is "shortcuts" or "vencord" or "stop-key" && page == "tools");
         var row = new DockPanel();
@@ -121,7 +121,7 @@ public partial class MainWindow
         bool selected = false, string? subtitle = null, string? value = null, string? iconKey = null)
     {
         if (_settingsFlyoutRows is null) return;
-        bool choice = _settingsPage is "zoom" or "resource" or "size" or "position" or "stop-key";
+        bool choice = _settingsPage is "zoom" or "resource" or "size" or "position" or "stop-key" or "sleep-timer";
         bool danger = text == "Exit";
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(choice ? 0 : 28) });
@@ -181,7 +181,7 @@ public partial class MainWindow
         if (selected) AutomationProperties.SetItemStatus(button, "Selected");
         button.Click += (_, _) =>
         {
-            bool isChoice = _settingsPage is "zoom" or "resource" or "size" or "position" or "stop-key";
+            bool isChoice = _settingsPage is "zoom" or "resource" or "size" or "position" or "stop-key" or "sleep-timer";
             string currentPage = _settingsPage;
             if (!next && !isChoice && _settingsFlyout is not null) _settingsFlyout.IsOpen = false;
             action();

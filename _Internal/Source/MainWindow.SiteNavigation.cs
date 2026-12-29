@@ -13,7 +13,7 @@ public partial class MainWindow
     private const int YouTubeRecentLimit = 20;
     private const int YouTubeRecentMenuCount = 8;
 
-    // Rebuilt right before the rail context menu opens so enabled states are never stale.
+    // Rebuilt right before the rail context menu opens. It lists only what can be done now.
     private void RebuildSiteContextMenu(ContextMenu menu, MiniSite site)
     {
         menu.Items.Clear();
@@ -24,23 +24,39 @@ public partial class MainWindow
         }
         catch (InvalidOperationException)
         {
-            // Surface is being recreated (hibernation); items stay disabled.
+            // Surface is being recreated (hibernation): there is no page to act on.
         }
         bool hasPage = core is not null && !string.IsNullOrEmpty(core.Source);
-        menu.Items.Add(SiteMenuItem("Back", core?.CanGoBack == true, () => NavigateSiteHistory(site, -1)));
-        menu.Items.Add(SiteMenuItem("Forward", core?.CanGoForward == true, () => NavigateSiteHistory(site, 1)));
-        menu.Items.Add(SiteMenuItem("Reload", core is not null, () => ReloadSite(site)));
-        menu.Items.Add(SiteMenuItem($"{site} home", core is not null, () => NavigateSiteHome(site)));
-        menu.Items.Add(SiteMenuItem("Copy page link", hasPage, () => CopySitePageLink(site)));
+        if (core?.CanGoBack == true)
+            menu.Items.Add(SiteMenuItem("Back", true, () => NavigateSiteHistory(site, -1)));
+        if (core?.CanGoForward == true)
+            menu.Items.Add(SiteMenuItem("Forward", true, () => NavigateSiteHistory(site, 1)));
+        if (core is not null)
+        {
+            menu.Items.Add(SiteMenuItem("Reload", true, () => ReloadSite(site)));
+            menu.Items.Add(SiteMenuItem($"{site} home", true, () => NavigateSiteHome(site)));
+        }
+        if (hasPage)
+            menu.Items.Add(SiteMenuItem("Copy page link", true, () => CopySitePageLink(site)));
         if (site == MiniSite.YouTube)
+        {
             AddYouTubeRecentItems(menu);
+            AddMenuDivider(menu);
+            menu.Items.Add(SiteMenuItem(_sleepTimerChoice > 0 ? $"Sleep timer · {SleepTimerSummary()}" : "Sleep timer", true, OpenSleepTimerSettings));
+        }
         if (site == MiniSite.Discord)
         {
-            menu.Items.Add(new Separator());
+            AddMenuDivider(menu);
             menu.Items.Add(SiteMenuItem("Discord + Vencord settings", true, OpenVencordSettings));
         }
-        menu.Items.Add(new Separator());
+        AddMenuDivider(menu);
         menu.Items.Add(SiteMenuItem($"Open {site} in another window", true, () => OpenCompanionWindow(site)));
+    }
+
+    private static void AddMenuDivider(ContextMenu menu)
+    {
+        if (menu.Items.Count > 0)
+            menu.Items.Add(new Separator());
     }
 
     private MenuItem SiteMenuItem(string header, bool enabled, Action action)
@@ -114,8 +130,10 @@ public partial class MainWindow
     private void AddYouTubeRecentItems(ContextMenu menu)
     {
         List<RecentVideoEntry> recent = _settings.YouTubeRecentVideos;
-        menu.Items.Add(new Separator());
-        menu.Items.Add(SiteMenuItem(recent.Count == 0 ? "No videos watched yet" : "Recently watched", false, () => { }));
+        if (recent.Count == 0)
+            return;
+        AddMenuDivider(menu);
+        menu.Items.Add(SiteMenuItem("Recently watched", false, () => { }));
         foreach (RecentVideoEntry entry in recent.Take(YouTubeRecentMenuCount))
         {
             string url = entry.Url;
@@ -126,8 +144,7 @@ public partial class MainWindow
             item.ToolTip = entry.Title.Length > 0 ? entry.Title : entry.Url;
             menu.Items.Add(item);
         }
-        if (recent.Count > 0)
-            menu.Items.Add(SiteMenuItem("Clear recently watched", true, ClearYouTubeRecent));
+        menu.Items.Add(SiteMenuItem("Clear recently watched", true, ClearYouTubeRecent));
     }
 
     private async Task OpenYouTubeVideoAsync(string url)

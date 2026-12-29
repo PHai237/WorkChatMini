@@ -1,4 +1,4 @@
-# WorkChat Mini — Claude Code entry point
+# Tapple — Claude Code entry point
 
 @AGENTS.md
 

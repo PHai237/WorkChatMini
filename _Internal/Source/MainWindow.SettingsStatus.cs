@@ -6,7 +6,7 @@ using WpfImage = System.Windows.Controls.Image;
 
 namespace WorkChatMini;
 
-// The status panel on the Settings overview: how much memory WorkChat uses and which apps are
+// The status panel on the Settings overview: how much memory Tapple uses and which apps are
 // loaded right now. It shows the last sample the Resource Saver took and measures nothing itself.
 public partial class MainWindow
 {
@@ -38,7 +38,7 @@ public partial class MainWindow
         figures.Children.Add(freeText);
         var main = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
         main.Children.Add(SettingsText(used, SettingsSize("TextDisplaySize"), FontWeights.SemiBold, SettingsBrush("ShellTextBrush")));
-        TextBlock label = SettingsText(!known ? string.Empty : _settingsCompact ? "used" : "used by WorkChat", SettingsSize("TextCaptionSize"), FontWeights.Normal,
+        TextBlock label = SettingsText(!known ? string.Empty : _settingsCompact ? "used" : "used by Tapple", SettingsSize("TextCaptionSize"), FontWeights.Normal,
             SettingsBrush("ShellMutedBrush"));
         label.VerticalAlignment = System.Windows.VerticalAlignment.Bottom;
         label.Margin = new Thickness(8, 0, 0, 3);

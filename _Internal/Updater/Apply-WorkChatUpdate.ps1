@@ -1,4 +1,4 @@
-# Out-of-process WorkChat Mini binary updater. Never touches %LOCALAPPDATA%\WorkChatMini.
+# Out-of-process Tapple binary updater. Never touches %LOCALAPPDATA%\WorkChatMini.
 param(
     [Parameter(Mandatory=$true)][int]$ParentPid,
     [Parameter(Mandatory=$true)][string]$StagedExe,
@@ -28,17 +28,17 @@ try {
     if ($stagedHash -ine $ExpectedSha256) { throw 'Staged executable hash changed.' }
 
     if ($ParentPid -gt 0) {
-        Write-UpdateLog "Waiting for WorkChat PID $ParentPid to exit"
+        Write-UpdateLog "Waiting for Tapple PID $ParentPid to exit"
         try {
             $parent = Get-Process -Id $ParentPid -ErrorAction Stop
-            if (-not $parent.WaitForExit(120000)) { throw 'WorkChat did not exit in 120 seconds.' }
+            if (-not $parent.WaitForExit(120000)) { throw 'Tapple did not exit in 120 seconds.' }
         } catch [Microsoft.PowerShell.Commands.ProcessCommandException] {
             # The old process has already exited.
         }
     } else {
         # One-click updater requires the app to be fully closed before invoking us.
         # PID 0 is the Windows Idle process, never wait for it to exit.
-        Write-UpdateLog 'WorkChat was already closed before update helper started.'
+        Write-UpdateLog 'Tapple was already closed before update helper started.'
     }
     Start-Sleep -Milliseconds 350
     $incoming = Join-Path $targetDirectory ('WorkChatMini.incoming-' + [guid]::NewGuid().ToString('N') + '.exe')
@@ -65,12 +65,12 @@ try {
     Write-UpdateLog 'Updated executable; old version saved as WorkChatMini.previous.exe'
     try {
         Start-Process -FilePath $TargetExe -WorkingDirectory $targetDirectory -ErrorAction Stop
-        Write-UpdateLog 'Updated WorkChat launched'
+        Write-UpdateLog 'Updated Tapple launched'
     } catch {
         Write-UpdateLog ('Launch failed: ' + $_.Exception.Message)
         $discard = Join-Path $targetDirectory 'WorkChatMini.failed.exe'
         [IO.File]::Replace($backup, $TargetExe, $discard, $true)
-        Write-UpdateLog 'Restored previous WorkChat executable'
+        Write-UpdateLog 'Restored previous Tapple executable'
         throw
     }
 } catch {

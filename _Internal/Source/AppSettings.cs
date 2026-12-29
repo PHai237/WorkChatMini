@@ -24,7 +24,7 @@ public sealed class AppSettings
     public string WindowPositionMode { get; set; } = "BottomRight";
     public string LastNormalWindowSizePreset { get; set; } = "1/4";
     public string? ScreenDeviceName { get; set; }
-    // Persistent monitor memory. WorkChat learns the actual frame Windows chooses when a
+    // Persistent monitor memory. Tapple learns the actual frame Windows chooses when a
     // monitor is maximized, then recognizes the same/similar resolution + DPI in later runs.
     public List<MonitorMemoryEntry> MonitorMemory { get; set; } = new();
     // Last watched YouTube videos (newest first, max 20) so one can be reopened after a reload or restart.
@@ -34,9 +34,9 @@ public sealed class AppSettings
     public bool BackgroundAudioEnabled { get; set; } = false;
     // Opt-in: load an app as soon as the pointer rests on its icon. Costs RAM for apps never opened.
     public bool FastAppSwitchingEnabled { get; set; } = false;
-    // The global key that stops WorkChat and opens it again (GlobalHotKey.Choices, or "Off").
+    // The global key that stops Tapple and opens it again (GlobalHotKey.Choices, or "Off").
     public string StopKey { get; set; } = GlobalHotKey.DefaultId;
-    // Allow service-origin notifications while WorkChat stays running (including tray).
+    // Allow service-origin notifications while Tapple stays running (including tray).
     public bool ChatNotificationsEnabled { get; set; } = true;
     // Separate chat alerts. The legacy global flag is preserved for downgrade
     // compatibility and migration from 2.52.0 (not used for live policy).
@@ -48,6 +48,9 @@ public sealed class AppSettings
     public bool ZaloNotificationsEnabled { get; set; } = true;
     // Optional trusted HTTPS update feed; never silently installs updates.
     public string UpdateFeedUrl { get; set; } = string.Empty;
+    // The newest version the release feed offered, so the dot on the gear survives a restart.
+    public string? KnownUpdateVersion { get; set; }
+    public DateTimeOffset? LastUpdateCheckUtc { get; set; }
     public string SelectedAdBlocker { get; set; } = "AdBlock";
     // 0 = Auto. Any positive value is an absolute WebView2 ZoomFactor.
     public double MessengerZoom { get; set; } = 0.0;
@@ -77,7 +80,7 @@ public sealed class AppSettings
     public bool BrowserRecentHidden { get; set; }
 
     // Story Companion foundation. API keys are never stored here; they live in DPAPI-protected
-    // provider credential files under the user's WorkChat data directory.
+    // provider credential files under the user's Tapple data directory.
     public string StoryProvider { get; set; } = "Gemini";
     public string StoryModel { get; set; } = "gemini-3.8-flash";
     public string? StoryActiveProjectId { get; set; }
@@ -254,7 +257,7 @@ public sealed class AppSettings
             : Math.Clamp(settings.BrowserActiveTabIndex, 0, settings.BrowserTabUrls.Count - 1);
 
         // Crash Guard keeps the user's tab list but avoids auto-selecting the host that was
-        // active during an unclean exit. WorkChat itself still starts on Messenger, and Web
+        // active during an unclean exit. Tapple itself starts on Messenger then, and Web
         // tabs remain lazy until the user opens Web.
         if (!AppRuntime.IsSelfTest && CrashDiagnostics.PreviousRunUnclean &&
             !string.IsNullOrWhiteSpace(CrashDiagnostics.PreviousRunContext?.ActiveHost) &&

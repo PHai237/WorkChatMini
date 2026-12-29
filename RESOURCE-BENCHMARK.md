@@ -1,12 +1,12 @@
-# WorkChat Mini 2.60.11 — RAM/CPU experiment
+# Tapple 2.60.11 — RAM/CPU experiment
 
 This version intentionally keeps the 2.60.10 suspension/hibernation thresholds, notifications, Vencord, shared WebView2 profile and call protection unchanged. The goal is to measure first; do not lower idle thresholds based on Task Manager process count alone.
 
 ## How to record a comparable session
 
-1. Close all other WorkChat instances. Start WorkChat normally. Open the services/tabs you actually use, and wait until navigation has settled.
+1. Close all other Tapple instances. Start Tapple normally. Open the services/tabs you actually use, and wait until navigation has settled.
 2. In the Settings flyout choose **Playback > Resource Benchmark > Record RAM / CPU (up to 45 min)**. The recording is opt-in, ends after up to 45 minutes or when you select **Stop resource recording**, and writes 3 CSVs.
-3. For the **background** scenario: keep your usual Messenger/Discord/Zalo alerts enabled, enable background audio if you rely on it, then leave the Web tab(s) and WorkChat window idle as you normally would. Do not clear cookies, disable Vencord or log out. If you listen to YouTube or are in a call, do that in a separate run so the results are comparable.
+3. For the **background** scenario: keep your usual Messenger/Discord/Zalo alerts enabled, enable background audio if you rely on it, then leave the Web tab(s) and Tapple window idle as you normally would. Do not clear cookies, disable Vencord or log out. If you listen to YouTube or are in a call, do that in a separate run so the results are comparable.
 4. For an **active** baseline: record another session with your normal switching/browsing pattern. Use the same sites, number of tabs and audio/alert settings. Compare like with like; RAM may go up if pages simply load more content.
 5. Settings > Playback > **Open resource reports folder**, or visit `%LOCALAPPDATA%\WorkChatMini\Benchmarks\Resources`. Run **RESOURCE-REPORT.bat** in the source package for a plain-text summary of the latest recording; you can also inspect CSVs in Excel.
 

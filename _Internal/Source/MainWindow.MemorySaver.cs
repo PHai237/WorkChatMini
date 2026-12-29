@@ -36,6 +36,7 @@ public partial class MainWindow
             AnalyzeProcessCpu(snapshot);
             UpdateMemoryPressureState(snapshot, "sweep");
             UpdateUserAwayState();
+            RefreshRailBadges();
             ApplyKeepAliveMemoryTargets();
             await RunMemorySaverSweepAsync();
 
@@ -102,7 +103,7 @@ public partial class MainWindow
                 continue;
 
             // Voice calls are real-time activity even while the user switches to Messenger,
-            // Story, another window, or minimizes WorkChat. Never suspend Discord mid-call.
+            // Story, another window, or minimizes Tapple. Never suspend Discord mid-call.
             if (site == MiniSite.Discord && IsDiscordCallProtectionActive())
             {
                 KeepDiscordAwakeForCall("resource-sweep");
@@ -115,7 +116,7 @@ public partial class MainWindow
                 continue;
 
             // Normal-mode hot set: active service + the most recently used previous service stay
-            // warm while the WorkChat window is visible. Elevated/Critical modes bypass this guard.
+            // warm while the Tapple window is visible. Elevated/Critical modes bypass this guard.
             if (IsNormalModeHotSetProtected(site))
                 continue;
 
@@ -209,16 +210,15 @@ public partial class MainWindow
         if (await TryReleaseIdleYouTubeAsync(now))
             return;
 
-        bool activeVisible = IsForegroundSite(site);
-        bool awayCandidate = activeVisible && _userAwayMode;
-        if (activeVisible && !awayCandidate)
+        // A page on screen is never suspended. When nobody is at the PC it is released above instead,
+        // which returns far more RAM and still keeps the position in the video.
+        if (IsForegroundSite(site))
             return;
         if (_sleepingSites.Contains(site))
             return;
-        bool playingAudio = IsSitePlayingAudio(site);
-        if (awayCandidate ? playingAudio : (_settings.BackgroundAudioEnabled && playingAudio))
+        if (_settings.BackgroundAudioEnabled && IsSitePlayingAudio(site))
             return;
-        if (!awayCandidate && IsNormalModeHotSetProtected(site))
+        if (IsNormalModeHotSetProtected(site))
             return;
 
         TimeSpan idle = now - _lastSiteUsedAt[site];
@@ -230,30 +230,16 @@ public partial class MainWindow
         };
         if (!IsWindowPresented && threshold > TimeSpan.FromMinutes(6))
             threshold = TimeSpan.FromMinutes(6);
-        if (!awayCandidate && (idle < threshold || now < _nextSuspendAttemptAt[site]))
+        if (idle < threshold || now < _nextSuspendAttemptAt[site])
             return;
 
         WebView2 webView = GetWebView(site);
         CoreWebView2? core = webView.CoreWebView2;
-        if (core is null)
+        if (core is null || webView.IsVisible)
             return;
 
-        bool collapsedForAway = false;
         try
         {
-            // TrySuspendAsync is most reliable when the controller is not actively visible. During
-            // genuine system-away time we can temporarily collapse the still-selected YouTube
-            // surface; return input restores it before the user needs to interact with the page.
-            if (awayCandidate && webView.IsVisible)
-            {
-                webView.Visibility = Visibility.Collapsed;
-                collapsedForAway = true;
-            }
-            else if (webView.IsVisible)
-            {
-                return;
-            }
-
             var suspendSw = System.Diagnostics.Stopwatch.StartNew();
             MarkPerformanceAction("suspend-YouTube");
             bool suspended = core.IsSuspended || await core.TrySuspendAsync();
@@ -262,23 +248,17 @@ public partial class MainWindow
             {
                 _sleepingSites.Add(site);
                 _nextSuspendAttemptAt[site] = DateTimeOffset.MinValue;
-                _awaySuspendedYouTube = awayCandidate;
-                string reason = awayCandidate ? "user-away" : "idle";
-                AppLogger.Info("RESOURCE", $"YouTube smart-suspended | reason={reason} | idleMinutes={idle.TotalMinutes:0.0} | memoryMode={_memoryPressureLevel} | backgroundAudio={_settings.BackgroundAudioEnabled}");
-                RecordPerformanceEvent("SUSPEND", $"site=YouTube; reason={reason}; idleMin={idle.TotalMinutes:0.0}; mode={_memoryPressureLevel}");
+                AppLogger.Info("RESOURCE", $"YouTube smart-suspended | reason=idle | idleMinutes={idle.TotalMinutes:0.0} | memoryMode={_memoryPressureLevel} | backgroundAudio={_settings.BackgroundAudioEnabled}");
+                RecordPerformanceEvent("SUSPEND", $"site=YouTube; reason=idle; idleMin={idle.TotalMinutes:0.0}; mode={_memoryPressureLevel}");
                 UpdateToolbarState();
             }
             else
             {
-                if (collapsedForAway && activeVisible)
-                    webView.Visibility = Visibility.Visible;
                 _nextSuspendAttemptAt[site] = now.AddMinutes(2);
             }
         }
         catch (Exception ex)
         {
-            if (collapsedForAway && activeVisible)
-                webView.Visibility = Visibility.Visible;
             _nextSuspendAttemptAt[site] = now.AddMinutes(2);
             AppLogger.Warn("RESOURCE", $"YouTube smart-suspend failed | {ex.Message}");
         }
@@ -359,7 +339,7 @@ public partial class MainWindow
 
         if (total > 0)
         {
-            // WorkChat legitimately runs several Chromium surfaces. App-private memory by itself
+            // Tapple legitimately runs several Chromium surfaces. App-private memory by itself
             // should not trigger aggressive behavior while Windows still has comfortable headroom.
             _memoryPressureEnterBytes = Math.Clamp((long)(total * 0.22), 2560L * mib, 4096L * mib);
             _memoryPressureExitBytes = Math.Max(2048L * mib, (long)(_memoryPressureEnterBytes * 0.84));
@@ -526,30 +506,18 @@ public partial class MainWindow
         ResourceSnapshot? snapshot = _lastResourceSnapshot;
         if (snapshot is null || snapshot.AppPrivateBytes <= 0)
         {
-            HealthResourceText.Text = "Memory: measuring...";
+            HealthResourceText.Text = "Measuring memory…";
             HealthResourceText.Foreground = ResourceNormalBrush;
             return;
         }
 
-        MiniSite[] pinned = { MiniSite.Messenger, MiniSite.Facebook, MiniSite.YouTube, MiniSite.Discord, MiniSite.Zalo };
-        int active = IsWindowPresented ? 1 : 0;
-        int sleeping = _sleepingSites.Count(site => site != MiniSite.Web) + BrowserSleepingTabCount;
-        int hibernated = _hibernatedSites.Count + BrowserHibernatedTabCount;
-        int notLoaded = pinned.Count(site => !IsSiteInitialized(site)) + _browserTabs.Count(tab => !tab.Initialized && !tab.Hibernated);
-        string mode = _memoryPressureLevel.ToString().ToLowerInvariant();
         string systemFree = snapshot.SystemAvailableBytes > 0
-            ? $" · system free {snapshot.SystemAvailableGiB:0.0} GB"
+            ? $" · {snapshot.SystemAvailableGiB:0.0} GB free on this PC"
             : string.Empty;
-        string warm = _memoryPressureLevel == MemoryPressureLevel.Normal && IsWindowPresented && _normalModeWarmSite is not null
-            ? $" · warm {_normalModeWarmSite}"
-            : string.Empty;
-        int pinnedTabs = _browserTabs.Count(tab => tab.Pinned && !tab.Closing);
-
         string recording = _resourceBenchmark.IsActive ? " · recording" : string.Empty;
-        string privateText = snapshot.IsComplete
-            ? $"private {snapshot.AppPrivateMiB:0} MB"
-            : $"private at least {snapshot.AppPrivateMiB:0} MB ({snapshot.UnmeasuredProcessCount} processes not measured)";
-        HealthResourceText.Text = $"Memory: {privateText} · resident sum {snapshot.AppWorkingSetMiB:0} MB · {mode}{recording}{systemFree}{warm} · WV {snapshot.WebViewProcessCount} · web tabs {BrowserLoadedTabCount}/{_browserTabs.Count} · pinned {pinnedTabs} · active {active} · sleeping {sleeping} · hibernated {hibernated} · not loaded {notLoaded}";
+        // An incomplete sample is a lower bound, not the total. The log keeps the detailed figures.
+        string atLeast = snapshot.IsComplete ? string.Empty : "at least ";
+        HealthResourceText.Text = $"Tapple uses {atLeast}{snapshot.AppPrivateMiB / 1024.0:0.0} GB{systemFree}{recording}";
         HealthResourceText.Foreground = _memoryPressureLevel switch
         {
             MemoryPressureLevel.Critical => ResourceCriticalBrush,
@@ -595,7 +563,7 @@ public partial class MainWindow
             }
         };
 
-        // Hidden WorkChat should become progressively quieter, but never wait longer than the
+        // Hidden Tapple should become progressively quieter, but never wait longer than the
         // 30-minute backoff cap. A real user visit resets the cadence to step 0.
         if (!IsWindowPresented && interval < TimeSpan.FromMinutes(15))
             interval = TimeSpan.FromMinutes(15);

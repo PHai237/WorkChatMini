@@ -78,7 +78,12 @@ public partial class MainWindow
             if (!allow)
                 e.Handled = true;
             else
+            {
                 _pageAlertAt[site] = DateTimeOffset.UtcNow;
+                if (site == MiniSite.Zalo && !IsBeingRead(site))
+                    _zaloNewCount++;
+                RefreshRailBadges();
+            }
             AppLogger.Info("NOTIFY", $"Notification | site={site} | allowed={allow}");
         }
         catch (Exception ex)
@@ -144,7 +149,7 @@ public partial class MainWindow
         }
     }
 
-    // Initialize each chat lazily AFTER the primary Messenger UI becomes usable.
+    // Initialize each chat lazily AFTER the first app becomes usable.
     // WebView2 page notifications cannot arrive for a tab that was never created.
     private async Task EnsureChatAlertSitesReadyAsync()
     {

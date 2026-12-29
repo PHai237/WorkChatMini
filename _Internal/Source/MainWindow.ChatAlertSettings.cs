@@ -24,7 +24,7 @@ public partial class MainWindow
                 enabled => { _ = ApplyChatAlertChoiceAsync(selectedSite, enabled); }, iconKey: $"{site}PixelIcon");
         }
         SettingsRule();
-        SettingsHint("Alerts arrive while WorkChat is open or in the tray, not while it is stopped. " +
+        SettingsHint("Alerts arrive while Tapple is open or in the tray, not while it is stopped. " +
             "An app with alerts on stays loaded, which uses more RAM.");
     }
 }

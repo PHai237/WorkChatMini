@@ -161,7 +161,7 @@ public partial class MainWindow
     private Task EnsureSiteInitializedAsync(MiniSite site)
     {
         if (site == MiniSite.Story)
-            throw new NotSupportedException("AI Story was removed from WorkChat.");
+            throw new NotSupportedException("AI Story was removed from Tapple.");
         if (site == MiniSite.Web)
             return EnsureBrowserInitializedAsync();
         if (IsSiteInitialized(site))
@@ -460,9 +460,9 @@ public partial class MainWindow
         {
             case CoreWebView2ProcessFailedKind.BrowserProcessExited:
                 // Microsoft requires WebView recreation after the browser process exits.
-                // Restarting WorkChat is the safest way to recreate all controls that share
+                // Restarting Tapple is the safest way to recreate all controls that share
                 // the same environment while preserving the profile/session on disk.
-                MarkSiteError(site, "Browser process exited; restarting WorkChat");
+                MarkSiteError(site, "Browser process exited; restarting Tapple");
                 ScheduleFullAppRecovery();
                 break;
 

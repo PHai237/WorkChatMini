@@ -10,7 +10,7 @@ internal enum PageUriKind
 
 /// <summary>
 /// The shared rules for URIs supplied by web pages. Nothing classified here is ever handed to
-/// the Windows shell by WorkChat.
+/// the Windows shell by Tapple.
 /// </summary>
 internal static class PageUriPolicy
 {

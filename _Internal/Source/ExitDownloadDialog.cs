@@ -3,7 +3,7 @@ using WpfButton = System.Windows.Controls.Button;
 
 namespace WorkChatMini;
 
-// Asked before exiting during a download. Enter, Escape and closing all keep WorkChat running.
+// Asked before exiting during a download. Enter, Escape and closing all keep Tapple running.
 internal sealed class ExitDownloadDialog : ThemedDialog
 {
     private const int ListedFiles = 4;
@@ -22,10 +22,10 @@ internal sealed class ExitDownloadDialog : ThemedDialog
         }
         if (files.Count > ListedFiles)
             AddText($"and {files.Count - ListedFiles} more", bottom: 2);
-        AddText("To let it finish, keep WorkChat running. Closing the window only hides it.", bottom: 4).Margin =
+        AddText("To let it finish, keep Tapple running. Closing the window only hides it.", bottom: 4).Margin =
             new Thickness(0, 10, 0, 4);
 
-        KeepButton = AddAction("Keep WorkChat open");
+        KeepButton = AddAction("Keep Tapple open");
         KeepButton.IsCancel = true;
         KeepButton.IsDefault = true;
         KeepButton.Click += (_, _) => Close();

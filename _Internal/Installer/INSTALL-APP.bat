@@ -15,6 +15,6 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo Open WorkChat Mini from the Windows Start menu.
+echo Open Tapple from the Windows Start menu.
 pause
 exit /b 0

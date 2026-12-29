@@ -1,4 +1,4 @@
-# WorkChat Mini design and code agent guidance
+# Tapple design and code agent guidance
 
 This is a native WPF/.NET 8 Windows application, NOT a React SPA. Use `_Internal/Source/WorkChatTheme.xaml` and `WorkChatControls.xaml` for existing theme/control tokens and `MainWindow.SettingsFlyout.cs` for Settings navigation. Respect user preference: sophisticated dark dashboard surfaces with strong hierarchy and compact controls; avoid decorative filler and unnecessary duplication.
 

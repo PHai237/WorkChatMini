@@ -1,4 +1,4 @@
-# WorkChat Mini — Codebase map (2.61.0)
+# Tapple — Codebase map (2.62.0)
 
 Official working copy: `Workchat`. The complete repository and local owner evidence were consolidated here; see `CHAT_HANDOFF.md` for cleanup blockers.
 
@@ -31,6 +31,10 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | Task | Read first | Then if needed |
 |---|---|---|
 | Startup, shutdown, tray, keyboard, audio mute, restart | `MainWindow.xaml.cs`, `MainWindow.Shell.cs` | `App.xaml.cs` |
+| New-message counts on the rail | `MainWindow.Badges.cs`, `RailBadge.cs` (drawn by `AppIconButtonStyle`) | `UnreadTitleTracker.cs` |
+| YouTube sleep timer | `MainWindow.SleepTimer.cs` | `MainWindow.SystemAwake.cs` |
+| Name and icon | `Assets/tapple.ico`, `ShortcutRename.cs`; the EXE, data folder and packages keep the name WorkChatMini | `WorkChatMini.csproj` |
+| Updates window, daily check, release notes shown in it | `AppUpdateWindow.cs`, `MainWindow.Updates.cs`, `_Internal/WHATS-NEW.txt` | `AppUpdateFeed.cs` |
 | Global key (stop everything / open again) | `MainWindow.StopKey.cs`, `GlobalHotKey.cs` (keys, fallback), `ParkedHost.cs` (process that waits while stopped) | `App.xaml.cs`, `SelfTest/MainWindow.SelfTest.IdleRelease.cs` |
 | Releasing idle Facebook, YouTube and Web tabs; restoring them | `IdleReleasePolicy.cs` (times), `MainWindow.IdleRelease.cs` | `MainWindow.MemorySaver.cs`, `MainWindow.Browser.Resource.cs` |
 | Site init, switching, process failure, recovery | `MainWindow.WebViews.cs` | `MainWindow.Ui.cs` (`GetWebView`, site health) |
@@ -64,7 +68,7 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 
 ## Link routing
 - Every view (pinned app, Web tab, companion) asks `LinkRouter.Decide`. A new entry point must use it too.
-- Only what the user did is moved: popups the user asked for, and clicked links. Scripts, server redirects inside app views, history, reload and addresses WorkChat itself loads stay put. In a Web tab a server redirect that continues a followed link may still reach an app.
+- Only what the user did is moved: popups the user asked for, and clicked links. Scripts, server redirects inside app views, history, reload and addresses Tapple itself loads stay put. In a Web tab a server redirect that continues a followed link may still reach an app.
 - Sign-in, consent and payment addresses and sized popups stay with the page that opened them.
 - Hosts are compared label by label (never by substring). File servers of the apps are not app pages.
 - Nothing is handed to the Windows shell. Only `mailto:` and `tel:` keep WebView2's confirmation; other program schemes are stopped, with an HTTPS fallback used only when an `intent:` link declares one.

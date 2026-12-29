@@ -8,7 +8,7 @@ using WpfButton = System.Windows.Controls.Button;
 namespace WorkChatMini;
 
 // The Downloads page of Settings, reachable from every app, and pausing. The list lasts as long as
-// WorkChat runs: file names are never written to the settings file.
+// Tapple runs: file names are never written to the settings file.
 public partial class MainWindow
 {
     private enum DownloadOutcome { Running, Paused, Interrupted, Completed, Canceled, Failed, Stopped }
@@ -172,7 +172,7 @@ public partial class MainWindow
         if (_settingsFlyoutRows is null)
             return;
         if (_downloadHistory.Count == 0)
-            SettingsHint("Nothing has been downloaded since WorkChat started.");
+            SettingsHint("Nothing has been downloaded since Tapple started.");
         for (int i = _downloadHistory.Count - 1; i >= 0; i--)
             _settingsFlyoutRows.Children.Add(CreateDownloadRow(_downloadHistory[i]));
         SettingsRule();

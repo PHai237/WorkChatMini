@@ -125,7 +125,7 @@ public partial class MainWindow
         _lastResourceSnapshot = ResourceTelemetry.Capture(_webEnvironment);
         EnsureSettingsFlyout();
         ToggleSettingsFlyout();
-        foreach (string page in new[] { "root", "new-window", "chat-alerts", "playback", "resource", "window", "size", "zoom", "tools", "shortcuts", "vencord", "stop-key" })
+        foreach (string page in new[] { "root", "new-window", "chat-alerts", "playback", "resource", "window", "size", "zoom", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer" })
         {
             ShowSettingsPage(page);
             await CaptureAsync($"settings-{page}-960", this, _settingsFlyoutFrame!);
@@ -162,6 +162,14 @@ public partial class MainWindow
         await PressTabForCaptureAsync(this);
         NoteKeyboardFocus("focus-rail-keyboard-960");
         await CaptureAsync("focus-rail-keyboard-960", this);
+        RailBadge.SetText(MessengerButton, "3");
+        RailBadge.SetText(DiscordButton, "99+");
+        _settings.KnownUpdateVersion = "9.9.9";
+        UpdateUpdateDot();
+        await CaptureAsync("rail-badges-960", this);
+        _settings.KnownUpdateVersion = null;
+        UpdateUpdateDot();
+        RefreshRailBadges();
         SessionHealthButton_Click(this, new RoutedEventArgs());
         await CaptureAsync("panel-health-960", this);
         CloseSessionHealthButton_Click(this, new RoutedEventArgs());
@@ -172,7 +180,11 @@ public partial class MainWindow
         clear.Close();
         AppUpdateWindow update = CreateUpdateWindow(() => { }, () => null);
         update.Show();
-        await CaptureAsync("dialog-updates", update);
+        foreach (UpdateStage stage in new[] { UpdateStage.Current, UpdateStage.Available, UpdateStage.Working, UpdateStage.Ready, UpdateStage.Failed })
+        {
+            update.ShowForCapture(stage);
+            await CaptureAsync($"dialog-updates-{stage.ToString().ToLowerInvariant()}", update);
+        }
         update.Close();
 
         var companion = new WorkChatCompanionWindow("Discord", new Uri(_selfTestServer!.Url("companion")),

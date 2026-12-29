@@ -45,7 +45,7 @@ public partial class MainWindow
         var clock = Stopwatch.StartNew();
         var results = new List<SelfTestResult>();
         var metrics = new List<string>();
-        Title = $"WorkChat Mini Self Test ({mode})";
+        Title = $"Tapple Self Test ({mode})";
         AppLogger.Info("SELFTEST", $"Starting | mode={mode} | startupMs={startupMs}");
         CrashDiagnostics.UpdateContext("SelfTest", string.Empty, $"selftest-{mode}-start");
         if (mode == "lifecycle")
@@ -199,7 +199,7 @@ public partial class MainWindow
         int skipped = Count(SelfTestStatus.Skip), blocked = Count(SelfTestStatus.Blocked);
 
         var report = new StringBuilder();
-        report.AppendLine($"WorkChat Mini {AppRuntime.BuildText} Self Test");
+        report.AppendLine($"Tapple {AppRuntime.BuildText} Self Test");
         report.AppendLine($"Mode: {mode}");
         report.AppendLine($"Time: {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}");
         report.AppendLine(AppRuntime.SelfTestShuffleSeed is int seed ? $"Order: shuffled, seed {seed}" : "Order: registered");

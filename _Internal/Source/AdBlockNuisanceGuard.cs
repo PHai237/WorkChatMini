@@ -1,7 +1,7 @@
 namespace WorkChatMini;
 
 /// <summary>
-/// Keeps ad-blocker install/update/premium pages from taking over WorkChat's browser surface.
+/// Keeps ad-blocker install/update/premium pages from taking over Tapple's browser surface.
 /// This intentionally targets only top-level vendor pages; extension network/filter-list traffic
 /// is unaffected because it does not navigate a WebView document.
 /// </summary>
@@ -34,7 +34,7 @@ internal static class AdBlockNuisanceGuard
         string host = NormalizeHost(uri.Host);
         string target = (uri.AbsolutePath + uri.Query + uri.Fragment).ToLowerInvariant();
 
-        // AdBlock is the blocker WorkChat historically selected by default. Its install/update
+        // AdBlock is the blocker Tapple historically selected by default. Its install/update
         // experience is hosted on getadblock.com. Help Center pages are ordinary documentation
         // and are intentionally left alone.
         if (IsHostOrSubdomain(host, "getadblock.com") && !IsHostOrSubdomain(host, "helpcenter.getadblock.com"))

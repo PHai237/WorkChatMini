@@ -8,7 +8,7 @@ using System.Windows.Threading;
 namespace WorkChatMini;
 
 // Downloads of every view: app views, Web tabs and companion windows. WebView2 keeps its own
-// download UI and save behaviour. WorkChat watches each operation, so that the view running it is
+// download UI and save behaviour. Tapple watches each operation, so that the view running it is
 // neither suspended nor released, and shows one status line that also covers hidden views.
 public partial class MainWindow
 {
@@ -31,7 +31,7 @@ public partial class MainWindow
     private static readonly TimeSpan DownloadProblemDuration = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan DownloadReleaseLimit = TimeSpan.FromHours(2);
 
-    // Entries stay only while WorkChat still listens to the operation.
+    // Entries stay only while Tapple still listens to the operation.
     private readonly List<DownloadEntry> _downloads = new();
     private DispatcherTimer? _downloadResultTimer;
     private long _lastDownloadProgressPaint;

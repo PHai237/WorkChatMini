@@ -10,7 +10,7 @@ public partial class MainWindow
     private bool _vencordBusy;
     private string _vencordStatus = "Not installed";
 
-    // All WorkChat WebViews currently share one WebView2 profile. The official
+    // All Tapple WebViews currently share one WebView2 profile. The official
     // Vencord extension injects only on discord.com (validated at import), so
     // no separate Discord tab, browser process or replacement login is needed.
     private CoreWebView2Profile? VencordProfile =>
@@ -75,13 +75,13 @@ public partial class MainWindow
         {
             WpfMessageBox.Show(this,
                 "End your Discord call before enabling, disabling or updating Vencord.",
-                "WorkChat · Protect Discord call", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Tapple · Protect Discord call", MessageBoxButton.OK, MessageBoxImage.Information);
             return false;
         }
         if (VencordProfile is null)
         {
             WpfMessageBox.Show(this, "WebView2 is starting. Try again when Messenger has loaded.",
-                "WorkChat · Vencord", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Tapple · Vencord", MessageBoxButton.OK, MessageBoxImage.Information);
             return false;
         }
         return true;
@@ -117,7 +117,7 @@ public partial class MainWindow
         {
             _vencordStatus = "Could not change Vencord";
             AppLogger.Error("VENCORD", "Toggle failed", ex);
-            WpfMessageBox.Show(this, ex.Message, "WorkChat · Vencord", MessageBoxButton.OK, MessageBoxImage.Warning);
+            WpfMessageBox.Show(this, ex.Message, "Tapple · Vencord", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -139,7 +139,7 @@ public partial class MainWindow
             AppLogger.Warn("VENCORD", $"Could not open official download page: {ex.Message}");
             WpfMessageBox.Show(this,
                 "Open https://github.com/Vendicated/Vencord/releases/tag/devbuild in your browser.",
-                "WorkChat · Vencord", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Tapple · Vencord", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 
@@ -159,7 +159,7 @@ public partial class MainWindow
                 "Only install extension-chrome.zip downloaded from the official Vendicated/Vencord " +
                 "GitHub release. A browser extension can access your Discord session. " +
                 "Continue with this local ZIP?",
-                "WorkChat · Verify Vencord source", MessageBoxButton.YesNo,
+                "Tapple · Verify Vencord source", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             localZip = dialog.FileName;
         }
@@ -199,7 +199,7 @@ public partial class MainWindow
         {
             _vencordStatus = "Installation failed — existing Discord remains available";
             AppLogger.Error("VENCORD", "Install failed", ex);
-            WpfMessageBox.Show(this, ex.Message, "WorkChat · Vencord", MessageBoxButton.OK, MessageBoxImage.Warning);
+            WpfMessageBox.Show(this, ex.Message, "Tapple · Vencord", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {

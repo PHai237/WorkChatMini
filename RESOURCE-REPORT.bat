@@ -2,7 +2,7 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 echo =============================================
-echo         WorkChat Resource Benchmark
+echo         Tapple Resource Benchmark
 echo =============================================
 echo.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0_Internal\Tools\Analyze-ResourceBenchmark.ps1"

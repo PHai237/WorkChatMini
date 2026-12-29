@@ -30,7 +30,13 @@ public partial class MainWindow
         new("core.call-protection", true, VerifyCallProtectionSelfTest),
         new("core.chat-alert-choices", true, VerifyChatAlertChoicesSelfTest),
         new("core.unread-alerts", true, VerifyUnreadAlertsSelfTest),
-        new("core.stop-key", true, VerifyStopKeySelfTest)
+        new("core.stop-key", true, VerifyStopKeySelfTest),
+        new("core.new-message-badges", true, VerifyRailBadgesSelfTest),
+        new("core.startup-app", true, VerifyStartupAppSelfTest),
+        new("core.app-menu-items", true, VerifyAppMenuSelfTest),
+        new("core.update-window", true, VerifyUpdateWindowSelfTest),
+        new("core.sleep-timer", true, VerifySleepTimerSelfTest),
+        new("core.shortcut-rename", true, VerifyShortcutRenameSelfTest)
     };
 
     private Task VerifyEnvironmentSelfTest()

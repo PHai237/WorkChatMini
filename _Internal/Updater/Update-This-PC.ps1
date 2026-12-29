@@ -67,7 +67,7 @@ Write-Host ('Source folder: ' + $root)
 Write-Host '[1/4] Building Windows app and real binary update ZIP...' -ForegroundColor Cyan
 $command = 'call "' + $buildScript + '" --nopause'
 & $env:ComSpec /d /c $command
-Assert ($LASTEXITCODE -eq 0) 'Build/package failed. Old WorkChat was not modified.'
+Assert ($LASTEXITCODE -eq 0) 'Build/package failed. Old Tapple was not modified.'
 Assert (Test-Path -LiteralPath $builtExe -PathType Leaf) 'Built executable missing.'
 Assert (Test-Path -LiteralPath $package -PathType Leaf) 'Binary update ZIP missing.'
 
@@ -95,12 +95,12 @@ $productVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($builtExe).Produ
 Assert (($productVersion -eq $version) -or ($productVersion.StartsWith($version + '-')) -or
     ($productVersion.StartsWith($version + '+'))) "Built EXE version mismatch: $productVersion"
 
-Write-Host '[3/4] Locating your existing WorkChat Mini...' -ForegroundColor Cyan
+Write-Host '[3/4] Locating your existing Tapple...' -ForegroundColor Cyan
 $runningPaths = @(Get-RunningAppPaths)
 if ($TargetExe) {
     $target = [IO.Path]::GetFullPath($TargetExe)
 } elseif ($runningPaths.Count -gt 1) {
-    throw 'More than one WorkChat installation is running. Close extras and retry.'
+    throw 'More than one Tapple installation is running. Close extras and retry.'
 } elseif ($runningPaths.Count -eq 1) {
     $target = [IO.Path]::GetFullPath($runningPaths[0])
 } else {
@@ -114,7 +114,7 @@ if ($TargetExe) {
 }
 
 if (-not $target) {
-    Write-Host 'No existing WorkChat executable was found. Installing a fresh app in LocalAppData.'
+    Write-Host 'No existing Tapple executable was found. Installing a fresh app in LocalAppData.'
     $installScript = Join-Path $root '_Internal\Updater\Install-WorkChatApp.ps1'
     & $installScript -SourceRoot $root
     $target = Join-Path $env:LOCALAPPDATA 'Programs\WorkChatMini\WorkChatMini.exe'
@@ -129,14 +129,14 @@ $target = [IO.Path]::GetFullPath($target)
 Write-Host "Existing app: $target"
 Write-Host "Upgrade to:  $version"
 
-# If WorkChat is live, do not terminate it. A tray call, download or Story commit
+# If Tapple is live, do not terminate it. A tray call, download or Story commit
 # must be allowed to finish before the user explicitly exits the application.
 if (Test-AppRunning $target) {
     Write-Host ''
-    Write-Host 'WorkChat is still running. Finish Story saves / Discord calls first.' -ForegroundColor Yellow
-    Write-Host 'Right-click WorkChat in the system tray and choose Exit (X only hides it).'
+    Write-Host 'Tapple is still running. Finish Story saves / Discord calls first.' -ForegroundColor Yellow
+    Write-Host 'Right-click Tapple in the system tray and choose Exit (X only hides it).'
     [void](Read-Host 'After the app has exited, press Enter to install')
-    Assert (-not (Test-AppRunning $target)) 'WorkChat is still running. Upgrade cancelled; app unchanged.'
+    Assert (-not (Test-AppRunning $target)) 'Tapple is still running. Upgrade cancelled; app unchanged.'
 }
 
 Write-Host '[4/4] Applying verified update and restarting the app...' -ForegroundColor Cyan
@@ -158,19 +158,19 @@ $argumentList = @(
     '-ExpectedSha256', $builtHash
 )
 # Process.WaitForExit observes only the helper process; Start-Process -Wait can
-# wait for descendants as well, including the relaunched WorkChat, and hang.
+# wait for descendants as well, including the relaunched Tapple, and hang.
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = (Join-Path $PSHOME 'powershell.exe')
 $psi.UseShellExecute = $false
 $psi.CreateNoWindow = $true
 $psi.Arguments = ($argumentList -join ' ')
 $process = [System.Diagnostics.Process]::Start($psi)
-Assert ($null -ne $process) 'Could not start WorkChat update helper.'
+Assert ($null -ne $process) 'Could not start Tapple update helper.'
 try {
     Assert ($process.WaitForExit(180000)) ('Update helper timed out. See ' + (Join-Path $updateHome 'Logs'))
     $updateExitCode = $process.ExitCode
 } finally { $process.Dispose() }
 Assert ($updateExitCode -eq 0) ('Update helper failed (exit ' + $updateExitCode + '). See ' + (Join-Path $updateHome 'Logs'))
 Assert ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ieq $builtHash) 'Updated file hash verification failed.'
-Write-Host "SUCCESS: $version installed and WorkChat restarted." -ForegroundColor Green
+Write-Host "SUCCESS: $version installed and Tapple restarted." -ForegroundColor Green
 Write-Host 'Your Story, settings, WebView2 data and saved logins were not deleted.'

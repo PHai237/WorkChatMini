@@ -1,4 +1,4 @@
-# Agent toolkit — WorkChat Mini
+# Agent toolkit — Tapple
 
 Kiểm tra ngày 2026-12-05 qua GitHub API và đọc trực tiếp hook/manifest/README/skill chính. **Không cài, không chạy script nào của các repo dưới đây.** Đây không phải security review toàn bộ mã nguồn của chúng.
 

@@ -6,7 +6,7 @@ namespace WorkChatMini;
 internal static class AppRuntime
 {
     internal static bool IsSelfTest { get; private set; }
-    // The small process that waits for the global key while WorkChat is stopped (ParkedHost).
+    // The small process that waits for the global key while Tapple is stopped (ParkedHost).
     internal static bool IsParked { get; private set; }
     internal static string ParkedKeyId { get; private set; } = string.Empty;
     // quick | full | benchmark | capture. "stress" is the name older installed runners use for the full run.

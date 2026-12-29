@@ -1,7 +1,7 @@
 #ifndef AppVersion
   #error AppVersion must be supplied with /DAppVersion=x.y.z
 #endif
-#define AppName "WorkChat Mini"
+#define AppName "Tapple"
 #define AppExe "WorkChatMini.exe"
 
 [Setup]
@@ -21,7 +21,7 @@ SolidCompression=yes
 UninstallDisplayIcon={app}\{#AppExe}
 OutputDir=..\Releases
 OutputBaseFilename=WorkChat-Setup
-SetupIconFile=..\Source\Assets\workchat.ico
+SetupIconFile=..\Source\Assets\tapple.ico
 CloseApplications=no
 RestartApplications=no
 DisableWelcomePage=no
@@ -41,11 +41,16 @@ Source: "..\Updater\TEST-APP.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "RESTORE-PREVIOUS.bat"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\WorkChat Mini"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
-Name: "{userdesktop}\WorkChat Mini"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userprograms}\Tapple"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
+Name: "{userdesktop}\Tapple"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
+
+; The app was called WorkChat Mini before 2.62.0.
+[InstallDelete]
+Type: files; Name: "{userprograms}\WorkChat Mini.lnk"
+Type: files; Name: "{userdesktop}\WorkChat Mini.lnk"
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "Launch WorkChat Mini"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "Launch Tapple"; Flags: nowait postinstall skipifsilent
 
 [Code]
 // Never touch %LOCALAPPDATA%\WorkChatMini: it contains Story, credentials, and WebView2 data.
@@ -53,5 +58,5 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   if CheckForMutexes('Local\WorkChatMini.Singleton,Local\WorkChatMini.Parked') then
-    Result := 'Close WorkChat Mini completely from its tray menu before updating.';
+    Result := 'Close Tapple completely from its tray menu before updating.';
 end;

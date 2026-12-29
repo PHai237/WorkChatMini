@@ -137,7 +137,7 @@ internal static class VencordWebPackage
             {
                 // Never mutate an installed folder: WebView2 removes modified extensions.
                 if (GetCachedPackage(sha256) is null)
-                    throw new InvalidDataException("The cached Vencord package is damaged. Remove it while WorkChat is closed.");
+                    throw new InvalidDataException("The cached Vencord package is damaged. Remove it while Tapple is closed.");
                 return (finalPath, sha256);
             }
             Directory.Move(unpackedRoot, finalPath);

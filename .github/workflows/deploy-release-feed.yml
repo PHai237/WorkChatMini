@@ -1,9 +1,9 @@
-name: WorkChat Mini - Deploy verified release feed
+name: Tapple - Deploy verified release feed
 
 on:
   workflow_run:
     workflows:
-      - WorkChat Mini - Build and Publish Windows App
+      - Tapple - Build and Publish Windows App
     types:
       - completed
   workflow_dispatch:

@@ -2,7 +2,7 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 echo =============================================
-echo         WorkChat - GitHub Publish
+echo         Tapple - GitHub Publish
  echo =============================================
 echo Validates C# WPF compile on GitHub BEFORE publishing to main.
 echo One confirmation runs preflight, then builds the release if it passes.
@@ -29,7 +29,7 @@ if errorlevel 1 (
     echo.
     echo [PUBLISH INCOMPLETE] See error above. Source may already be on GitHub.
     echo Verify _Internal/VERSION.txt on main before attempting another push.
-    echo Installed WorkChat remains untouched.
+    echo Installed Tapple remains untouched.
     pause
     exit /b 1
 )
