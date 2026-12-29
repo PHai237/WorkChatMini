@@ -17,6 +17,8 @@ public partial class MainWindow
     {
         if (site == MiniSite.Web)
             return BrowserLoadedTabCount == 0 ? "Off" : _browserTabs.Any(tab => tab.Initialized && !tab.Sleeping) ? "On" : "Asleep";
+        if (_restingChats.ContainsKey(site))
+            return "Resting";
         return !IsSiteInitialized(site) || _hibernatedSites.Contains(site) ? "Off" : _sleepingSites.Contains(site) ? "Asleep" : "On";
     }
 

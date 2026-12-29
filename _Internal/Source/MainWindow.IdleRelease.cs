@@ -5,7 +5,7 @@ using Microsoft.Web.WebView2.Wpf;
 
 namespace WorkChatMini;
 
-// Releasing a pinned app's view completely (Facebook, YouTube) and bringing back whatever was
+// Releasing a pinned app's view completely (Facebook, YouTube, idle chats) and bringing back whatever was
 // released while the window was hidden or minimised. When: IdleReleasePolicy.
 public partial class MainWindow
 {
@@ -46,7 +46,7 @@ public partial class MainWindow
     private async Task<bool> TryReleaseIdleYouTubeAsync(DateTimeOffset now)
     {
         const MiniSite site = MiniSite.YouTube;
-        if (IsForegroundSite(site) && !_userAwayMode)
+        if ((IsForegroundSite(site) && !_userAwayMode) || !HasOtherLiveView(site))
             return false;
         TimeSpan threshold = IdleReleasePolicy.YouTube(ReleasePressure, windowHidden: !IsWindowPresented, _userAwayMode);
         DateTimeOffset lastUsed = _lastSiteUsedAt[site] > _youtubeBusyAt ? _lastSiteUsedAt[site] : _youtubeBusyAt;
@@ -140,7 +140,7 @@ public partial class MainWindow
 
     private void HibernatePinnedSite(MiniSite site, string restoreUrl, string reason)
     {
-        if (site is not (MiniSite.Facebook or MiniSite.YouTube) ||
+        if (site is MiniSite.Web or MiniSite.Story ||
             !IsSiteInitialized(site) || _hibernatedSites.Contains(site) || HasActiveDownload(site))
             return;
 
@@ -150,11 +150,14 @@ public partial class MainWindow
             _hibernateRestoreUrl[site] = restoreUrl;
 
             WebView2 replacement = CreateReplacementWebView();
-            if (site == MiniSite.Facebook)
+            switch (site)
             {
-                oldWebView.NavigationCompleted -= FacebookWebView_NavigationCompleted;
+                case MiniSite.Facebook: oldWebView.NavigationCompleted -= FacebookWebView_NavigationCompleted; break;
+                case MiniSite.Messenger: oldWebView.NavigationCompleted -= MessengerWebView_NavigationCompleted; break;
+                case MiniSite.Discord: oldWebView.NavigationCompleted -= DiscordWebView_NavigationCompleted; break;
+                case MiniSite.Zalo: oldWebView.NavigationCompleted -= ZaloWebView_NavigationCompleted; break;
             }
-            else
+            if (site == MiniSite.YouTube)
             {
                 oldWebView.NavigationCompleted -= YouTubeWebView_NavigationCompleted;
                 if (oldWebView.CoreWebView2 is { } youtube)
@@ -186,16 +189,17 @@ public partial class MainWindow
             else
                 WebViewHostGrid.Children.Insert(overlayIndex, replacement);
 
-            if (site == MiniSite.Facebook)
+            switch (site)
             {
-                FacebookWebView = replacement;
-                _facebookInitialized = false;
-            }
-            else
-            {
-                YouTubeWebView = replacement;
-                _youtubeInitialized = false;
-                ResetYouTubePlaybackStateForNavigation();
+                case MiniSite.Facebook: FacebookWebView = replacement; _facebookInitialized = false; break;
+                case MiniSite.Messenger: MessengerWebView = replacement; _messengerInitialized = false; break;
+                case MiniSite.Discord: DiscordWebView = replacement; _discordInitialized = false; break;
+                case MiniSite.Zalo: ZaloWebView = replacement; _zaloInitialized = false; break;
+                default:
+                    YouTubeWebView = replacement;
+                    _youtubeInitialized = false;
+                    ResetYouTubePlaybackStateForNavigation();
+                    break;
             }
             _sleepingSites.Remove(site);
             _hibernatedSites.Add(site);

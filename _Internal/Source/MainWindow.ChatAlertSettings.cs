@@ -24,7 +24,8 @@ public partial class MainWindow
                 enabled => { _ = ApplyChatAlertChoiceAsync(selectedSite, enabled); }, iconKey: $"{site}PixelIcon");
         }
         SettingsRule();
-        SettingsHint("Alerts arrive while Tapple is open or in the tray, not while it is stopped. " +
-            "An app with alerts on stays loaded, which uses more RAM.");
+        SettingsSwitch("Rest idle chat apps", _settings.ChatRestEnabled, SetChatRest, "Closes after 5 minutes, checks every 10");
+        SettingsHint("Resting saves RAM, but a message can be announced 10 minutes late and a call to a resting app does not ring. " +
+            "Alerts arrive while Tapple is open or in the tray, not while it is stopped.");
     }
 }

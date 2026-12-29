@@ -38,15 +38,20 @@ public partial class MainWindow
         "Ghostery"
     };
 
+    // All views share one profile, so any live one can manage the extensions.
+    private CoreWebView2? LiveCore => AlertSites.Append(MiniSite.Facebook).Append(MiniSite.YouTube)
+        .Where(IsSiteInitialized).Select(site => GetWebView(site).CoreWebView2).FirstOrDefault(core => core is not null)
+        ?? _browserTabs.Select(tab => tab.WebView.CoreWebView2).FirstOrDefault(core => core is not null);
+
     private async Task<ExtensionLoadReport> LoadUnpackedExtensionsAsync()
     {
         var loaded = new List<string>();
         var alreadyPresent = new List<string>();
         var failed = new List<string>();
 
-        if (MessengerWebView.CoreWebView2 is null)
+        if (LiveCore is null)
         {
-            AppLogger.Warn("EXT", "Load requested before Messenger CoreWebView2 was ready");
+            AppLogger.Warn("EXT", "Load requested before any CoreWebView2 was ready");
             failed.Add("WebView2 profile is not ready");
             return new ExtensionLoadReport(loaded, alreadyPresent, failed);
         }
@@ -59,7 +64,7 @@ public partial class MainWindow
         IReadOnlyList<CoreWebView2BrowserExtension> before;
         try
         {
-            before = await MessengerWebView.CoreWebView2.Profile.GetBrowserExtensionsAsync();
+            before = await LiveCore.Profile.GetBrowserExtensionsAsync();
             AppLogger.Info("EXT", $"Profile contained {before.Count} extension(s) before loading");
         }
         catch (Exception ex)
@@ -101,7 +106,7 @@ public partial class MainWindow
             try
             {
                 AppLogger.Info("EXT", $"Adding unpacked ad blocker | folder={folderName}");
-                CoreWebView2BrowserExtension extension = await MessengerWebView.CoreWebView2.Profile.AddBrowserExtensionAsync(folder);
+                CoreWebView2BrowserExtension extension = await LiveCore.Profile.AddBrowserExtensionAsync(folder);
                 loaded.Add($"{extension.Name} [{extension.Id}]");
                 existingByCanonical[canonicalFolder] = extension;
                 AppLogger.Info("EXT", $"Extension present after add | name={extension.Name} | id={extension.Id} | enabled={extension.IsEnabled}");
@@ -111,7 +116,7 @@ public partial class MainWindow
                 try
                 {
                     IReadOnlyList<CoreWebView2BrowserExtension> current =
-                        await MessengerWebView.CoreWebView2.Profile.GetBrowserExtensionsAsync();
+                        await LiveCore.Profile.GetBrowserExtensionsAsync();
                     CoreWebView2BrowserExtension? existing = current.FirstOrDefault(x =>
                         string.Equals(CanonicalBlockerName(x.Name), canonicalFolder, StringComparison.OrdinalIgnoreCase));
 
@@ -137,13 +142,13 @@ public partial class MainWindow
 
     private async Task<IReadOnlyList<CoreWebView2BrowserExtension>> GetBrowserExtensionsAsync()
     {
-        if (MessengerWebView.CoreWebView2 is null)
+        if (LiveCore is null)
             return Array.Empty<CoreWebView2BrowserExtension>();
 
         try
         {
             IReadOnlyList<CoreWebView2BrowserExtension> extensions =
-                await MessengerWebView.CoreWebView2.Profile.GetBrowserExtensionsAsync();
+                await LiveCore.Profile.GetBrowserExtensionsAsync();
             AppLogger.Info("EXT", $"Profile extension status | total={extensions.Count} | states={string.Join(", ", extensions.Select(x => $"{x.Name}:{x.IsEnabled}"))}");
             return extensions;
         }
@@ -415,7 +420,7 @@ public partial class MainWindow
 
     private async Task InitializeAdBlockFromCachedProfileAsync()
     {
-        if (MessengerWebView.CoreWebView2 is null)
+        if (LiveCore is null)
             return;
 
         var sw = Stopwatch.StartNew();

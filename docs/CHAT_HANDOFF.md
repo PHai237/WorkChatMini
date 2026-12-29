@@ -1,6 +1,15 @@
 # CHAT HANDOFF — Tapple (trước 2.62.0: WorkChat Mini)
 
-Cập nhật: 2026-12-29, WCM-022, version 2.65.1. 2.65.0 đã phát hành. Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+Cập nhật: 2026-12-29, WCM-023, version 2.66.0. 2.65.1 đã phát hành. Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+
+## WCM-023 — Tapple 2.66.0 (app chat nghỉ luân phiên)
+- **Quyết định của Owner:** cả Messenger, Discord, Zalo đóng hẳn sau 5 phút không dùng, 10 phút dựng dậy một lần để kiểm tin rồi đóng tiếp; chấp nhận báo tin trễ. Đây là thay đổi có chủ ý của luật "chat bật alert luôn thức"; **chưa có benchmark so sánh**, ước tính trước khi làm là khoảng 350 MiB mỗi app.
+- `ChatRest.cs` (thời gian, so sánh số tin), `MainWindow.ChatRest.cs` (đóng, kiểm, báo). Mỗi lúc chỉ kiểm một app. Trang mở ở danh sách, không mở hội thoại. Tắt: Settings → Chat alerts → Rest idle chat apps.
+- **Không đóng khi:** đang trên màn hình, Discord call, âm thanh, download, có cửa sổ companion, có tin gõ dở, hoặc là view sống cuối cùng (đóng view cuối làm tiến trình trình duyệt thoát, view mới có thể lỗi).
+- **Zalo** không ghi số lên tiêu đề: đọc chữ số trên nền đỏ. Chỉ cho nghỉ khi `ZaloUnreadReadable` đã được chứng minh bằng một thông báo thật (log `Zalo unread marks | readable=`); **chưa thử trên Zalo thật**.
+- Giới hạn: cuộc gọi tới app đang nghỉ không đổ chuông; Discord chỉ đếm số trên tiêu đề (DM và ping), không đếm tin thường của server.
+- Đọc log: `Chat check | site=… | arrived=…`, `… hibernated | reason=chat-rest`, `Memory checkpoint | reason=site-hibernated-…`.
+- Case mới: `resource.chat-rest-policy`, `resource.chat-rest`.
 
 ## WCM-022 — Tapple 2.65.1 (YouTube nhả RAM sớm)
 - **Bằng chứng (log 29/12):** Messenger + Discord + Zalo đứng ở khoảng 1.440 MiB suốt 25 phút; sau khi mở YouTube lên 1.950 rồi 2.110–2.220 MiB (có thể gồm cả phần Discord/Messenger được dùng cùng lúc).

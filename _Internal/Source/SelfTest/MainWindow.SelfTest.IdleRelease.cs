@@ -17,6 +17,11 @@ public partial class MainWindow
         _youtubeBusyAt = _windowLeftAt = DateTimeOffset.MinValue;
         _youtubePageAt = DateTimeOffset.MaxValue;
         _hibernateRestoreUrl.Clear();
+        _restingChats.Clear();
+        _restNew.Clear();
+        _chatPageAt.Clear();
+        _settings.ChatRestEnabled = true;
+        _settings.ZaloUnreadReadable = false;
         _settings.StopKey = GlobalHotKey.DefaultId;
         _userAwayMode = false;
         _returnWatch?.Stop();
@@ -124,6 +129,115 @@ public partial class MainWindow
         Require(!await IsOldPageAsync() && youtube.Source == page && ReferenceEquals(youtube, YouTubeWebView.CoreWebView2),
             "The old page was not renewed in its place.");
         Require(!await TryRenewYouTubeAsync(DateTimeOffset.UtcNow), "A fresh page was renewed again.");
+    }
+
+    private static readonly DateTimeOffset LongAgo = DateTimeOffset.UnixEpoch;
+
+    private Task VerifyChatRestPolicySelfTest()
+    {
+        DateTimeOffset start = DateTimeOffset.UnixEpoch.AddDays(1);
+        DateTimeOffset At(double seconds) => start.AddSeconds(seconds);
+        Require(ChatRest.CloseAfter == TimeSpan.FromMinutes(5) && ChatRest.CheckEvery == TimeSpan.FromMinutes(10), "The agreed times changed.");
+
+        var rest = new ChatRest(3, start);
+        Require(!rest.IsDue(At(599)) && rest.IsDue(At(600)), "A resting app is not looked at every ten minutes.");
+        Require(rest.Arrived(3) == 0 && rest.Arrived(5) == 2 && rest.Arrived(1) == 0 && rest.Arrived(2) == 1,
+            "New messages are not told from old ones, or not after some were read elsewhere.");
+
+        var slow = new ChatRest.Reading(start);
+        Require(slow.Take(0, At(30)) is null && slow.Take(4, At(45)) is null && slow.Take(5, At(47)) is null &&
+            slow.Take(5, At(50)) is null && slow.Take(0, At(52)) is null && slow.Take(5, At(56)) == 5, "A late, climbing or blinking count is misread.");
+        var none = new ChatRest.Reading(start);
+        Require(none.Take(0, At(49)) is null && none.Take(0, At(50)) == 0, "A page without unread messages is not recognised.");
+        return Task.CompletedTask;
+    }
+
+    // Real views: an idle chat closes, a look finds the new messages, says so once and closes it again.
+    private async Task VerifyChatRestSelfTest()
+    {
+        const MiniSite site = MiniSite.Discord;
+        bool messenger = _settings.MessengerNotificationsEnabled, discord = _settings.DiscordNotificationsEnabled, zalo = _settings.ZaloNotificationsEnabled;
+        int unread = 2;
+        var shown = new List<string>();
+        try
+        {
+            _settings.MessengerNotificationsEnabled = _settings.DiscordNotificationsEnabled = _settings.ZaloNotificationsEnabled = true;
+            _selfTestCoreSetup = core =>
+            {
+                ServeLinkFixtures(core);
+                core.NavigationCompleted += async (_, _) =>
+                {
+                    if (core.Source.StartsWith("https://discord.com", StringComparison.Ordinal))
+                        await core.ExecuteScriptAsync($"document.title='({unread}) Discord'");
+                };
+            };
+            _showTrayMessage = (title, text) => shown.Add($"{title}: {text}");
+            await SwitchToSiteAsync(site);
+            await WaitUntilAsync(() => DiscordWebView.CoreWebView2?.DocumentTitle == "(2) Discord", "the Discord fixture");
+            CoreWebView2 page = DiscordWebView.CoreWebView2;
+            async Task SweepAsync()
+            {
+                AgeSites(MiniSite.Messenger, site, MiniSite.Zalo);
+                foreach (MiniSite chat in AlertSites)
+                    _chatPageAt[chat] = LongAgo;
+                await RestIdleChatsAsync(DateTimeOffset.UtcNow);
+            }
+
+            await SweepAsync();
+            Require(IsSiteInitialized(site), "The app on screen, or the last living view, was closed.");
+            await SwitchToSiteAsync(MiniSite.Zalo);
+            await WaitUntilAsync(() => _siteHealth[MiniSite.Zalo].State == "Ready", "the Zalo fixture");
+            await RestIdleChatsAsync(DateTimeOffset.UtcNow);
+            Require(IsSiteInitialized(site), "A chat was closed the moment another app was opened.");
+            _settings.ChatRestEnabled = false;
+            await SweepAsync();
+            Require(IsSiteInitialized(site), "Resting works although it is switched off.");
+            _settings.ChatRestEnabled = true;
+            await page.ExecuteScriptAsync("document.body.insertAdjacentHTML('beforeend','<div id=d contenteditable=true>not sent</div>')");
+            await SweepAsync();
+            Require(IsSiteInitialized(site), "A message that was typed but not sent was thrown away.");
+            await page.ExecuteScriptAsync("d.textContent=''");
+            _discordCallActive = true;
+            await SweepAsync();
+            Require(IsSiteInitialized(site), "Discord was closed during a call.");
+            _discordCallActive = false;
+            _discordCallProtectionUntilUtc = DateTimeOffset.MinValue;
+            await SweepAsync();
+            Require(_hibernatedSites.Contains(site) && !IsSiteInitialized(site) && AppLoadState(site) == "Resting", "The idle chat was not closed.");
+
+            // Ten minutes later three more are waiting.
+            unread = 5;
+            _restingChats[site].CheckedAt = LongAgo;
+            await RestIdleChatsAsync(DateTimeOffset.UtcNow);
+            await WaitUntilAsync(() => _chatChecking is null && _hibernatedSites.Contains(site), "the look at Discord", 45000);
+            Require(shown.SequenceEqual(new[] { "Discord: 3 new messages" }) && RailBadge.GetText(DiscordButton) == "3",
+                $"The new messages were not announced once ({string.Join("; ", shown)}; badge={RailBadge.GetText(DiscordButton)}).");
+            _restingChats[site].CheckedAt = LongAgo;
+            await RestIdleChatsAsync(DateTimeOffset.UtcNow);
+            await WaitUntilAsync(() => _chatChecking is null && _hibernatedSites.Contains(site), "the second look at Discord", 45000);
+            Require(shown.Count == 1, "The same messages were announced again.");
+
+            await SwitchToSiteAsync(site);
+            Require(IsSiteInitialized(site) && !_restingChats.ContainsKey(site), "The app did not open from its rest.");
+
+            // Zalo rests only once its marks are known to be readable, and they are read by their colour.
+            _settings.ZaloUnreadReadable = false;
+            await SweepAsync();
+            Require(IsSiteInitialized(MiniSite.Zalo), "Zalo was closed although its unread marks were never seen.");
+            await ZaloWebView.CoreWebView2.ExecuteScriptAsync("document.body.innerHTML='<p>12</p><div style=\"background:#db342e\"><span>3</span></div><div><i style=\"background:rgb(219,52,46)\">3</i></div><b style=\"background:#888\">9</b>'");
+            Require(await ReadUnreadAsync(MiniSite.Zalo, ZaloWebView.CoreWebView2) == 6, "Unread marks on red are misread.");
+            _settings.ZaloUnreadReadable = true;
+            await SweepAsync();
+            Require(_hibernatedSites.Contains(MiniSite.Zalo), "Zalo was not closed.");
+        }
+        finally
+        {
+            _discordCallActive = false;
+            _discordCallProtectionUntilUtc = DateTimeOffset.MinValue;
+            _settings.MessengerNotificationsEnabled = messenger;
+            _settings.DiscordNotificationsEnabled = discord;
+            _settings.ZaloNotificationsEnabled = zalo;
+        }
     }
 
     // Hidden window: YouTube is released, a playing one is not, and it opens where it was.

@@ -41,7 +41,8 @@ public partial class MainWindow
         RefreshRailBadges();
         if (IsBeingRead(site))
             return;
-        if (count == 0 || !ChatAlertsKeepAlive(site))
+        // A look at a closed app compares and announces by itself.
+        if (count == 0 || _chatChecking == site || !ChatAlertsKeepAlive(site))
             return;
         tracker.MarkAlerted();
         _ = ShowUnreadAlertAsync(site, count);

@@ -48,6 +48,9 @@ internal sealed class UnreadTitleTracker
     internal int NewCount(DateTimeOffset now) =>
         _clearSince is { } since && now - since >= ClearTimeAfterAlert ? 0 : Math.Max(0, _known - _seen);
 
+    // Everything unread, new or not.
+    internal int Count(DateTimeOffset now) => _clearSince is { } since && now - since >= ClearTimeAfterAlert ? 0 : _known;
+
     // The new count when it rose, otherwise 0.
     internal int Observe(string? title, DateTimeOffset now)
     {

@@ -10,8 +10,9 @@ public partial class MainWindow
     private int _zaloNewCount;
 
     private int NewMessageCount(MiniSite site, DateTimeOffset now) => !ChatAlertsKeepAlive(site) ? 0
-        : site == MiniSite.Zalo ? _zaloNewCount
-        : _unreadTitles.TryGetValue(site, out UnreadTitleTracker? tracker) ? tracker.NewCount(now) : 0;
+        : _restNew.GetValueOrDefault(site) + (_chatChecking == site ? 0
+            : site == MiniSite.Zalo ? _zaloNewCount
+            : _unreadTitles.TryGetValue(site, out UnreadTitleTracker? tracker) ? tracker.NewCount(now) : 0);
 
     private void RefreshRailBadges()
     {
@@ -20,6 +21,9 @@ public partial class MainWindow
         {
             if (IsBeingRead(site))
             {
+                _restNew.Remove(site);
+                if (IsSiteInitialized(site))
+                    EndChatRest(site);
                 if (_unreadTitles.TryGetValue(site, out UnreadTitleTracker? tracker))
                     tracker.MarkSeen();
                 else

@@ -49,6 +49,10 @@ public sealed class AppSettings
     public bool VencordWebEnabled { get; set; } = false;
     public string? VencordWebPackageSha256 { get; set; }
     public bool ZaloNotificationsEnabled { get; set; } = true;
+    // Idle chat apps are closed and looked at every ten minutes (MainWindow.ChatRest.cs).
+    public bool ChatRestEnabled { get; set; } = true;
+    // Set once Zalo's unread marks were seen to follow a real message on this PC.
+    public bool ZaloUnreadReadable { get; set; } = false;
     // Optional trusted HTTPS update feed; never silently installs updates.
     public string UpdateFeedUrl { get; set; } = string.Empty;
     // The newest version the release feed offered, so the dot on the gear survives a restart.

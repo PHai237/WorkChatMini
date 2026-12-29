@@ -1,3 +1,10 @@
+## Tapple 2.66.0
+
+- **Idle chat apps rest.** Messenger, Discord and Zalo are closed after five minutes without use and give their memory back. Every ten minutes each one is opened in the background, one at a time, to see whether the unread count rose, and closed again. New messages are announced and counted on the icon.
+- **What it costs:** a message can be announced up to ten minutes late, a call to a resting app does not ring, and opening the app loads it again. Settings → Chat alerts → Rest idle chat apps switches it off.
+- **What is protected:** the app on screen, a Discord call, sound, downloads, open companion windows and a typed message that was not sent.
+- **Zalo** has no unread count in its title, so its marks are read from the page. It rests only after those marks were seen to follow a real message on this PC.
+
 ## Tapple 2.65.1
 
 - **YouTube gives its memory back sooner.** With another app in front, it is released five minutes after it was last watched or played, and opens again at the same video and position. A playing video, also in the background, is never touched.

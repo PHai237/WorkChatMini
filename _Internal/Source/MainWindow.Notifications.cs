@@ -81,7 +81,10 @@ public partial class MainWindow
                 ShowPageAlert(site, e.Notification);
                 _pageAlertAt[site] = DateTimeOffset.UtcNow;
                 if (site == MiniSite.Zalo && !IsBeingRead(site))
+                {
                     _zaloNewCount++;
+                    _ = ProveZaloCountAsync();
+                }
                 RefreshRailBadges();
             }
             AppLogger.Info("NOTIFY", $"Notification | site={site} | allowed={allow}");

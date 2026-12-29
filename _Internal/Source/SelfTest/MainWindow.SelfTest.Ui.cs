@@ -372,8 +372,8 @@ public partial class MainWindow
                 _settings.ChatNotificationsEnabled, "The three chat alert choices are not independent.");
             ShowSettingsPage("chat-alerts");
             ToggleButton[] rows = _settingsFlyoutRows!.Children.OfType<ToggleButton>().ToArray();
-            Require(rows.Select(row => System.Windows.Automation.AutomationProperties.GetName(row)).SequenceEqual(new[] { "Messenger", "Discord", "Zalo" }) &&
-                rows.Select(row => row.IsChecked).SequenceEqual(new bool?[] { false, true, false }) &&
+            Require(rows.Select(row => System.Windows.Automation.AutomationProperties.GetName(row)).SequenceEqual(new[] { "Messenger", "Discord", "Zalo", "Rest idle chat apps" }) &&
+                rows.Take(3).Select(row => row.IsChecked).SequenceEqual(new bool?[] { false, true, false }) &&
                 rows.All(row => !row.IsThreeState), "The Chat alerts page does not show the real three choices.");
         }
         finally

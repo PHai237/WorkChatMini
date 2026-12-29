@@ -68,8 +68,9 @@ public partial class MainWindow
         await MessengerWebView.EnsureCoreWebView2Async(_webEnvironment);
         ConfigureWebView(MessengerWebView, MiniSite.Messenger);
         MessengerWebView.NavigationCompleted += MessengerWebView_NavigationCompleted;
-        MessengerWebView.Source = new Uri(TakeInitialSiteUrl(MiniSite.Messenger, GetSiteHomeUrl(MiniSite.Messenger)));
+        MessengerWebView.Source = new Uri(TakeInitialSiteUrl(MiniSite.Messenger, TakeRestoreUrl(MiniSite.Messenger)));
         _messengerInitialized = true;
+        ForgetHibernation(MiniSite.Messenger);
         ScheduleResourceSnapshot("site-create-Messenger");
     }
 
@@ -136,8 +137,9 @@ public partial class MainWindow
         await PrepareVencordForDiscordAsync();
         await ConfigureDiscordCallGuardAsync(DiscordWebView.CoreWebView2);
         DiscordWebView.NavigationCompleted += DiscordWebView_NavigationCompleted;
-        DiscordWebView.Source = new Uri(TakeInitialSiteUrl(MiniSite.Discord, GetSiteHomeUrl(MiniSite.Discord)));
+        DiscordWebView.Source = new Uri(TakeInitialSiteUrl(MiniSite.Discord, TakeRestoreUrl(MiniSite.Discord)));
         _discordInitialized = true;
+        ForgetHibernation(MiniSite.Discord);
         ScheduleResourceSnapshot("site-create-Discord");
     }
 
@@ -153,9 +155,21 @@ public partial class MainWindow
         await ZaloWebView.EnsureCoreWebView2Async(_webEnvironment);
         ConfigureWebView(ZaloWebView, MiniSite.Zalo);
         ZaloWebView.NavigationCompleted += ZaloWebView_NavigationCompleted;
-        ZaloWebView.Source = new Uri(TakeInitialSiteUrl(MiniSite.Zalo, GetSiteHomeUrl(MiniSite.Zalo)));
+        ZaloWebView.Source = new Uri(TakeInitialSiteUrl(MiniSite.Zalo, TakeRestoreUrl(MiniSite.Zalo)));
         _zaloInitialized = true;
+        ForgetHibernation(MiniSite.Zalo);
         ScheduleResourceSnapshot("site-create-Zalo");
+    }
+
+    private void ForgetHibernation(MiniSite site)
+    {
+        _chatPageAt[site] = DateTimeOffset.UtcNow;
+        if (_chatChecking != site)
+            EndChatRest(site);
+        if (!_hibernatedSites.Remove(site))
+            return;
+        AppLogger.Info("RESOURCE", $"{site} recreated from hibernation | check={_chatChecking == site}");
+        UpdateToolbarState();
     }
 
     private Task EnsureSiteInitializedAsync(MiniSite site)

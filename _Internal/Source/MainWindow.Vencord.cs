@@ -14,7 +14,7 @@ public partial class MainWindow
     // Vencord extension injects only on discord.com (validated at import), so
     // no separate Discord tab, browser process or replacement login is needed.
     private CoreWebView2Profile? VencordProfile =>
-        DiscordWebView.CoreWebView2?.Profile ?? MessengerWebView.CoreWebView2?.Profile;
+        DiscordWebView.CoreWebView2?.Profile ?? LiveCore?.Profile;
 
     private async Task<CoreWebView2BrowserExtension?> FindVencordAsync(CoreWebView2Profile profile)
     {

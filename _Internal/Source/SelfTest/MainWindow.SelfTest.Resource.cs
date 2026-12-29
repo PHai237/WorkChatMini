@@ -28,6 +28,8 @@ public partial class MainWindow
         new("resource.companion-release", false, VerifyCompanionReleaseSelfTest, 90),
         new("resource.idle-release-policy", true, VerifyIdleReleasePolicySelfTest),
         new("resource.youtube-release", false, VerifyYouTubeReleaseSelfTest, 45),
+        new("resource.chat-rest-policy", true, VerifyChatRestPolicySelfTest),
+        new("resource.chat-rest", false, VerifyChatRestSelfTest, 150),
         new("resource.youtube-renew", false, VerifyYouTubeRenewSelfTest, 45),
         new("resource.hidden-web-restore", false, VerifyHiddenWebRestoreSelfTest, 45)
     };

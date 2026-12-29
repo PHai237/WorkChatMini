@@ -40,6 +40,7 @@ public partial class MainWindow
             RefreshSeason(DateTime.Now);
             ApplyKeepAliveMemoryTargets();
             await RunMemorySaverSweepAsync();
+            await RestIdleChatsAsync(DateTimeOffset.UtcNow);
 
             // Normal housekeeping should never race the user's next click. Under real memory
             // pressure we reclaim immediately; otherwise give input/render work first chance.

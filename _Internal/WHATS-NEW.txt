@@ -1,4 +1,5 @@
-2.65.1
-YouTube gives its memory back five minutes after you stop watching, and opens at the same place.
-A YouTube page left on screen is refreshed at most once an hour, only while nobody watches it.
-The background memory request from 2.65.0 is gone: it made no clear difference.
+2.66.0
+Chat apps you have not used for 5 minutes are closed to free their RAM, and checked every 10 minutes.
+New messages found by a check show an alert and a number on the icon. Calls to a closed app do not ring.
+An app stays open during a call, a download, sound, or while a typed message is not sent.
+Settings, Chat alerts, "Rest idle chat apps" switches this off.
