@@ -33,7 +33,7 @@ public partial class MainWindow
         foreach (WpfButton button in AppSwitcherExpandedPanel.Children.OfType<WpfButton>())
         {
             if (button.Content is WpfImage icon)
-                icon.Width = icon.Height = plan.IconSize;
+                icon.Width = icon.Height = plan.IconSize * RailIconScale;
         }
         _railShownSite = null;
         FollowActiveRailItem();

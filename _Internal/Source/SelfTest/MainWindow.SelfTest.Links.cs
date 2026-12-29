@@ -289,9 +289,14 @@ public partial class MainWindow
 
     private int NavigationsOf(CoreWebView2 core) => _fixtureNavigations.Count(item => ReferenceEquals(item.Core, core));
 
-    private void RequireHealthy(MiniSite site) => Require(
-        _siteHealth[site].State == "Ready" && _recoveryAttempts[site] == 0 && !_recoveryScheduledSites.Contains(site),
-        $"{site} was treated as failed: {_siteHealth[site].State} {_siteHealth[site].Error}.");
+    // The page's title can arrive a moment before the browser reports the load as complete, so a load
+    // still running is waited for. A failed or repeated load is not: that is what this looks for.
+    private async Task RequireHealthyAsync(MiniSite site)
+    {
+        await WaitUntilAsync(() => _siteHealth[site].State != "Loading", $"{site} to finish loading");
+        Require(_siteHealth[site].State == "Ready" && _recoveryAttempts[site] == 0 && !_recoveryScheduledSites.Contains(site),
+            $"{site} was treated as failed: {_siteHealth[site].State} {_siteHealth[site].Error}.");
+    }
 
     // ------------------------------------------------------------------ real views
 
@@ -321,7 +326,7 @@ public partial class MainWindow
         await SwitchToSiteAsync(MiniSite.Discord);
         await OpenWindowAsync(discord, "https://discord.com/channels/1/2");
         await WaitForAppPageAsync(MiniSite.Discord, "WCM discord.com/channels/1/2");
-        RequireHealthy(MiniSite.Discord);
+        await RequireHealthyAsync(MiniSite.Discord);
     }
 
     // A file server is not proof of a download: a picture opened from an app is shown, not saved.
@@ -352,13 +357,13 @@ public partial class MainWindow
         BrowserTabState tab = await WaitForTabAsync("WCM l.facebook.com/l.php");
         Require(tab.WebView.Source.AbsoluteUri == wrapper, "The link address was rewritten.");
         await RequireUntouchedAsync(facebook, home, "Facebook");
-        RequireHealthy(MiniSite.Facebook);
+        await RequireHealthyAsync(MiniSite.Facebook);
 
         await SwitchToSiteAsync(MiniSite.Facebook);
         await ClickLinkAsync(facebook, "https://www.youtube.com/watch?v=wcmclick");
         await WaitForAppPageAsync(MiniSite.YouTube, "WCM www.youtube.com/watch");
         await RequireUntouchedAsync(facebook, home, "Facebook");
-        RequireHealthy(MiniSite.Facebook);
+        await RequireHealthyAsync(MiniSite.Facebook);
 
         // Sign-in and the app's own pages stay in the view.
         await SwitchToSiteAsync(MiniSite.Facebook);
@@ -438,7 +443,7 @@ public partial class MainWindow
         await ClickLinkAsync(discord, "wcm-selftest-app://from-app");
         await WaitUntilAsync(() => NoticeBar.Visibility == Visibility.Visible, "a notice in the app view");
         await RequireUntouchedAsync(discord, home, "Discord");
-        RequireHealthy(MiniSite.Discord);
+        await RequireHealthyAsync(MiniSite.Discord);
         Require(_fixtureLaunches.Count == 0, "An app view reached the external launch step.");
 
         // The only fallback used is the one an intent link names itself, and it cannot loop.

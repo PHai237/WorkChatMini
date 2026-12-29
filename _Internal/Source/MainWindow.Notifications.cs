@@ -73,12 +73,12 @@ public partial class MainWindow
         try
         {
             bool allow = ChatAlertsKeepAlive(site) && ChatAlertOriginMatches(site, e.SenderOrigin);
-            // Handled=false delegates native desktop notification UI and lifecycle to WebView2.
-            // Do NOT mark handled unless we implement ReportShown/Clicked/Closed ourselves.
-            if (!allow)
-                e.Handled = true;
-            else
+            // Every app is announced the same way, from the tray icon, so the page's own notification
+            // is never shown by WebView2. The page is still told what happened to it.
+            e.Handled = true;
+            if (allow)
             {
+                ShowPageAlert(site, e.Notification);
                 _pageAlertAt[site] = DateTimeOffset.UtcNow;
                 if (site == MiniSite.Zalo && !IsBeingRead(site))
                     _zaloNewCount++;

@@ -92,14 +92,14 @@ public partial class MainWindow
         // Another tab, another app, a minimised window and a critical sweep leave it alone.
         await ActivateBrowserTabAsync(tabs[1]);
         await SwitchToSiteAsync(MiniSite.Messenger);
-        WindowState = WindowState.Minimized;
+        await ChangeWindowStateAsync(WindowState.Minimized);
         _memoryPressureLevel = MemoryPressureLevel.Critical;
         tab.LastUsedAt = DateTimeOffset.UtcNow - TimeSpan.FromDays(1);
         await RunBrowserTabMemorySweepAsync(DateTimeOffset.UtcNow);
         await HibernateBrowserTabAsync(tab, "selftest-download");
         Require(tab.Initialized && !tab.Hibernated && !tab.Sleeping && !core.IsSuspended &&
             ReferenceEquals(tab.WebView.CoreWebView2, core), "A downloading tab was suspended or released.");
-        WindowState = WindowState.Normal;
+        await ChangeWindowStateAsync(WindowState.Normal);
 
         string? revealed = null;
         Action<string> reveal = _revealDownload;
@@ -154,7 +154,7 @@ public partial class MainWindow
 
             await SwitchToSiteAsync(MiniSite.Facebook);
             await RequireUntouchedAsync(facebook, facebookPage, "Facebook during its download");
-            RequireHealthy(MiniSite.Facebook);
+            await RequireHealthyAsync(MiniSite.Facebook);
             await SwitchToSiteAsync(MiniSite.Messenger);
             await FinishDownloadAsync(first, firstName);
             await FinishDownloadAsync(second, secondName);
@@ -205,7 +205,7 @@ public partial class MainWindow
                 DownloadText.Text.StartsWith("Downloaded wcm-fixture", StringComparison.Ordinal), "the attachment");
             Require(!completions[0].Success, "This runtime no longer reports a download navigation as failed.");
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            RequireHealthy(MiniSite.Discord);
+            await RequireHealthyAsync(MiniSite.Discord);
             Require(_discordCallActive, "A file link reset the call signal.");
             await RequireUntouchedAsync(discord, home, "Discord after a file link");
             Require(NavigationsOf(discord) == navigations + 1, "The view was navigated again.");
@@ -215,7 +215,7 @@ public partial class MainWindow
             await WaitUntilAsync(() => completions.Count == 2, "the abandoned navigation to end");
             Require(!completions[1].Success, "The navigation was not abandoned.");
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            RequireHealthy(MiniSite.Discord);
+            await RequireHealthyAsync(MiniSite.Discord);
             await RequireUntouchedAsync(discord, home, "Discord after an abandoned navigation");
         }
         finally
@@ -349,7 +349,7 @@ public partial class MainWindow
         Require(DownloadBar.Visibility == Visibility.Visible, "A download from a hidden view shows nothing.");
         await FinishDownloadAsync(operation, name);
         await RequireUntouchedAsync(discord, home, "Discord after a file link");
-        RequireHealthy(MiniSite.Discord);
+        await RequireHealthyAsync(MiniSite.Discord);
         RequireNoDownloads();
 
         // The same from a view nobody can see, when the line drops and the browser retries.

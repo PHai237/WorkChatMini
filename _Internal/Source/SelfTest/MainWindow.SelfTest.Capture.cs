@@ -111,11 +111,36 @@ public partial class MainWindow
         await CaptureAsync("newtab-recent-330", this);
 
         await CaptureSettingsAsync();
+        await CaptureSeasonsAsync();
         await CapturePanelsAndDialogsAsync();
         await CaptureSplitAsync();
         await CaptureDownloadsAsync();
         await CaptureShortcutsAndFailureAsync();
         SelfTestNote($"shots={Directory.GetFiles(CaptureDirectory, "*.png").Length}");
+    }
+
+    // Every season in the window that is already open, which is how it arrives at midnight.
+    private async Task CaptureSeasonsAsync()
+    {
+        foreach (Season season in SeasonalTheme.All)
+        {
+            _seasonPreview = season;
+            RefreshSeason(DateTime.Now);
+            RailBadge.SetText(MessengerButton, "3");
+            RailBadge.SetText(DiscordButton, "99+");
+            await CaptureAsync($"season-{season.Year}-{season.Part.ToLowerInvariant()}-newtab-960", this);
+            ToggleSettingsFlyout();
+            await CaptureAsync($"season-{season.Year}-{season.Part.ToLowerInvariant()}-settings-960", this, _settingsFlyoutFrame!);
+            ShowSettingsPage("season-theme");
+            await CaptureAsync($"season-{season.Year}-{season.Part.ToLowerInvariant()}-settings-season-960", this, _settingsFlyoutFrame!);
+            _settingsFlyout!.IsOpen = false;
+            await ResizeForCaptureAsync(330, 640);
+            await CaptureAsync($"season-{season.Year}-{season.Part.ToLowerInvariant()}-newtab-330", this);
+            await ResizeForCaptureAsync(960, 640);
+        }
+        EndSelfTestSeason();
+        RefreshRailBadges();
+        await CaptureAsync("season-ended-960", this);
     }
 
     private async Task CaptureSettingsAsync()
@@ -125,7 +150,7 @@ public partial class MainWindow
         _lastResourceSnapshot = ResourceTelemetry.Capture(_webEnvironment);
         EnsureSettingsFlyout();
         ToggleSettingsFlyout();
-        foreach (string page in new[] { "root", "new-window", "chat-alerts", "playback", "resource", "window", "size", "zoom", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer" })
+        foreach (string page in new[] { "root", "new-window", "chat-alerts", "playback", "resource", "window", "size", "zoom", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer", "season-theme" })
         {
             ShowSettingsPage(page);
             await CaptureAsync($"settings-{page}-960", this, _settingsFlyoutFrame!);

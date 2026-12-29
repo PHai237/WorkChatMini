@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xmlns:local="clr-namespace:WorkChatMini">
     <!-- "Quiet Workspace": charcoal and slate surfaces with one indigo accent. This is the only colour set;
          App.xaml merges it so popups and secondary windows see the same values. -->
 
@@ -19,11 +20,12 @@
     <SolidColorBrush x:Key="ShellTextBrush" Color="#ECEDF3"/>
     <SolidColorBrush x:Key="ShellMutedBrush" Color="#A9ADBE"/>
 
-    <!-- Indigo: selection, focus and the one primary action -->
-    <SolidColorBrush x:Key="ShellAccentBrush" Color="#9EA5FF"/>
-    <SolidColorBrush x:Key="ShellAccentSoftBrush" Color="#2B2F52"/>
-    <SolidColorBrush x:Key="ShellAccentOutlineBrush" Color="#545BA0"/>
-    <SolidColorBrush x:Key="ShellOnAccentBrush" Color="#14152E"/>
+    <!-- Selection, focus and the one primary action: indigo, or the colours of the season (SeasonalTheme.cs).
+         The bindings also keep these brushes from being frozen, which is what lets them change while the app runs. -->
+    <SolidColorBrush x:Key="ShellAccentBrush" Color="{Binding Accent, Source={x:Static local:SeasonalTheme.Colors}}"/>
+    <SolidColorBrush x:Key="ShellAccentSoftBrush" Color="{Binding AccentSoft, Source={x:Static local:SeasonalTheme.Colors}}"/>
+    <SolidColorBrush x:Key="ShellAccentOutlineBrush" Color="{Binding AccentOutline, Source={x:Static local:SeasonalTheme.Colors}}"/>
+    <SolidColorBrush x:Key="ShellOnAccentBrush" Color="{Binding OnAccent, Source={x:Static local:SeasonalTheme.Colors}}"/>
 
     <!-- Status -->
     <SolidColorBrush x:Key="ShellPositiveBrush" Color="#74D3A8"/>

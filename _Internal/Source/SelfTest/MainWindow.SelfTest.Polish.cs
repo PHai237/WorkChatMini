@@ -201,10 +201,10 @@ public partial class MainWindow
         bool expected = SystemParameters.ClientAreaAnimation;
         LoadingOverlay.Visibility = Visibility.Visible;
         await WaitUntilAsync(() => _loadingMotionRunning == expected, "the loading motion to follow the Windows setting", 3000);
-        WindowState = WindowState.Minimized;
-        await WaitUntilAsync(() => !_loadingMotionRunning, "the loading motion to stop while minimised", 3000);
-        WindowState = WindowState.Normal;
-        await WaitUntilAsync(() => _loadingMotionRunning == expected, "the loading motion to resume", 3000);
+        await ChangeWindowStateAsync(WindowState.Minimized);
+        Require(!_loadingMotionRunning, "The loading motion kept running in a minimised window.");
+        await ChangeWindowStateAsync(WindowState.Normal);
+        Require(_loadingMotionRunning == expected, "The loading motion did not resume.");
         Hide();
         await WaitUntilAsync(() => !_loadingMotionRunning, "the loading motion to stop while hidden", 3000);
         Show();

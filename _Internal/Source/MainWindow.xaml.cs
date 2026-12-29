@@ -224,6 +224,7 @@ public partial class MainWindow : Window
             ApplyWindowGeometry();
             RemoveLegacyStartWithWindowsRegistration();
             CreateTrayIcon();
+            RefreshSeason(DateTime.Now);
             UpdateToolbarState();
         }
 

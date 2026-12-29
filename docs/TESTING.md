@@ -57,7 +57,7 @@ Source: `_Internal/Source/SelfTest/`. The id prefix is the group.
 | `core.` | Web tabs, history, links, Split View, companion policy, calls, chat alerts, unread-count alerts, stop key | `MainWindow.SelfTest.Core.cs`, `MainWindow.SelfTest.IdleRelease.cs` |
 | `resource.` | WebView creation, sleep, suspend, hibernate, crash recovery, release of closed tabs and companion windows, KeepAlive Low-target hold, early release and restore of idle views | `MainWindow.SelfTest.Resource.cs`, `MainWindow.SelfTest.Wakeups.cs`, `MainWindow.SelfTest.IdleRelease.cs` |
 | `performance.` | process counters, heartbeat | `MainWindow.SelfTest.Resource.cs` |
-| `ui.` | Settings navigation, placement and save warning, layout rules, icons, window presets, accessible names, theme contrast, recent pages, tab strip, loading motion, short-window rail, narrow Web chrome, New Tab shortcuts, load failure line | `MainWindow.SelfTest.Ui.cs`, `MainWindow.SelfTest.Polish.cs` |
+| `ui.` | Settings navigation, placement and save warning, layout rules, accessible names, theme contrast in every season, recent pages, tab strip, loading motion, short-window rail, narrow Web chrome, New Tab shortcuts, load failure line | `MainWindow.SelfTest.Ui.cs`, `MainWindow.SelfTest.Polish.cs` |
 | `data.` | settings recovery, damaged history, benchmark privacy, data of retired features, crash marker written only on change | `MainWindow.SelfTest.DataSecurity.cs`, `MainWindow.SelfTest.Wakeups.cs` |
 | `security.` | URI policy, popups, alert origins, Vencord manifest, update feed | `MainWindow.SelfTest.DataSecurity.cs` |
 | `e2e.` | short user journeys | `MainWindow.SelfTest.DataSecurity.cs` |
@@ -70,6 +70,7 @@ Source: `_Internal/Source/SelfTest/`. The id prefix is the group.
   more than the default 30 s.
 - Do not depend on another case: the harness resets the shell before and after each one, and
   `--shuffle` must stay green.
+- Minimise or restore with `ChangeWindowStateAsync`, which waits for Windows before the app is checked.
 - Wait for a condition with `WaitUntilAsync` or `WaitForPageAsync`, not a fixed delay.
 - Do not depend on free RAM (memory pressure is pinned), on the internet or on a signed-in account.
 - Use `SelfTestSkipException` or `SelfTestBlockedException` instead of passing without a check.
@@ -93,6 +94,14 @@ browser process failure is not produced; the replacement of a failed tab is call
 Cases that wait for a window state change or keyboard focus can time out on a machine that is
 nearly out of memory or being used while the tests run. Rerun them on a quiet machine and report
 both results; do not lengthen a time limit without a reproduction.
+
+## What a pass proves
+
+The cases run the real app window, real WebView2 pages and real files, so they catch broken routing,
+lost tabs, unsaved settings, views that are not released and downloads that stop. They do not know the
+real sites: whether Zalo opens the right conversation, how alerts look in Windows, or whether a page
+looks right. Those need use and the screenshots. A new case should fail when its feature is taken out;
+a case that only sets a field and reads it back does not count.
 
 ## Not covered by automation
 

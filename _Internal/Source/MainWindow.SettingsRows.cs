@@ -55,7 +55,8 @@ public partial class MainWindow
         "Install official Vencord Web" or "Install from Vencord ZIP" => "",
         "Get latest Vencord ZIP" => "", "Open resource reports folder" => "", "Messenger" => "", "Discord" => "",
         "Zalo" => "", "Record RAM / CPU (up to 45 min)" => "",
-        "Sleep timer" => "\uE916", "Downloads" or "Browser download list" => "\uE896",
+        "Sleep timer" => "\uE916", "Season theme" => "\uE706", "End preview" => "\uE711",
+        _ when text.StartsWith("Preview ", StringComparison.Ordinal) => "\uE7B3", "Downloads" or "Browser download list" => "\uE896",
         "Stop resource recording" => "",
         _ => ""
     };
@@ -86,7 +87,7 @@ public partial class MainWindow
         if (_settingsNavigation is null) return;
         bool selected = _settingsPage == page ||
             (_settingsPage is "resource" or "sleep-timer" && page == "playback") ||
-            (_settingsPage is "size" or "position" && page == "window") ||
+            (_settingsPage is "size" or "position" or "season-theme" && page == "window") ||
             (_settingsPage is "shortcuts" or "vencord" or "stop-key" && page == "tools");
         var row = new DockPanel();
         TextBlock glyph = SettingsSymbol(SettingsGlyph(label), 14, selected ? "ShellAccentBrush" : "ShellMutedBrush");

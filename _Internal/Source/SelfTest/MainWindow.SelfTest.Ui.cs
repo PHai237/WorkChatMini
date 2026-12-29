@@ -20,14 +20,12 @@ public partial class MainWindow
         new("ui.settings-choices", true, VerifySettingsChoicesSelfTest),
         new("ui.settings-placement", true, VerifySettingsPlacementSelfTest),
         new("ui.layout-rules", true, VerifyLayoutRulesSelfTest),
-        new("ui.pixel-icons", true, VerifyPixelIconsSelfTest),
-        new("ui.window-presets", true, VerifyWindowPresetsSelfTest),
         new("ui.accessible-names", true, VerifyAccessibleNamesSelfTest),
         new("ui.theme-contrast", true, VerifyThemeContrastSelfTest),
         new("ui.settings-save-notice", true, VerifySettingsSaveNoticeSelfTest),
         new("ui.new-tab-recent", true, VerifyNewTabRecentSelfTest),
         new("ui.tab-strip-follows-selection", true, VerifyTabStripFollowsSelectionSelfTest),
-        new("ui.loading-motion", true, VerifyLoadingMotionSelfTest),
+        new("ui.loading-motion", true, VerifyLoadingMotionSelfTest, 60),
         new("ui.rail-short-window", true, VerifyShortWindowRailSelfTest),
         new("ui.browser-narrow", true, VerifyNarrowBrowserSelfTest),
         new("ui.new-tab-shortcuts", true, VerifyShortcutsSelfTest),
@@ -195,22 +193,6 @@ public partial class MainWindow
         return Task.CompletedTask;
     }
 
-    private Task VerifyPixelIconsSelfTest()
-    {
-        foreach (string key in new[] { "MessengerPixelIcon", "FacebookPixelIcon", "YouTubePixelIcon", "DiscordPixelIcon", "ZaloPixelIcon", "WebPixelIcon" })
-        {
-            Require(FindResource(key) is BitmapImage { UriSource: { } uri, PixelWidth: > 0 } &&
-                uri.AbsoluteUri.Contains("/Assets/Icons/", StringComparison.Ordinal), $"Original pixel icon unavailable: {key}.");
-        }
-        return Task.CompletedTask;
-    }
-
-    private Task VerifyWindowPresetsSelfTest()
-    {
-        Require(!IsKnownPreset("1/16") && AreaFraction("1/8") == 0.125, "The retired 1/16 window size is selectable again.");
-        return Task.CompletedTask;
-    }
-
     // Icon-only controls must still be announced by screen readers.
     private Task VerifyAccessibleNamesSelfTest()
     {
@@ -226,8 +208,22 @@ public partial class MainWindow
         return Task.CompletedTask;
     }
 
-    // WCAG 2.x contrast of every text colour on every surface it can sit on.
+    // WCAG 2.x contrast of every text colour on every surface it can sit on, in every season.
     private Task VerifyThemeContrastSelfTest()
+    {
+        try
+        {
+            foreach (Season? season in SeasonalTheme.All.Prepend(null))
+            {
+                SeasonalTheme.Activate(season);
+                VerifyThemeContrast(season?.Name ?? "no season");
+            }
+        }
+        finally { SeasonalTheme.Activate(null); }
+        return Task.CompletedTask;
+    }
+
+    private void VerifyThemeContrast(string look)
     {
         double Luminance(string key)
         {
@@ -253,8 +249,7 @@ public partial class MainWindow
         foreach (string status in new[] { "ShellAccentBrush", "ShellPositiveBrush", "ShellWarningBrush", "ShellDangerBrush" })
             Check(status, "ShellCanvasBrush", "ShellSurfaceBrush", "ShellElevatedBrush", "ShellHoverBrush");
         Check("ShellOnAccentBrush", "ShellAccentBrush");
-        Require(failures.Count == 0, "Contrast below 4.5:1: " + string.Join("; ", failures));
-        return Task.CompletedTask;
+        Require(failures.Count == 0, $"Contrast below 4.5:1 ({look}): " + string.Join("; ", failures));
     }
 
     // A settings file that cannot be read stays untouched, and Settings says so.

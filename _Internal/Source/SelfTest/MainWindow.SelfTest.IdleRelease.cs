@@ -12,6 +12,7 @@ public partial class MainWindow
         _showTrayMessage = null;
         _stopConfirmUntil = DateTimeOffset.MinValue;
         _trayMessageSite = null;
+        _trayPageAlert = null;
         _pageAlertAt.Clear();
         _youtubeBusyAt = DateTimeOffset.MinValue;
         _hibernateRestoreUrl.Clear();
@@ -19,6 +20,7 @@ public partial class MainWindow
         _userAwayMode = false;
         _returnWatch?.Stop();
         SetSleepTimer(0);
+        EndSelfTestSeason();
         _settings.KnownUpdateVersion = null;
         UpdateUpdateDot();
         _zaloNewCount = 0;

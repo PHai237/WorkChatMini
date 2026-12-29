@@ -1,6 +1,18 @@
 # CHAT HANDOFF — Tapple (trước 2.62.0: WorkChat Mini)
 
-Cập nhật: 2026-12-29, WCM-017, version 2.62.0 (branch `wcm-017-tapple`).
+Cập nhật: 2026-12-29, WCM-018, version 2.63.0 (branch `wcm-018-seasons`). 2.62.0 đã phát hành.
+
+## WCM-018 — Tapple 2.63.0 (theme theo mùa: Spring 2027, thông báo đồng bộ)
+- **Theme theo mùa:** danh sách mùa ở `SeasonalTheme.All`; hiện có Spring 2027 (0h 6/2/2027 mùng 1 Tết đến 0h 6/5/2027 Lập hạ). `RefreshSeason` chạy theo sweep 30 giây nên đổi ngay trong cửa sổ đang mở, không cần update hay restart; hết mùa tự trả về như cũ. Settings → Window → Season theme: bật/tắt (mặc định bật) và Preview.
+- 4 brush màu nhấn trong `WorkChatTheme.xaml` bind vào `SeasonalTheme.Colors`. Binding giữ cho brush không bị WPF đóng băng; đừng đổi lại thành màu cố định.
+- **Thêm mùa mới (hè, thu, đông):** tạo `Assets/Season/<năm>/<Spring|Summer|Autumn|Winter>/` gồm 6 icon 160x160 (ô icon 128 px, giữa đáy), `branch.png`, `tapple.ico`; thêm một dòng vào `SeasonalTheme.All`. Mỗi năm một thư mục, tính từ 2027; đủ bốn mùa thì đóng, không sửa nữa. SOURCE-CHECK kiểm tên thư mục và đủ ảnh. Test và capture tự chạy cho mọi mùa.
+- Icon của file EXE (lối tắt, taskbar đã ghim) không đổi theo mùa; icon cửa sổ và khay thì có.
+- **Thông báo:** log 28-29/12: Zalo 97 lần do trang báo, Messenger 20 lần do app, Discord lẫn cả hai. Nay mọi thông báo đi qua icon khay (`e.Handled = true`, tự báo ReportShown/Clicked/Closed cho trang). Không ghi log nội dung.
+- Giới hạn: Messenger không cho tên người gửi. Bấm thông báo có mở đúng cuộc trò chuyện hay không tuỳ trang; chưa thử với tài khoản thật.
+- Case mới (Quick): `core.alert-text`, `core.season-theme`.
+- **Bộ test:** rà lại 96 case. Bỏ `ui.pixel-icons`, `ui.window-presets` (trùng `smoke.shell` và SOURCE-CHECK). `links.app-popups` flaky do test kiểm trước khi trang báo tải xong, đã sửa. `core.update-window` và `core.sleep-timer` trước chỉ kiểm trạng thái giả, nay chạy đường thật. Thêm `core.page-alert` (thông báo thật từ trang, bấm vào tới được trang). `ui.theme-contrast` kiểm mọi mùa.
+- **Nguyên nhân heartbeat flaky:** log self-test cho thấy `StateChanged` khi thu nhỏ thường tới sau 3-465 ms, từng tới sau 5,4 s, và lần 10:22 ngày 29/12 không tới trong 5 s dù UI không treo. Vì sao Windows báo chậm thì chưa biết. `ChangeWindowStateAsync` nay chờ báo cáo đó (có yêu cầu lại), rồi mới kiểm app ngay lập tức; không có báo cáo nào thì BLOCKED chứ không PASS.
+- Kiểm chứng 2026-12-29 trên Windows: BUILD PASS; Full 94/95 (còn `performance.heartbeat-disarmed`, do test, đã sửa sau đó); đã xem ảnh capture của mùa xuân lúc đang hiện và sau khi hết. Sửa cuối chỉ ở test và tài liệu: C# biên dịch sạch, SOURCE-CHECK PASS, chờ chạy lại Full. Chưa thử với tài khoản thật: kiểu thông báo của Windows, bấm vào có mở đúng cuộc trò chuyện hay không.
 
 ## WCM-017 — Tapple 2.62.0 (đổi tên, icon táo, Updates mới, hiệu suất, UI)
 - **Tên:** mọi chữ người dùng thấy là Tapple. **Cố ý giữ tên cũ:** `WorkChatMini.exe`, tên gói `WorkChat-*.zip`, `%LOCALAPPDATA%\WorkChatMini`, mutex, namespace, tên repo và URL feed. Updater của 2.61.0 trở về trước chỉ nhận ZIP có đúng `WorkChatMini.exe`; đổi repo thì URL feed cũ mất. Muốn đổi nốt phải làm qua một bản trung gian.

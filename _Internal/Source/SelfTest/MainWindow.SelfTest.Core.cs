@@ -36,6 +36,9 @@ public partial class MainWindow
         new("core.app-menu-items", true, VerifyAppMenuSelfTest),
         new("core.update-window", true, VerifyUpdateWindowSelfTest),
         new("core.sleep-timer", true, VerifySleepTimerSelfTest),
+        new("core.alert-text", true, VerifyAlertTextSelfTest),
+        new("core.page-alert", true, VerifyPageAlertSelfTest),
+        new("core.season-theme", true, VerifySeasonThemeSelfTest),
         new("core.shortcut-rename", true, VerifyShortcutRenameSelfTest)
     };
 

@@ -201,6 +201,45 @@ public partial class MainWindow
             throw new InvalidOperationException(message);
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "ShowWindow")]
+    private static extern bool SelfTestShowWindow(IntPtr window, int command);
+
+    // Returns once Windows has reported the new state and the app's own handlers have run, so what
+    // follows checks the app and not Windows. The report usually takes milliseconds; logs also show it
+    // after 5.4 s and, on 2026-12-29, not at all within 5 s, so the request is repeated before giving up.
+    private async Task ChangeWindowStateAsync(WindowState state)
+    {
+        const int minimise = 6, restore = 9;
+        int reports = 0;
+        void Count(object? sender, EventArgs e) => reports++;
+        StateChanged += Count;
+        long start = Stopwatch.GetTimestamp();
+        try
+        {
+            WindowState = state;
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    await WaitUntilAsync(() => reports > 0 && WindowState == state, $"Windows to report {state}", 6000);
+                    double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                    if (elapsed > 1000)
+                        SelfTestNote($"Windows reported {state} after {elapsed:0} ms");
+                    return;
+                }
+                catch (InvalidOperationException) when (attempt < 3)
+                {
+                    SelfTestShowWindow(_windowHandle, state == WindowState.Minimized ? minimise : restore);
+                }
+                catch (InvalidOperationException)
+                {
+                    throw new SelfTestBlockedException($"Windows never reported the window as {state}.");
+                }
+            }
+        }
+        finally { StateChanged -= Count; }
+    }
+
     // Waits for a real condition instead of sleeping a guessed time.
     private static async Task WaitUntilAsync(Func<bool> condition, string what, int timeoutMs = 10000)
     {

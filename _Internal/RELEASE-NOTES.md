@@ -1,3 +1,8 @@
+# Tapple 2.63.0
+
+- **Season themes, starting with Spring 2027.** At midnight on 6 February (mùng 1 Tết, the year of the Goat) Tapple changes its icons and colours in the running window, and changes back on 6 May. No update or restart is needed. Messenger gets a peach branch, Facebook a red khăn đóng and scarf, YouTube a lion head, Discord goat horns and a bell, Zalo hands giving lì xì, Web a bánh chưng, with a gold accent and a peach branch on the New tab page. Settings → Window → Season theme switches it off or previews it.
+- **One kind of alert.** Zalo, Discord and Messenger messages are all announced by Tapple, with the app's name and, when the page gives it, the sender and text. Clicking opens the app and tells the page, which can open the conversation.
+
 # Tapple 2.62.0
 
 - **New name and icon.** WorkChat Mini is now Tapple, with a pixel apple. Sign-ins, settings and updates carry over; Start menu and desktop shortcuts are renamed on the first start. The EXE, data folder, package names and repository keep their first name so that existing installations can still update.

@@ -186,6 +186,22 @@ foreach ($name in @('messenger','facebook','youtube','discord','zalo','web')) {
     }
 }
 
+# Seasons are kept by year: Assets/Season/<year>/<part>, each with the full set of pictures.
+$seasonRoot = Join-Path $source 'Assets/Season'
+foreach ($year in @(Get-ChildItem -LiteralPath $seasonRoot)) {
+    if (-not $year.PSIsContainer -or $year.Name -notmatch '^20\d\d$') { $errors.Add("Assets/Season holds only year folders: $($year.Name)"); continue }
+    foreach ($part in @(Get-ChildItem -LiteralPath $year.FullName)) {
+        if (-not $part.PSIsContainer -or $part.Name -cnotin @('Spring','Summer','Autumn','Winter')) {
+            $errors.Add("Unknown season folder: $($year.Name)/$($part.Name)"); continue
+        }
+        foreach ($file in @('messenger.png','facebook.png','youtube.png','discord.png','zalo.png','web.png','branch.png','tapple.ico')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $part.FullName $file) -PathType Leaf)) {
+                $errors.Add("Season picture missing: $($year.Name)/$($part.Name)/$file")
+            }
+        }
+    }
+}
+
 # 2.50 CS8602: A null check on a generated WPF FIELD is insufficient when
 # later statements/calls can invalidate the compiler's field flow state.
 # Ensure the responsive method captures a stable local, guards it, and uses

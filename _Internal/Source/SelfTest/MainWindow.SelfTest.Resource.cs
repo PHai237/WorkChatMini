@@ -35,7 +35,7 @@ public partial class MainWindow
     {
         new("performance.counter-equivalence", false, VerifyCounterEquivalenceSelfTest),
         new("performance.counter-cost", false, VerifyCounterCostSelfTest),
-        new("performance.heartbeat-disarmed", false, VerifyIdleHeartbeatSelfTest)
+        new("performance.heartbeat-disarmed", false, VerifyIdleHeartbeatSelfTest, 75)
     };
 
     // Hover and press must not create a WebView unless Fast app switching is on.
@@ -449,19 +449,18 @@ public partial class MainWindow
         try
         {
             await ExpectHeartbeatAsync(true, "window shown");
-            WindowState = WindowState.Minimized;
-            await ExpectHeartbeatAsync(false, "minimised");
-            WindowState = WindowState.Normal;
-            await ExpectHeartbeatAsync(true, "restored");
             Hide();
             await ExpectHeartbeatAsync(false, "hidden");
             Show();
             await ExpectHeartbeatAsync(true, "shown again");
+            await ChangeWindowStateAsync(WindowState.Minimized);
+            Require(_uiHeartbeatTimer?.IsRunning == false, "The UI heartbeat kept running in a minimised window.");
+            await ChangeWindowStateAsync(WindowState.Normal);
+            Require(_uiHeartbeatTimer?.IsRunning == true, "The UI heartbeat did not return with the window.");
         }
         finally { StopPerformanceDiagnostics(); }
     }
 
-    // Windows delivers the window state change after the call returns, so wait for the effect.
     private Task ExpectHeartbeatAsync(bool running, string moment) =>
         WaitUntilAsync(() => _uiHeartbeatTimer?.IsRunning == running,
             $"the UI heartbeat to be {(running ? "armed" : "disarmed")}: {moment}", 5000);

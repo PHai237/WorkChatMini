@@ -34,6 +34,9 @@ public sealed class AppSettings
     public bool BackgroundAudioEnabled { get; set; } = false;
     // Opt-in: load an app as soon as the pointer rests on its icon. Costs RAM for apps never opened.
     public bool FastAppSwitchingEnabled { get; set; } = false;
+    // Season looks come and go by date (SeasonalTheme.All). The id is the last one that was announced.
+    public bool SeasonThemeEnabled { get; set; } = true;
+    public string? LastSeasonGreeted { get; set; }
     // The global key that stops Tapple and opens it again (GlobalHotKey.Choices, or "Off").
     public string StopKey { get; set; } = GlobalHotKey.DefaultId;
     // Allow service-origin notifications while Tapple stays running (including tray).

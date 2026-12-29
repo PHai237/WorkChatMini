@@ -36,7 +36,7 @@ public partial class MainWindow
     private bool _settingsCompact;
 
     private static readonly string[] SettingsPages =
-        { "root", "downloads", "chat-alerts", "new-window", "zoom", "playback", "resource", "window", "size", "position", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer" };
+        { "root", "downloads", "chat-alerts", "new-window", "zoom", "playback", "resource", "window", "size", "position", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer", "season-theme" };
 
     private void ToggleSettingsFlyout()
     {
@@ -241,7 +241,7 @@ public partial class MainWindow
 
     private static string ParentSettingsPage(string page) => page switch
     {
-        "resource" or "sleep-timer" => "playback", "size" or "position" => "window", "shortcuts" or "vencord" or "stop-key" => "tools", _ => "root"
+        "resource" or "sleep-timer" => "playback", "size" or "position" or "season-theme" => "window", "shortcuts" or "vencord" or "stop-key" => "tools", _ => "root"
     };
 
     private void ShowSettingsPage(string page)
@@ -263,7 +263,7 @@ public partial class MainWindow
             "zoom" => $"Zoom · {_activeSite}", "playback" => "Playback", "resource" => $"Resource policy · {_activeSite}",
             "window" => "Window", "size" => "Window size", "position" => "Position", "tools" => "Tools",
             "shortcuts" => "Keyboard shortcuts", "vencord" => "Discord + Vencord", "stop-key" => "Stop and open key",
-            "sleep-timer" => "Sleep timer", _ => "Settings"
+            "sleep-timer" => "Sleep timer", "season-theme" => "Season theme", _ => "Settings"
         };
         PopulateSettingsNavigation();
         switch (page)
@@ -308,6 +308,7 @@ public partial class MainWindow
                 SettingsAction("Position", () => ShowSettingsPage("position"), next: true, value: PositionSummary());
                 SettingsSwitch("Always on top", _settings.AlwaysOnTop,
                     value => AlwaysOnTopCheckBox.IsChecked = value);
+                SettingsAction("Season theme", () => ShowSettingsPage("season-theme"), next: true, value: _settings.SeasonThemeEnabled ? "On" : "Off");
                 break;
             case "size":
                 foreach (var (name, preset) in new[] {
@@ -339,6 +340,7 @@ public partial class MainWindow
             case "vencord": AddVencordSettingsRows(); break;
             case "shortcuts": AddShortcutSettingsRows(); break;
             case "stop-key": AddStopKeySettingsRows(); break;
+            case "season-theme": AddSeasonSettingsRows(); break;
             case "sleep-timer": AddSleepTimerSettingsRows(); break;
         }
         _settingsFlyoutScroll?.ScrollToTop();

@@ -37,6 +37,7 @@ public partial class MainWindow
             UpdateMemoryPressureState(snapshot, "sweep");
             UpdateUserAwayState();
             RefreshRailBadges();
+            RefreshSeason(DateTime.Now);
             ApplyKeepAliveMemoryTargets();
             await RunMemorySaverSweepAsync();
 

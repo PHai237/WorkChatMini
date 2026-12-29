@@ -308,11 +308,16 @@ internal sealed class AppUpdateWindow : Window
     {
         if (Busy || _updaterLaunched) return;
         var dialog = new OpenFileDialog { Title = "Select WorkChat-Update.zip", Filter = "ZIP packages (*.zip)|*.zip", CheckFileExists = true };
-        if (dialog.ShowDialog(this) != true) return;
+        if (dialog.ShowDialog(this) == true)
+            _ = UsePackageAsync(dialog.FileName);
+    }
+
+    internal Task UsePackageAsync(string path)
+    {
         _remote = null;
-        _localPackage = dialog.FileName;
+        _localPackage = path;
         SetNotes(Array.Empty<string>());
-        _ = UpdateAsync();
+        return UpdateAsync();
     }
 
     private void DiscardUninstalledUpdate()
@@ -451,6 +456,13 @@ internal sealed class AppUpdateWindow : Window
             AppLogger.Warn("UPDATE", ex.Message);
             Show(UpdateStage.Ready, "The update could not be started", ex.Message);
         }
+    }
+
+    // Self-test only: a verified package from here on, so the restart decision itself can be checked.
+    internal void InstallForTest(PreparedAppUpdate prepared)
+    {
+        _ready = prepared;
+        InstallReady();
     }
 
     // Self-test only: puts the window in a state without network access or a real package.

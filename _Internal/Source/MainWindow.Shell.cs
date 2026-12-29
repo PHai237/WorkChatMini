@@ -52,6 +52,7 @@ public partial class MainWindow
         _trayIcon.ContextMenuStrip = menu;
         _trayIcon.DoubleClick += (_, _) => Dispatcher.Invoke(ShowFromTray);
         _trayIcon.BalloonTipClicked += (_, _) => Dispatcher.Invoke(OpenTrayMessageTarget);
+        _trayIcon.BalloonTipClosed += (_, _) => Dispatcher.Invoke(TrayMessageClosed);
     }
 
     private void MainWindow_SourceInitialized(object? sender, EventArgs e)

@@ -1,7 +1,5 @@
-2.62.0
-WorkChat Mini is now Tapple, with a pixel apple icon.
-Updates take one click, and a dot on the gear shows when one is ready.
-Icons count new Messenger, Discord and Zalo messages.
-YouTube gives its RAM back when you are away, and has a sleep timer.
-The screen can turn off while YouTube plays out of sight.
-Tapple opens the app you used last.
+2.63.0
+Season themes: Spring 2027 arrives by itself at midnight on 6 February, for Tết.
+Every app icon dresses up, with a gold accent and a peach branch. No update or restart needed.
+See it now: Settings, Window, Season theme, Preview Spring 2027.
+Zalo, Discord and Messenger alerts now look the same.
