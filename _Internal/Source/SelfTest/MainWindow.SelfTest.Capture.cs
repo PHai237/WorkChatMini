@@ -128,7 +128,20 @@ public partial class MainWindow
             RefreshSeason(DateTime.Now);
             RailBadge.SetText(MessengerButton, "3");
             RailBadge.SetText(DiscordButton, "99+");
-            await CaptureAsync($"season-{season.Year}-{season.Part.ToLowerInvariant()}-newtab-960", this);
+            await ResizeForCaptureAsync(1100, 760);
+            await CaptureAsync($"season-{season.Year}-{season.Part.ToLowerInvariant()}-full", this, _seasonGarland!.Picture);
+            foreach (MiniSite site in StatusSites)
+                PlaySeasonScene(site, force: true);
+            AdvanceSeasonScenes();
+            AdvanceSeasonScenes();
+            AdvanceSeasonScenes();
+            _seasonSceneTimer?.Stop();
+            _seasonLightTimer?.Stop();
+            _seasonGarland!.Twinkle(1);
+            await CaptureAsync($"season-{season.Year}-{season.Part.ToLowerInvariant()}-moving", this, _seasonGarland!.Picture);
+            StopSeasonScenes();
+            await ResizeForCaptureAsync(960, 640);
+            await CaptureAsync($"season-{season.Year}-{season.Part.ToLowerInvariant()}-newtab-960", this, _seasonGarland!.Picture);
             ToggleSettingsFlyout();
             await CaptureAsync($"season-{season.Year}-{season.Part.ToLowerInvariant()}-settings-960", this, _settingsFlyoutFrame!);
             ShowSettingsPage("season-theme");

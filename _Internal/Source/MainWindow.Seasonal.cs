@@ -6,24 +6,30 @@ using WpfImage = System.Windows.Controls.Image;
 
 namespace WorkChatMini;
 
-// Puts a season on the running window and takes it off again: still pictures only, nothing animated.
+// Puts a season on the running window and takes it off again. Movement: MainWindow.SeasonMotion.cs.
 // Dates and colours: SeasonalTheme. The resource sweep asks every 30 seconds, so midnight needs no timer.
 public partial class MainWindow
 {
     // The dressed icons keep the size of their tile and need a quarter more room around it.
     private const double SeasonIconScale = 1.25;
     private const double BranchNeedsWidth = 860;
+    // The longest name the title bar shows: the lights start after it and stay put when the app changes.
+    private const string LongestTitle = "Tapple · Messenger";
+    private const double RailBranchHeight = 168, RailBranchNeeds = 96;
 
     private Season? _seasonPreview;
     private Border? _seasonLine;
     private WpfImage? _seasonBranch;
+    private WpfImage? _seasonRailBranch;
+    private SeasonGarland? _seasonGarland;
+    private bool _shortcutIconsReady;
 
     private static double RailIconScale => SeasonalTheme.Active is null ? 1 : SeasonIconScale;
 
     private static Uri SeasonFile(Season season, string file) =>
         new($"pack://application:,,,/Assets/Season/{season.Id}/{file}");
 
-    private static BitmapImage SeasonPicture(Season season, string name)
+    internal static BitmapImage SeasonPicture(Season season, string name)
     {
         var picture = new BitmapImage(SeasonFile(season, $"{name}.png"));
         picture.Freeze();
@@ -57,6 +63,8 @@ public partial class MainWindow
 
     private void ShowSeason(Season? season)
     {
+        StopSeasonScenes();
+        _seasonScenes.Clear();
         SeasonalTheme.Activate(season);
         foreach (MiniSite site in StatusSites)
         {
@@ -80,11 +88,33 @@ public partial class MainWindow
             AddSeasonDecorations();
         if (_seasonLine is not null)
             _seasonLine.Visibility = season is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_seasonBranch is not null)
+        if (_seasonBranch is not null && _seasonRailBranch is not null)
         {
             _seasonBranch.Source = season is null ? null : SeasonPicture(season, "branch");
-            UpdateSeasonBranch();
+            _seasonRailBranch.Source = season is null ? null : SeasonPicture(season, "rail");
+            if (season is not null)
+                _seasonGarland?.Dress(season);
+            UpdateSeasonRoom();
         }
+        UpdateSeasonMotion();
+        if (_shortcutIconsReady)
+            ShortcutIcons.Apply(season);
+    }
+
+    // From the first quiet moment after start-up on; before that the icon files are not worth a delay.
+    private void StartShortcutIcons()
+    {
+        _shortcutIconsReady = true;
+        ShortcutIcons.Apply(SeasonalTheme.Active);
+    }
+
+    // A preview ends with the app, so its icon must not stay on the shortcuts.
+    private void EndSeasonPreviewForExit()
+    {
+        if (_seasonPreview is null || !_shortcutIconsReady)
+            return;
+        Season? due = _settings.SeasonThemeEnabled ? SeasonalTheme.For(DateTime.Now) : null;
+        ShortcutIcons.Apply(due)?.Join(TimeSpan.FromSeconds(2));
     }
 
     private void ShowSeasonTrayIcon(Uri file)
@@ -111,7 +141,7 @@ public partial class MainWindow
         // The branch hangs behind the New tab page and leaves when the page needs the room.
         _seasonBranch = new WpfImage
         {
-            Width = 207, Height = 90, IsHitTestVisible = false, Margin = new Thickness(0, 4, 0, 0),
+            Width = 207, Height = 108, IsHitTestVisible = false, Margin = new Thickness(0, 4, 0, 0),
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top
         };
         RenderOptions.SetBitmapScalingMode(_seasonBranch, BitmapScalingMode.NearestNeighbor);
@@ -120,15 +150,64 @@ public partial class MainWindow
         var layers = new Grid();
         layers.Children.Add(_seasonBranch);
         layers.Children.Add(page);
-        layers.SizeChanged += (_, _) => UpdateSeasonBranch();
+        layers.SizeChanged += (_, _) => UpdateSeasonRoom();
         BrowserNewTabOverlay.Child = layers;
+
+        // A branch grows out of the window's edge, halfway between the app buttons and Split view.
+        _seasonRailBranch = new WpfImage
+        {
+            IsHitTestVisible = false, Stretch = Stretch.Uniform,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom
+        };
+        RenderOptions.SetBitmapScalingMode(_seasonRailBranch, BitmapScalingMode.HighQuality);
+        ((Grid)RailScroller.Parent).Children.Insert(0, _seasonRailBranch);
+
+        LocationChanged += (_, _) => _seasonGarland?.Follow(LongestTitle);
+        SizeChanged += (_, _) => HangSeasonGarland();
+        DpiChanged += (_, _) => HangSeasonGarlandLater();
+        StateChanged += (_, _) => HangSeasonGarlandLater();
+        IsVisibleChanged += (_, _) => HangSeasonGarlandLater();
+        Loaded += (_, _) => HangSeasonGarlandLater();
+        RailScroller.SizeChanged += (_, _) => UpdateSeasonRoom();
+        AppSwitcherExpandedPanel.SizeChanged += (_, _) => UpdateSeasonRoom();
+        AttachSeasonMotion();
     }
 
-    private void UpdateSeasonBranch()
+    // Decorations only use room that is free: a small window shows the icons and colours alone.
+    private void UpdateSeasonRoom()
     {
+        bool active = SeasonalTheme.Active is not null;
+        static Visibility Show(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
         if (_seasonBranch?.Parent is Grid layers)
-            _seasonBranch.Visibility = SeasonalTheme.Active is not null && layers.ActualWidth >= BranchNeedsWidth
-                ? Visibility.Visible : Visibility.Collapsed;
+            _seasonBranch.Visibility = Show(active && layers.ActualWidth >= BranchNeedsWidth);
+        if (_seasonRailBranch is not null)
+        {
+            double free = RailScroller.ActualHeight - AppSwitcherExpandedPanel.ActualHeight - AppSwitcherExpandedPanel.Margin.Top - 8;
+            _seasonRailBranch.Visibility = Show(active && free >= RailBranchNeeds && _railPlan is not { Columns: > 1 });
+            double height = Math.Clamp(free, RailBranchNeeds, RailBranchHeight);
+            _seasonRailBranch.Height = height;
+            _seasonRailBranch.Margin = new Thickness(0, 0, 0, Math.Max(0, (free - height) / 2));
+        }
+        HangSeasonGarland();
+    }
+
+    private void HangSeasonGarland()
+    {
+        bool wanted = !_isExiting && SeasonalTheme.Active is not null && IsLoaded && IsWindowPresented;
+        // A season can already be on while the app starts, and only a window that is there can own another.
+        if (wanted && _seasonGarland is null)
+        {
+            _seasonGarland = new SeasonGarland(this);
+            _seasonGarland.Dress(SeasonalTheme.Active!);
+        }
+        _seasonGarland?.Hang(LongestTitle, wanted);
+    }
+
+    // Away at once with the window; back when Windows has given it its new place.
+    private void HangSeasonGarlandLater()
+    {
+        HangSeasonGarland();
+        _ = Dispatcher.BeginInvoke(new Action(HangSeasonGarland), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void AddSeasonSettingsRows()

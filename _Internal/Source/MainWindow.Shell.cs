@@ -410,6 +410,7 @@ public partial class MainWindow
     private void ExitApplication()
     {
         AppLogger.Info("APP", "Exiting");
+        EndSeasonPreviewForExit();
         StopBackgroundWorkForExit("app-exit");
         MuteAllWebViews();
         CloseCompanionWindows();

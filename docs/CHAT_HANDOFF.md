@@ -1,11 +1,25 @@
 # CHAT HANDOFF — Tapple (trước 2.62.0: WorkChat Mini)
 
-Cập nhật: 2026-12-29, WCM-018, version 2.63.0 (branch `wcm-018-seasons`). 2.62.0 đã phát hành.
+Cập nhật: 2026-12-29, WCM-020, version 2.64.1 (đã commit, chờ BUILD, test trên Windows rồi Owner chạy PUSH). 2.64.0 chưa phát hành: PUSH dừng vì thư mục có thay đổi mới, chưa có gì lên GitHub; 2.64.1 gồm cả 2.64.0. Bài học: không ghi file vào repo khi PUSH.bat đang chạy.
+
+## WCM-020 — Tapple 2.64.1 (dây đèn lên thanh tiêu đề)
+- Owner báo dây đèn ở hàng riêng làm trang web thấp đi 22,5 DIP. Nay dây treo trên thanh tiêu đề, từ sau tên dài nhất ("Tapple · Messenger") tới trước nút thu nhỏ; trang giữ đủ chiều cao. Đừng đưa trang trí trở lại hàng riêng trong lưới.
+- Windows vẽ thanh tiêu đề, nên dây là một cửa sổ trong suốt thuộc cửa sổ chính (`SeasonGarland.cs`): không nhận chuột, không lấy focus, đi theo khi kéo, ẩn khi cửa sổ chính ẩn/thu nhỏ hoặc hẹp.
+- Cành đào trên rail nằm giữa icon Web và nút Split (Owner yêu cầu); gốc mọc từ mép trái nên ảnh `rail.png` phải bắt đầu ở cột 0.
+- Ảnh mới mỗi mùa: `garland-end.png` (hoa ở hai đầu dây). `core.season-motion` kiểm vị trí, đi theo, ẩn hiện và chiều cao trang.
+- Kiểm chứng: C# biên dịch sạch, SOURCE-CHECK PASS. **Chưa** BUILD WPF, chưa AUTO-TEST, chưa xem ảnh.
+
+## WCM-019 — Tapple 2.64.0 (trang trí và chuyển động mùa xuân, icon ngoài cửa sổ)
+- **Trang trí:** dây đèn (2.64.1 đã chuyển lên thanh tiêu đề, xem WCM-020); cành đào ở phần trống của rail; lì xì trên cành New tab. `UpdateSeasonRoom` quyết định chỗ.
+- **Chuyển động (Owner yêu cầu, ngoại lệ của luật "không animation lặp để trang trí"):** `MainWindow.SeasonMotion.cs`. Đèn đổi 1,1 giây/lần; mỗi icon có cảnh 8 khung `<app>-move.png`, chạy khi rê chuột, có tin mới và thỉnh thoảng. Dừng hẳn khi cửa sổ không ở phía trước, ẩn, thu nhỏ, Windows tắt animation hoặc RAM critical. Chưa đo CPU.
+- **Icon cũ ở Start:** lối tắt đã trỏ đúng EXE mới; Explorer giữ hình cũ theo đường dẫn EXE không đổi. `ShortcutIcons.cs` cho lối tắt trỏ tới file `.ico` riêng trong `%LOCALAPPDATA%\WorkChatMini\Icons`, đổi theo mùa, chỉ sửa lối tắt trỏ đúng EXE đang chạy. Đổi `Assets/tapple.ico` thì tăng số trong `DefaultFile`.
+- Case mới (Quick): `core.season-motion`, `core.shortcut-icons`.
+- Kiểm chứng: C# biên dịch sạch, SOURCE-CHECK PASS. Trên Windows: BUILD OK, Full 97/97, session-end 2/2, Capture OK; đã xem 3 ảnh season-2027-spring (full, moving, newtab-960). Chưa kiểm trên máy thật: icon Start sau khi cập nhật, chuyển động khi dùng thật, CPU.
 
 ## WCM-018 — Tapple 2.63.0 (theme theo mùa: Spring 2027, thông báo đồng bộ)
 - **Theme theo mùa:** danh sách mùa ở `SeasonalTheme.All`; hiện có Spring 2027 (0h 6/2/2027 mùng 1 Tết đến 0h 6/5/2027 Lập hạ). `RefreshSeason` chạy theo sweep 30 giây nên đổi ngay trong cửa sổ đang mở, không cần update hay restart; hết mùa tự trả về như cũ. Settings → Window → Season theme: bật/tắt (mặc định bật) và Preview.
 - 4 brush màu nhấn trong `WorkChatTheme.xaml` bind vào `SeasonalTheme.Colors`. Binding giữ cho brush không bị WPF đóng băng; đừng đổi lại thành màu cố định.
-- **Thêm mùa mới (hè, thu, đông):** tạo `Assets/Season/<năm>/<Spring|Summer|Autumn|Winter>/` gồm 6 icon 160x160 (ô icon 128 px, giữa đáy), `branch.png`, `tapple.ico`; thêm một dòng vào `SeasonalTheme.All`. Mỗi năm một thư mục, tính từ 2027; đủ bốn mùa thì đóng, không sửa nữa. SOURCE-CHECK kiểm tên thư mục và đủ ảnh. Test và capture tự chạy cho mọi mùa.
+- **Thêm mùa mới (hè, thu, đông):** tạo `Assets/Season/<năm>/<Spring|Summer|Autumn|Winter>/` gồm 6 icon 160x160 (ô icon 128 px, giữa đáy), 6 cảnh `<app>-move.png` (8 khung), `rail.png`, `branch.png`, `garland-1/2.png`, `garland-end.png`, `tapple.ico`; thêm một dòng vào `SeasonalTheme.All`. Mỗi năm một thư mục, tính từ 2027; đủ bốn mùa thì đóng, không sửa nữa. SOURCE-CHECK kiểm tên thư mục và đủ ảnh. Test và capture tự chạy cho mọi mùa.
 - Icon của file EXE (lối tắt, taskbar đã ghim) không đổi theo mùa; icon cửa sổ và khay thì có.
 - **Thông báo:** log 28-29/12: Zalo 97 lần do trang báo, Messenger 20 lần do app, Discord lẫn cả hai. Nay mọi thông báo đi qua icon khay (`e.Handled = true`, tự báo ReportShown/Clicked/Closed cho trang). Không ghi log nội dung.
 - Giới hạn: Messenger không cho tên người gửi. Bấm thông báo có mở đúng cuộc trò chuyện hay không tuỳ trang; chưa thử với tài khoản thật.

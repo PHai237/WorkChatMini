@@ -1,3 +1,13 @@
+# Tapple 2.64.1
+
+- **The spring lights hang on the title bar** between the app's name and the window buttons. Pages keep their full height. Version 2.64.0 gave the lights a strip of their own and was not published; this version includes the rest of it. The title bar still drags the window and its buttons work as before; a narrow window shows no lights.
+
+# Tapple 2.64.0
+
+- **Spring 2027 is livelier.** A string of lights with mai blossoms and lì xì above the page, a peach branch in the free part of the rail, and lì xì on the New tab branch. Small windows keep their room and show only the icons and colours.
+- **Every app icon has a one-second scene:** Messenger's petals fall, Facebook's scarf sways, YouTube's lion shakes its head and blinks, Discord's goat twitches its ears and rings its bell, Zalo holds out the envelope, Web's bánh chưng steams. They play when pointed at, when a message arrives and now and then. Nothing moves while Tapple is in the background, hidden or minimised, when Windows animations are off or when memory is critical.
+- **The app's icon outside its window is the apple now.** Windows remembered the old picture for the unchanged EXE path. Tapple's own Start, desktop and taskbar shortcuts now use icon files of their own, which also follow the season.
+
 # Tapple 2.63.0
 
 - **Season themes, starting with Spring 2027.** At midnight on 6 February (mùng 1 Tết, the year of the Goat) Tapple changes its icons and colours in the running window, and changes back on 6 May. No update or restart is needed. Messenger gets a peach branch, Facebook a red khăn đóng and scarf, YouTube a lion head, Discord goat horns and a bell, Zalo hands giving lì xì, Web a bánh chưng, with a gold accent and a peach branch on the New tab page. Settings → Window → Season theme switches it off or previews it.

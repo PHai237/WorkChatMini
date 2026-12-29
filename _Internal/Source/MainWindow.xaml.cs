@@ -318,6 +318,7 @@ public partial class MainWindow : Window
             }
             await EnsureChatAlertSitesReadyAsync();
             ShortcutRename.Run();
+            StartShortcutIcons();
             AppLogger.Info("APP", $"Post-startup work completed | elapsedMs={_startupStopwatch.ElapsedMilliseconds} | chatAlerts={_settings.ChatNotificationsEnabled} | vpnProbe=on-demand");
         }
         catch (Exception ex)

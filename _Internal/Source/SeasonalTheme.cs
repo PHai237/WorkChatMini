@@ -4,7 +4,8 @@ using WpfColor = System.Windows.Media.Color;
 namespace WorkChatMini;
 
 // One look for one stretch of the year. Pictures are in Assets/Season/<Year>/<Part>/: one 160 px icon
-// per app (its tile stays 128 px, bottom centre), branch.png for the New tab page and tapple.ico.
+// per app (its tile stays 128 px, bottom centre) and its scene <app>-move.png (8 such frames side by
+// side), rail.png, branch.png for the New tab page, garland-1/-2.png and tapple.ico.
 // Each year has its own folder with Spring, Summer, Autumn and Winter, and is left alone once complete.
 internal sealed record Season(int Year, string Part, DateTime From, DateTime Until, string Greeting,
     string Accent, string AccentSoft, string AccentOutline, string OnAccent, string Caption)

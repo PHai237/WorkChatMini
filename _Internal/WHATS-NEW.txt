@@ -1,5 +1,5 @@
-2.63.0
-Season themes: Spring 2027 arrives by itself at midnight on 6 February, for Tết.
-Every app icon dresses up, with a gold accent and a peach branch. No update or restart needed.
-See it now: Settings, Window, Season theme, Preview Spring 2027.
-Zalo, Discord and Messenger alerts now look the same.
+2.64.1
+Spring 2027 is livelier: twinkling lights on the title bar, a peach branch and lì xì on the left.
+Every app icon has its own small scene: point at it, or wait for a message.
+Nothing moves while Tapple is in the background, so games are not slowed down.
+The Start and desktop icon is the apple now, and follows the season too.

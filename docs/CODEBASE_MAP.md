@@ -1,4 +1,4 @@
-# Tapple — Codebase map (2.63.0)
+# Tapple — Codebase map (2.64.1)
 
 Official working copy: `Workchat`. The complete repository and local owner evidence were consolidated here; see `CHAT_HANDOFF.md` for cleanup blockers.
 
@@ -32,9 +32,9 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 |---|---|---|
 | Startup, shutdown, tray, keyboard, audio mute, restart | `MainWindow.xaml.cs`, `MainWindow.Shell.cs` | `App.xaml.cs` |
 | New-message counts on the rail | `MainWindow.Badges.cs`, `RailBadge.cs` (drawn by `AppIconButtonStyle`) | `UnreadTitleTracker.cs` |
-| Season themes | `SeasonalTheme.cs` (seasons, dates, colours), `MainWindow.Seasonal.cs` (shows and removes one), `Assets/Season/<year>/<part>/` | `WorkChatTheme.xaml`, `MainWindow.Chrome.cs` |
+| Season themes | `SeasonalTheme.cs` (seasons, dates, colours), `MainWindow.Seasonal.cs` (shows and removes one), `MainWindow.SeasonMotion.cs` (movement), `SeasonGarland.cs` (lights on the title bar), `Assets/Season/<year>/<part>/` | `WorkChatTheme.xaml`, `MainWindow.Chrome.cs` |
 | YouTube sleep timer | `MainWindow.SleepTimer.cs` | `MainWindow.SystemAwake.cs` |
-| Name and icon | `Assets/tapple.ico`, `ShortcutRename.cs`; the EXE, data folder and packages keep the name WorkChatMini | `WorkChatMini.csproj` |
+| Name and icon | `Assets/tapple.ico`, `ShortcutRename.cs`, `ShortcutIcons.cs`; the EXE, data folder and packages keep the name WorkChatMini | `WorkChatMini.csproj` |
 | Updates window, daily check, release notes shown in it | `AppUpdateWindow.cs`, `MainWindow.Updates.cs`, `_Internal/WHATS-NEW.txt` | `AppUpdateFeed.cs` |
 | Global key (stop everything / open again) | `MainWindow.StopKey.cs`, `GlobalHotKey.cs` (keys, fallback), `ParkedHost.cs` (process that waits while stopped) | `App.xaml.cs`, `SelfTest/MainWindow.SelfTest.IdleRelease.cs` |
 | Releasing idle Facebook, YouTube and Web tabs; restoring them | `IdleReleasePolicy.cs` (times), `MainWindow.IdleRelease.cs` | `MainWindow.MemorySaver.cs`, `MainWindow.Browser.Resource.cs` |

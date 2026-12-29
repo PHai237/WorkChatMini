@@ -194,7 +194,9 @@ foreach ($year in @(Get-ChildItem -LiteralPath $seasonRoot)) {
         if (-not $part.PSIsContainer -or $part.Name -cnotin @('Spring','Summer','Autumn','Winter')) {
             $errors.Add("Unknown season folder: $($year.Name)/$($part.Name)"); continue
         }
-        foreach ($file in @('messenger.png','facebook.png','youtube.png','discord.png','zalo.png','web.png','branch.png','tapple.ico')) {
+        foreach ($file in @('messenger.png','facebook.png','youtube.png','discord.png','zalo.png','web.png',
+                            'messenger-move.png','facebook-move.png','youtube-move.png','discord-move.png','zalo-move.png','web-move.png',
+                            'rail.png','branch.png','garland-1.png','garland-2.png','garland-end.png','tapple.ico')) {
             if (-not (Test-Path -LiteralPath (Join-Path $part.FullName $file) -PathType Leaf)) {
                 $errors.Add("Season picture missing: $($year.Name)/$($part.Name)/$file")
             }

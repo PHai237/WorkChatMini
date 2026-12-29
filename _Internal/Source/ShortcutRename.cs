@@ -51,7 +51,9 @@ internal static class ShortcutRename
     private static dynamic Shell() =>
         Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", throwOnError: true)!)!;
 
-    internal static string ReadTarget(string shortcut) => (string)Shell().CreateShortcut(shortcut).TargetPath;
+    internal static dynamic Open(string shortcut) => Shell().CreateShortcut(shortcut);
+
+    internal static string ReadTarget(string shortcut) => (string)Open(shortcut).TargetPath;
 
     internal static void CreateForTest(string shortcut, string target)
     {

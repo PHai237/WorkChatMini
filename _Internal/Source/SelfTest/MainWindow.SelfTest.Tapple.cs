@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Web.WebView2.Core;
+using WpfPoint = System.Windows.Point;
 
 namespace WorkChatMini;
 
@@ -200,7 +201,11 @@ public partial class MainWindow
         {
             foreach (MiniSite site in StatusSites)
                 Require(SeasonPicture(season, site.ToString().ToLowerInvariant()) is { PixelWidth: 160, PixelHeight: 160 }, $"{season.Id} has no icon for {site}.");
-            Require(SeasonPicture(season, "branch").PixelWidth > 0, $"{season.Id} has no New tab picture.");
+            foreach (MiniSite site in StatusSites)
+                Require(SeasonPicture(season, site.ToString().ToLowerInvariant() + "-move") is { PixelWidth: 160 * SeasonFrames, PixelHeight: 160 },
+                    $"{season.Id} has no scene for {site}.");
+            foreach (string name in new[] { "branch", "rail", "garland-1", "garland-2", "garland-end" })
+                Require(SeasonPicture(season, name).PixelWidth > 0, $"{season.Id} has no picture '{name}'.");
         }
 
         var accent = (System.Windows.Media.SolidColorBrush)System.Windows.Application.Current.FindResource("ShellAccentBrush");
@@ -226,6 +231,97 @@ public partial class MainWindow
                 Math.Abs(icon.Width - size) < 0.01 && _seasonLine is { Visibility: Visibility.Collapsed }, "Something of the season was left behind.");
         }
         finally { EndSelfTestSeason(); }
+        return Task.CompletedTask;
+    }
+
+    // A scene plays once and ends on the still picture; decorations use free room only; nothing runs unseen.
+    private async Task VerifySeasonMotionSelfTest()
+    {
+        Season spring = SeasonalTheme.All[0];
+        _settings.LastSeasonGreeted = spring.Id;
+        double width = Width, height = Height;
+        try
+        {
+            double page = WebViewHostGrid.ActualHeight;
+            ShowSeason(spring);
+            UpdateLayout();
+            Require(Math.Abs(WebViewHostGrid.ActualHeight - page) < 0.5, $"The season takes height from the page ({page:0} -> {WebViewHostGrid.ActualHeight:0}).");
+            var icon = (System.Windows.Controls.Image)YouTubeButton.Content;
+            PlaySeasonScene(MiniSite.YouTube, force: true);
+            var seen = new HashSet<System.Windows.Media.ImageSource>();
+            await WaitUntilAsync(() => { seen.Add(icon.Source); return !_seasonPlaying.ContainsKey(MiniSite.YouTube); }, "the scene to end", 5000);
+            Require(seen.Count >= SeasonFrames / 2 && ReferenceEquals(icon.Source, _seasonScenes[MiniSite.YouTube][0]) &&
+                _seasonSceneTimer is { IsEnabled: false }, $"The scene did not play through and stop (pictures={seen.Count}).");
+
+            Width = 960;
+            Height = 760;
+            UpdateLayout();
+            await WaitUntilAsync(() => _seasonGarland is { IsVisible: true, ActualWidth: > 300 } && _seasonRailBranch is { IsVisible: true },
+                "the lights and the rail branch in a tall window", 3000);
+            Require(_seasonRailBranch!.ActualHeight <= RailScroller.ActualHeight - AppSwitcherExpandedPanel.ActualHeight,
+                "The rail branch reaches behind the app icons.");
+            UpdateLayout();
+            double above = _seasonRailBranch.TranslatePoint(new WpfPoint(0, 0), RailScroller).Y - AppSwitcherExpandedPanel.ActualHeight,
+                below = RailScroller.ActualHeight - _seasonRailBranch.TranslatePoint(new WpfPoint(0, _seasonRailBranch.ActualHeight), RailScroller).Y;
+            Require(Math.Abs(above - below) < 24, $"The rail branch is not in the middle of the free room (above={above:0}, below={below:0}).");
+            // On the title bar only: above the page, right of the title, clear of the window buttons.
+            Require(_seasonGarland!.LetsClicksThrough, "The lights would catch clicks meant for the title bar.");
+            WpfPoint corner = ExpandedShellGrid.PointToScreen(new WpfPoint(0, 0)), lights = _seasonGarland.Picture.PointToScreen(new WpfPoint(0, 0)),
+                lightsEnd = _seasonGarland.Picture.PointToScreen(new WpfPoint(_seasonGarland.Picture.ActualWidth, 0)),
+                pageEnd = ExpandedShellGrid.PointToScreen(new WpfPoint(ExpandedShellGrid.ActualWidth, 0));
+            Require(lights.Y < corner.Y && lights.X > corner.X + 100 && lightsEnd.X < pageEnd.X - 100,
+                $"The lights hang in the wrong place ({lights} to {lightsEnd}; page {corner} to {pageEnd}).");
+            Left += 40;
+            await WaitUntilAsync(() => Math.Abs(_seasonGarland.Picture.PointToScreen(new WpfPoint(0, 0)).X - lights.X -
+                (ExpandedShellGrid.PointToScreen(new WpfPoint(0, 0)).X - corner.X)) < 2, "the lights to follow the window", 3000);
+            Left -= 40;
+            Height = 300;
+            Width = 420;
+            UpdateLayout();
+            await WaitUntilAsync(() => _seasonGarland is { IsVisible: false } && _seasonRailBranch is { IsVisible: false },
+                "a small window to keep its room", 3000);
+            Width = 960;
+            await WaitUntilAsync(() => _seasonGarland is { IsVisible: true }, "the lights to come back", 3000);
+
+            PlaySeasonScene(MiniSite.YouTube, force: true);
+            Hide();
+            Require(_seasonLightTimer is not { IsEnabled: true } && _seasonSceneTimer is { IsEnabled: false } && _seasonPlaying.Count == 0,
+                "Something keeps moving in a hidden window.");
+            Require(!_seasonGarland.IsVisible, "The lights stayed on the screen without the window.");
+            Show();
+        }
+        finally
+        {
+            Width = width;
+            Height = height;
+            EndSelfTestSeason();
+        }
+        Require(_seasonGarland is { IsVisible: false } && _seasonRailBranch is { Visibility: Visibility.Collapsed },
+            "Decorations stayed after the season.");
+    }
+
+    // Real shortcut files in a test folder: only the one that opens this EXE changes its picture.
+    private Task VerifyShortcutIconsSelfTest()
+    {
+        string folder = Path.Combine(AppRuntime.DataDirectory, "ShortcutIconSelfTest", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string executable = Environment.ProcessPath ?? throw new InvalidOperationException("The process path is unknown.");
+            string own = Path.Combine(folder, "Tapple.lnk"), other = Path.Combine(folder, "WorkChatMini.lnk");
+            ShortcutRename.CreateForTest(own, executable);
+            ShortcutRename.CreateForTest(other, Path.Combine(Environment.SystemDirectory, "notepad.exe"));
+            string plain = ShortcutIcons.WriteIcon(null, folder), spring = ShortcutIcons.WriteIcon(SeasonalTheme.All[0], folder);
+            Require(plain != spring && new FileInfo(plain).Length > 1000 && new FileInfo(spring).Length > 1000, "The icon files are missing.");
+            string otherBefore = (string)ShortcutRename.Open(other).IconLocation;
+            Require(ShortcutIcons.ApplyIn(folder, executable, spring) == 1 &&
+                ((string)ShortcutRename.Open(own).IconLocation).StartsWith(spring, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(ShortcutRename.ReadTarget(own), executable, StringComparison.OrdinalIgnoreCase), "The shortcut did not take the season's icon.");
+            Require((string)ShortcutRename.Open(other).IconLocation == otherBefore, "Another program's shortcut was changed.");
+            Require(ShortcutIcons.ApplyIn(folder, executable, plain) == 1 && ShortcutIcons.ApplyIn(folder, executable, plain) == 0,
+                "The normal icon did not return, or is written again each time.");
+        }
+        finally { Directory.Delete(folder, recursive: true); }
         return Task.CompletedTask;
     }
 

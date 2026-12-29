@@ -30,7 +30,10 @@ public partial class MainWindow
             System.Windows.Controls.Button button = GetSiteButton(site);
             if (RailBadge.GetText(button) == text)
                 continue;
+            bool arrived = text.Length > 0;
             RailBadge.SetText(button, text);
+            if (arrived)
+                PlaySeasonScene(site);
             AutomationProperties.SetHelpText(button, count <= 0 ? string.Empty : $"{text} new");
         }
     }
