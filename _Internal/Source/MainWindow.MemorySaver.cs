@@ -49,6 +49,8 @@ public partial class MainWindow
                 await RunBrowserTabMemorySweepAsync(DateTimeOffset.UtcNow);
             if (!_isExiting)
                 await TrimOwnMemoryWhenHiddenAsync();
+            if (!_isExiting)
+                await TidyBackgroundSitesAsync(DateTimeOffset.UtcNow, snapshot);
         }
         catch (Exception ex)
         {

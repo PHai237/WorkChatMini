@@ -26,6 +26,10 @@ public partial class MainWindow
 
     private static double RailIconScale => SeasonalTheme.Active is null ? 1 : SeasonIconScale;
 
+    // The picture of the app itself, dressed when a season is on.
+    internal static Uri AppIconFile => SeasonalTheme.Active is { } season
+        ? SeasonFile(season, "tapple.ico") : new Uri("pack://application:,,,/Assets/tapple.ico");
+
     private static Uri SeasonFile(Season season, string file) =>
         new($"pack://application:,,,/Assets/Season/{season.Id}/{file}");
 
@@ -77,7 +81,7 @@ public partial class MainWindow
             icon.Width = icon.Height = (_railPlan?.IconSize ?? 28) * RailIconScale;
         }
 
-        Uri appIcon = season is null ? new Uri("pack://application:,,,/Assets/tapple.ico") : SeasonFile(season, "tapple.ico");
+        Uri appIcon = AppIconFile;
         Icon = BitmapFrame.Create(appIcon);
         ShowSeasonTrayIcon(appIcon);
         ApplyDarkChrome(_windowHandle);
@@ -96,6 +100,8 @@ public partial class MainWindow
                 _seasonGarland?.Dress(season);
             UpdateSeasonRoom();
         }
+        if (season is null)
+            TakeDownSeasonGarland();
         UpdateSeasonMotion();
         if (_shortcutIconsReady)
             ShortcutIcons.Apply(season);
@@ -189,6 +195,14 @@ public partial class MainWindow
             _seasonRailBranch.Margin = new Thickness(0, 0, 0, Math.Max(0, (free - height) / 2));
         }
         HangSeasonGarland();
+    }
+
+    // Without a season there is no light window at all, not a hidden one.
+    private void TakeDownSeasonGarland()
+    {
+        _seasonGarland = null;
+        foreach (SeasonGarland lights in OwnedWindows.OfType<SeasonGarland>().ToArray())
+            lights.Close();
     }
 
     private void HangSeasonGarland()

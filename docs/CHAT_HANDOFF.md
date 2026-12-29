@@ -1,6 +1,12 @@
 # CHAT HANDOFF — Tapple (trước 2.62.0: WorkChat Mini)
 
-Cập nhật: 2026-12-29, WCM-020, version 2.64.1 (đã commit, chờ BUILD, test trên Windows rồi Owner chạy PUSH). 2.64.0 chưa phát hành: PUSH dừng vì thư mục có thay đổi mới, chưa có gì lên GitHub; 2.64.1 gồm cả 2.64.0. Bài học: không ghi file vào repo khi PUSH.bat đang chạy.
+Cập nhật: 2026-12-29, WCM-021, version 2.65.0. 2.64.1 đã phát hành (GitHub Release validation đạt). Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+
+## WCM-021 — Tapple 2.65.0 (bảng Updates mới, dây đèn còn sót, dọn RAM nền)
+- **Dây đèn còn sót sau khi tắt Preview (Owner báo, 2.64.1):** log ghi mùa đã tắt nhưng cửa sổ dây đèn vẫn hiện. Nguyên nhân chính xác chưa chứng minh; test cũ chỉ hỏi WPF (`IsVisible`) nên không bắt được. Nay hết mùa thì đóng hẳn mọi `SeasonGarland`, ẩn tạm thì ra lệnh thẳng cho Windows, và `core.season-motion` đếm cửa sổ thật bằng Win32 qua ẩn/hiện, thu nhỏ, bật/tắt ba lần.
+- **Bảng Updates:** thiết kế lại theo yêu cầu Owner, bỏ nút Advanced. Cài từ ZIP là nút thư mục, chỉ hiện ở trạng thái Current và Failed. Nguồn, SHA-256 và "not code-signed" luôn hiện trước khi cài.
+- **RAM:** log 29/12: tổng 1,8–2,1 GiB, renderer khoảng 1,4 GiB, chủ yếu do Messenger/Discord/Zalo luôn thức để báo tin. `MainWindow.BackgroundTidy.cs`: app chat đã về mức Low được yêu cầu thu gom rác (`HeapProfiler.collectGarbage`), mỗi app tối đa 20 phút/lần, mỗi sweep một app; bỏ qua khi có call, âm thanh, download. Không đổi ngưỡng Memory Saver. **Hiệu quả chưa đo:** xem dòng `Background tidy | site=… | privateMemoryMiB=a->b` trong log rồi quyết định giữ hay bỏ.
+- Case mới: `resource.background-tidy`.
 
 ## WCM-020 — Tapple 2.64.1 (dây đèn lên thanh tiêu đề)
 - Owner báo dây đèn ở hàng riêng làm trang web thấp đi 22,5 DIP. Nay dây treo trên thanh tiêu đề, từ sau tên dài nhất ("Tapple · Messenger") tới trước nút thu nhỏ; trang giữ đủ chiều cao. Đừng đưa trang trí trở lại hàng riêng trong lưới.

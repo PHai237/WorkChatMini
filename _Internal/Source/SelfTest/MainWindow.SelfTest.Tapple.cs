@@ -287,8 +287,27 @@ public partial class MainWindow
             Hide();
             Require(_seasonLightTimer is not { IsEnabled: true } && _seasonSceneTimer is { IsEnabled: false } && _seasonPlaying.Count == 0,
                 "Something keeps moving in a hidden window.");
-            Require(!_seasonGarland.IsVisible, "The lights stayed on the screen without the window.");
+            Require(SeasonGarland.CountOnScreen() == 0, "The lights stayed on the screen without the window.");
             Show();
+            await WaitUntilAsync(() => SeasonGarland.CountOnScreen() == 1, "exactly one string of lights after the window returns", 3000);
+            await ChangeWindowStateAsync(WindowState.Minimized);
+            await WaitUntilAsync(() => SeasonGarland.CountOnScreen() == 0, "the lights to leave with a minimised window", 3000);
+            await ChangeWindowStateAsync(WindowState.Normal);
+            await WaitUntilAsync(() => SeasonGarland.CountOnScreen() == 1, "the lights to return with the window", 3000);
+
+            // The way a preview is ended and started again by hand.
+            for (int round = 0; round < 3; round++)
+            {
+                ShowSeason(null);
+                Require(SeasonGarland.CountOnScreen() == 0, $"The lights stayed after the season ended (round {round}).");
+                ShowSeason(spring);
+                await WaitUntilAsync(() => SeasonGarland.CountOnScreen() == 1, "the lights of the new season", 3000);
+            }
+            ShowSeason(null);
+            await ChangeWindowStateAsync(WindowState.Minimized);
+            await ChangeWindowStateAsync(WindowState.Normal);
+            await Task.Delay(300);
+            Require(SeasonGarland.CountOnScreen() == 0, "The lights came back without a season.");
         }
         finally
         {
@@ -296,7 +315,7 @@ public partial class MainWindow
             Height = height;
             EndSelfTestSeason();
         }
-        Require(_seasonGarland is { IsVisible: false } && _seasonRailBranch is { Visibility: Visibility.Collapsed },
+        Require(_seasonGarland is null && SeasonGarland.CountOnScreen() == 0 && _seasonRailBranch is { Visibility: Visibility.Collapsed },
             "Decorations stayed after the season.");
     }
 

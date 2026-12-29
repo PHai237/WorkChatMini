@@ -1,3 +1,9 @@
+# Tapple 2.65.0
+
+- **The Updates window is redesigned.** The app, the state and the two versions come first, then what is new, with one progress bar per step. The Advanced button is gone: installing from a downloaded file is a folder button that shows when Tapple is up to date or a check has failed.
+- **The season's lights leave with the season.** After ending a preview they could stay on the title bar. The light window is now closed when a season ends, and tests ask Windows itself whether it is gone.
+- **Background tidy.** A chat app that has settled in the background is asked, at most every 20 minutes, to collect memory it no longer uses. Its page, connection and alerts stay; calls, sound and downloads are left alone. The gain is written to the log and is not measured yet.
+
 # Tapple 2.64.1
 
 - **The spring lights hang on the title bar** between the app's name and the window buttons. Pages keep their full height. Version 2.64.0 gave the lights a strip of their own and was not published; this version includes the rest of it. The title bar still drags the window and its buttons work as before; a narrow window shows no lights.

@@ -1,5 +1,4 @@
-2.64.1
-Spring 2027 is livelier: twinkling lights on the title bar, a peach branch and lì xì on the left.
-Every app icon has its own small scene: point at it, or wait for a message.
-Nothing moves while Tapple is in the background, so games are not slowed down.
-The Start and desktop icon is the apple now, and follows the season too.
+2.65.0
+The Updates window has a new, simpler look.
+Ending the season preview takes the lights off the title bar as well.
+Chat apps in the background are asked to give back memory they no longer need.

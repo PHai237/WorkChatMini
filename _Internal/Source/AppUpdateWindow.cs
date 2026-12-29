@@ -5,10 +5,12 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 // Avoid WPF / WinForms / System.Drawing ambiguities (UseWindowsForms=true).
 using Button = System.Windows.Controls.Button;
 using Brush = System.Windows.Media.Brush;
 using FontFamily = System.Windows.Media.FontFamily;
+using WpfImage = System.Windows.Controls.Image;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 
 namespace WorkChatMini;
@@ -23,21 +25,24 @@ internal sealed class AppUpdateWindow : Window
     internal const string OfficialFeedUrl = "https://phai237.github.io/WorkChatMini/latest.json";
     private static readonly string[] StepNames = { "Download", "Verify", "Restart" };
 
+    private const double DesignWidth = 440;
+
     private readonly Action _exitApp;
     private readonly Func<string?> _updateBlocker;
-    private readonly TextBlock _symbol;
+    private readonly WpfImage _appIcon;
+    private readonly Border _badge;
+    private readonly TextBlock _badgeSymbol;
     private readonly TextBlock _heading;
     private readonly TextBlock _detail;
-    private readonly Border _notes;
+    private readonly StackPanel _versions;
+    private readonly TextBlock _newVersion;
+    private readonly StackPanel _notes = new();
     private readonly StackPanel _notesList = new();
-    private readonly StackPanel _progress;
-    private readonly ColumnDefinition _progressDone = new() { Width = new GridLength(0, GridUnitType.Star) };
-    private readonly ColumnDefinition _progressLeft = new() { Width = new GridLength(1, GridUnitType.Star) };
-    private readonly TextBlock[] _steps;
-    private readonly TextBlock _reassurance;
+    private readonly Grid _progress = new();
+    private readonly List<(ColumnDefinition Done, ColumnDefinition Left, TextBlock Name)> _steps = new();
+    private readonly StackPanel _source;
     private readonly Button _primary;
     private readonly Button _secondary;
-    private readonly Button _advancedToggle;
     private readonly Button _choose;
 
     private UpdateStage _stage;
@@ -63,7 +68,7 @@ internal sealed class AppUpdateWindow : Window
         _exitApp = exitApp;
         _updateBlocker = updateBlocker;
         Title = "Tapple · Updates";
-        Width = 500;
+        Width = DesignWidth;
         MinWidth = 300;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -74,34 +79,50 @@ internal sealed class AppUpdateWindow : Window
         UseLayoutRounding = true;
         ShowInTaskbar = false;
 
-        _symbol = new TextBlock
+        // The app, what is going on, and from which version to which.
+        _appIcon = new WpfImage { Width = 64, Height = 64, Source = LargestAppIcon() };
+        RenderOptions.SetBitmapScalingMode(_appIcon, BitmapScalingMode.HighQuality);
+        _badgeSymbol = Glyph("", 11);
+        _badge = new Border
         {
-            FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = Number("TextDisplaySize"),
-            Width = 34, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 0, 0)
+            Width = 24, Height = 24, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(3),
+            BorderBrush = Theme("ShellSurfaceBrush"), Child = _badgeSymbol,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, -7, -5)
         };
-        _heading = Label("TextDisplaySize", "ShellTextBrush", FontWeights.SemiBold);
+        var picture = new Grid { Width = 64, Height = 64, HorizontalAlignment = System.Windows.HorizontalAlignment.Center };
+        picture.Children.Add(_appIcon);
+        picture.Children.Add(_badge);
+        _heading = Label("TextDisplaySize", "ShellTextBrush", FontWeights.SemiBold, top: 16);
+        _heading.TextAlignment = TextAlignment.Center;
         AutomationProperties.SetLiveSetting(_heading, AutomationLiveSetting.Polite);
-        _detail = Label("TextBodySize", "ShellMutedBrush", top: 2);
-        var titles = new StackPanel();
-        titles.Children.Add(_heading);
-        titles.Children.Add(_detail);
-        var top = new DockPanel();
-        top.Children.Add(_symbol);
-        top.Children.Add(titles);
-
-        var notesContent = new StackPanel();
-        notesContent.Children.Add(Label("TextBodySize", "ShellTextBrush", FontWeights.SemiBold, text: "What's new"));
-        notesContent.Children.Add(_notesList);
-        _notes = new Border
+        _detail = Label("TextBodySize", "ShellMutedBrush", top: 4);
+        _detail.TextAlignment = TextAlignment.Center;
+        _newVersion = Label("TextBodySize", "ShellAccentBrush", FontWeights.SemiBold);
+        _versions = new StackPanel
         {
-            Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(14, 10, 14, 12),
-            CornerRadius = Radius("RadiusControl"), Background = Theme("ShellSurfaceBrush"), Child = notesContent
+            Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0),
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Center
         };
+        TextBlock arrow = Glyph("\uE72A", 11);
+        arrow.Foreground = Theme("ShellMutedBrush");
+        arrow.Margin = new Thickness(10, 0, 10, 0);
+        _versions.Children.Add(Pill(Label("TextBodySize", "ShellMutedBrush", FontWeights.SemiBold, text: InstalledVersion), "ShellElevatedBrush"));
+        _versions.Children.Add(arrow);
+        _versions.Children.Add(Pill(_newVersion, "ShellAccentSoftBrush"));
+        var top = new StackPanel { Margin = new Thickness(24, 26, 24, 24) };
+        foreach (UIElement part in new UIElement[] { picture, _heading, _detail, _versions })
+            top.Children.Add(part);
+        var hero = new Border { Background = Theme("ShellSurfaceBrush"), Child = top };
 
-        _steps = StepNames.Select(name => Label("TextCaptionSize", "ShellMutedBrush", text: name)).ToArray();
-        _progress = BuildProgress();
-        _reassurance = Label("TextCaptionSize", "ShellMutedBrush", top: 12,
-            text: "Your sign-ins and settings stay. Tapple restarts when the update is ready.");
+        _notes.Children.Add(Label("TextBodySize", "ShellTextBrush", FontWeights.SemiBold, text: "What's new"));
+        _notes.Children.Add(_notesList);
+        _notes.Margin = new Thickness(24, 20, 24, 0);
+        BuildProgress();
+        _source = BuildSource();
+        var content = new StackPanel();
+        foreach (UIElement part in new UIElement[] { hero, _progress, _notes, _source })
+            content.Children.Add(part);
 
         _secondary = MakeButton();
         _primary = MakeButton(primary: true);
@@ -112,33 +133,34 @@ internal sealed class AppUpdateWindow : Window
         };
         actions.Children.Add(_secondary);
         actions.Children.Add(_primary);
-        _advancedToggle = MakeButton();
-        _advancedToggle.Content = "Advanced";
-        _advancedToggle.Margin = new Thickness(0);
-        _advancedToggle.MinWidth = 0;
-        _advancedToggle.Padding = new Thickness(0, 8, 0, 8); // Lines up with the text above it.
-        _advancedToggle.Background = System.Windows.Media.Brushes.Transparent;
-        _advancedToggle.BorderBrush = System.Windows.Media.Brushes.Transparent;
-        _advancedToggle.Foreground = Theme("ShellMutedBrush");
-        var footer = new DockPanel { Margin = new Thickness(0, 18, 0, 0), LastChildFill = true };
-        DockPanel.SetDock(_advancedToggle, Dock.Left);
-        footer.Children.Add(_advancedToggle);
-        footer.Children.Add(actions);
-
+        // A local ZIP is a fallback for a PC that cannot reach the feed, not an everyday method.
         _choose = MakeButton();
-        _choose.Content = "Choose ZIP…";
-        StackPanel advanced = BuildAdvanced();
-        _advancedToggle.Click += (_, _) => advanced.Visibility = advanced.IsVisible ? Visibility.Collapsed : Visibility.Visible;
-
-        var content = new StackPanel { Margin = new Thickness(22, 18, 22, 18) };
-        foreach (UIElement part in new UIElement[] { top, _notes, _progress, _reassurance, footer, advanced })
-            content.Children.Add(part);
-        Content = new ScrollViewer
+        _choose.Content = Glyph("\uE8B7", 14);
+        _choose.MinWidth = 0;
+        _choose.Width = 38;
+        _choose.Padding = new Thickness(0);
+        _choose.Margin = new Thickness(0);
+        _choose.ToolTip = "Install from a downloaded WorkChat-Update.zip";
+        AutomationProperties.SetName(_choose, "Install from a downloaded file");
+        var buttons = new DockPanel { Margin = new Thickness(24, 14, 24, 14) };
+        DockPanel.SetDock(_choose, Dock.Left);
+        buttons.Children.Add(_choose);
+        buttons.Children.Add(actions);
+        var footer = new Border
+        {
+            BorderBrush = Theme("ShellLineBrush"), BorderThickness = new Thickness(0, 1, 0, 0), Child = buttons
+        };
+        // The buttons stay in sight when long notes have to scroll.
+        var page = new DockPanel();
+        DockPanel.SetDock(footer, Dock.Bottom);
+        page.Children.Add(footer);
+        page.Children.Add(new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Focusable = false, Content = content
-        };
+        });
+        Content = page;
 
         _primary.Click += (_, _) => PrimaryAction();
         _secondary.Click += (_, _) => SecondaryAction();
@@ -162,7 +184,7 @@ internal sealed class AppUpdateWindow : Window
         {
             if (Owner is { } owner)
             {
-                Width = WorkChatResponsiveLayout.DialogWidth(owner.ActualWidth, 500);
+                Width = WorkChatResponsiveLayout.DialogWidth(owner.ActualWidth, DesignWidth);
                 MaxHeight = Math.Max(WorkChatResponsiveLayout.DialogHeight(owner.ActualHeight, 640), 260);
             }
             if (!AppRuntime.IsSelfTest)
@@ -192,46 +214,54 @@ internal sealed class AppUpdateWindow : Window
         return button;
     }
 
-    private StackPanel BuildProgress()
+    private static TextBlock Glyph(string symbol, double size) => new()
     {
-        var bar = new Grid { Height = 6 };
-        bar.ColumnDefinitions.Add(_progressDone);
-        bar.ColumnDefinitions.Add(_progressLeft);
-        var track = new Border { Background = Theme("ShellElevatedBrush"), CornerRadius = new CornerRadius(3) };
-        Grid.SetColumnSpan(track, 2);
-        bar.Children.Add(track);
-        bar.Children.Add(new Border { Background = Theme("ShellAccentBrush"), CornerRadius = new CornerRadius(3) });
-        var names = new StackPanel
+        Text = symbol, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = size,
+        HorizontalAlignment = System.Windows.HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+    };
+
+    private static Border Pill(TextBlock text, string background) => new()
+    {
+        Background = Theme(background), CornerRadius = new CornerRadius(11), Padding = new Thickness(11, 3, 11, 4), Child = text
+    };
+
+    private static ImageSource LargestAppIcon() => BitmapFrame.Create(MainWindow.AppIconFile).Decoder.Frames
+        .OrderByDescending(frame => frame.PixelWidth).First();
+
+    // One bar per step: a finished step is full, the current one fills up.
+    private void BuildProgress()
+    {
+        _progress.Margin = new Thickness(24, 20, 24, 0);
+        for (int i = 0; i < StepNames.Length; i++)
         {
-            Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0)
-        };
-        foreach (TextBlock step in _steps)
-        {
-            step.Margin = new Thickness(0, 0, 20, 0);
-            names.Children.Add(step);
+            _progress.ColumnDefinitions.Add(new ColumnDefinition());
+            var done = new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) };
+            var left = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) };
+            var bar = new Grid { Height = 6 };
+            bar.ColumnDefinitions.Add(done);
+            bar.ColumnDefinitions.Add(left);
+            var track = new Border { Background = Theme("ShellElevatedBrush"), CornerRadius = new CornerRadius(3) };
+            Grid.SetColumnSpan(track, 2);
+            bar.Children.Add(track);
+            bar.Children.Add(new Border { Background = Theme("ShellAccentBrush"), CornerRadius = new CornerRadius(3) });
+            TextBlock name = Label("TextCaptionSize", "ShellMutedBrush", top: 7, text: StepNames[i]);
+            var step = new StackPanel { Margin = new Thickness(i == 0 ? 0 : 4, 0, i == StepNames.Length - 1 ? 0 : 4, 0) };
+            step.Children.Add(bar);
+            step.Children.Add(name);
+            Grid.SetColumn(step, i);
+            _progress.Children.Add(step);
+            _steps.Add((done, left, name));
         }
-        var panel = new StackPanel { Margin = new Thickness(0, 16, 0, 0) };
-        panel.Children.Add(bar);
-        panel.Children.Add(names);
-        return panel;
     }
 
-    // A local ZIP is a fallback for a PC that cannot reach the feed, not an everyday method.
-    private StackPanel BuildAdvanced()
+    // Where an update comes from and what is checked, in one place and in plain words.
+    private static StackPanel BuildSource()
     {
-        var panel = new StackPanel { Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
-        var row = new DockPanel();
-        DockPanel.SetDock(_choose, Dock.Right);
-        row.Children.Add(_choose);
-        TextBlock label = Label("TextBodySize", "ShellTextBrush", text: "Update from a downloaded file");
-        label.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(label);
-        panel.Children.Add(row);
-        panel.Children.Add(Label("TextCaptionSize", "ShellMutedBrush", top: 6,
-            text: "Use WorkChat-Update.zip from a release you trust. WorkChat.zip is source code and cannot be installed."));
-        panel.Children.Add(Label("TextCaptionSize", "ShellMutedBrush", top: 6,
-            text: "Updates come from github.com/PHai237/WorkChatMini. Each download must match the SHA-256 in the " +
-                "HTTPS feed. The program is not code-signed."));
+        var panel = new StackPanel { Margin = new Thickness(24, 18, 24, 20) };
+        panel.Children.Add(Label("TextCaptionSize", "ShellMutedBrush",
+            text: "Your sign-ins and settings stay. Tapple restarts by itself."));
+        panel.Children.Add(Label("TextCaptionSize", "ShellMutedBrush", top: 4,
+            text: "From github.com/PHai237/WorkChatMini, checked by SHA-256. The program is not code-signed."));
         return panel;
     }
 
@@ -240,22 +270,26 @@ internal sealed class AppUpdateWindow : Window
         _stage = stage;
         _heading.Text = heading;
         _detail.Text = detail;
-        (_symbol.Text, string brush) = stage switch
+        (_badgeSymbol.Text, string badge) = stage switch
         {
             UpdateStage.Current => ("\uE73E", "ShellPositiveBrush"),
             UpdateStage.Failed => ("\uE7BA", "ShellWarningBrush"),
-            UpdateStage.Checking => ("\uE72C", "ShellMutedBrush"),
+            UpdateStage.Checking => ("\uE72C", "ShellLineStrongBrush"),
             _ => ("\uE896", "ShellAccentBrush")
         };
-        _symbol.Foreground = Theme(brush);
-        _notes.Visibility = stage is UpdateStage.Available or UpdateStage.Working && _notesList.Children.Count > 0
-            ? Visibility.Visible : Visibility.Collapsed;
+        _badge.Background = Theme(badge);
+        _badgeSymbol.Foreground = Theme(stage == UpdateStage.Checking ? "ShellTextBrush" : "ShellCanvasBrush");
+        bool offered = stage is UpdateStage.Available or UpdateStage.Working;
+        _versions.Visibility = stage is UpdateStage.Available ? Visibility.Visible : Visibility.Collapsed;
+        _notes.Visibility = offered && _notesList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _source.Visibility = offered ? Visibility.Visible : Visibility.Collapsed;
         _progress.Visibility = stage == UpdateStage.Working ? Visibility.Visible : Visibility.Collapsed;
-        _reassurance.Visibility = stage is UpdateStage.Available or UpdateStage.Working ? Visibility.Visible : Visibility.Collapsed;
-        for (int i = 0; i < _steps.Length; i++)
+        for (int i = 0; i < _steps.Count; i++)
         {
-            _steps[i].Foreground = Theme(i <= step ? "ShellTextBrush" : "ShellMutedBrush");
-            _steps[i].FontWeight = i == step ? FontWeights.SemiBold : FontWeights.Normal;
+            _steps[i].Name.Foreground = Theme(i <= step ? "ShellTextBrush" : "ShellMutedBrush");
+            _steps[i].Name.FontWeight = i == step ? FontWeights.SemiBold : FontWeights.Normal;
+            if (i != 0 || step > 0)
+                FillStep(i, i < step ? 1 : i == step ? 0.5 : 0);
         }
         _primary.Visibility = stage is UpdateStage.Available or UpdateStage.Ready or UpdateStage.Failed
             ? Visibility.Visible : Visibility.Collapsed;
@@ -269,21 +303,34 @@ internal sealed class AppUpdateWindow : Window
             UpdateStage.Checking or UpdateStage.Working => "Cancel",
             UpdateStage.Current => "Check again", UpdateStage.Failed => "Close", _ => "Later"
         };
-        _choose.IsEnabled = stage is not (UpdateStage.Checking or UpdateStage.Working);
+        _choose.Visibility = stage is UpdateStage.Current or UpdateStage.Failed ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void SetProgress(double fraction)
+    private void SetProgress(double fraction) => FillStep(0, fraction);
+
+    private void FillStep(int step, double fraction)
     {
         fraction = Math.Clamp(fraction, 0, 1);
-        _progressDone.Width = new GridLength(fraction, GridUnitType.Star);
-        _progressLeft.Width = new GridLength(1 - fraction, GridUnitType.Star);
+        _steps[step].Done.Width = new GridLength(fraction, GridUnitType.Star);
+        _steps[step].Left.Width = new GridLength(1 - fraction, GridUnitType.Star);
     }
 
     private void SetNotes(IEnumerable<string> notes)
     {
         _notesList.Children.Clear();
         foreach (string note in notes)
-            _notesList.Children.Add(Label("TextBodySize", "ShellMutedBrush", top: 4, text: note));
+        {
+            TextBlock text = Label("TextBodySize", "ShellMutedBrush", text: note);
+            text.LineHeight = 18;
+            var dot = new System.Windows.Shapes.Ellipse
+            {
+                Width = 5, Height = 5, Fill = Theme("ShellAccentBrush"), Margin = new Thickness(1, 7, 11, 0), VerticalAlignment = VerticalAlignment.Top
+            };
+            var row = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+            row.Children.Add(dot);
+            row.Children.Add(text);
+            _notesList.Children.Add(row);
+        }
     }
 
     private void PrimaryAction()
@@ -307,7 +354,7 @@ internal sealed class AppUpdateWindow : Window
     private void ChoosePackage()
     {
         if (Busy || _updaterLaunched) return;
-        var dialog = new OpenFileDialog { Title = "Select WorkChat-Update.zip", Filter = "ZIP packages (*.zip)|*.zip", CheckFileExists = true };
+        var dialog = new OpenFileDialog { Title = "Select WorkChat-Update.zip (WorkChat.zip is source code)", Filter = "ZIP packages (*.zip)|*.zip", CheckFileExists = true };
         if (dialog.ShowDialog(this) == true)
             _ = UsePackageAsync(dialog.FileName);
     }
@@ -361,9 +408,10 @@ internal sealed class AppUpdateWindow : Window
     private void ShowAvailable(AppUpdateFeedInfo feed)
     {
         _remote = feed;
+        _newVersion.Text = feed.Version;
         SetNotes(feed.ReadNotes());
-        string size = feed.PackageSize > 0 ? $" The download is about {Megabytes(feed.PackageSize)} MB." : string.Empty;
-        Show(UpdateStage.Available, $"Version {feed.Version} is ready", $"You have {InstalledVersion}.{size}");
+        string size = feed.PackageSize > 0 ? $"The download is about {Megabytes(feed.PackageSize)} MB." : "Install it whenever it suits you.";
+        Show(UpdateStage.Available, "A new version is ready", size);
     }
 
     private static string Megabytes(long bytes) => $"{Math.Max(1, bytes / 1048576.0):0}";
@@ -469,11 +517,13 @@ internal sealed class AppUpdateWindow : Window
     internal void ShowForCapture(UpdateStage stage)
     {
         var feed = new AppUpdateFeedInfo { Version = "9.9.9", PackageSize = 68L * 1024 * 1024 };
-        SetNotes(new[] { "The first thing that changed for you.", "A second, slightly longer line that says what is better now." });
+        string[] notes = { "The first thing that changed for you.", "A second, longer line that says what is better now and needs a second row.", "A third one." };
+        SetNotes(notes);
         switch (stage)
         {
             case UpdateStage.Available:
-                Show(stage, $"Version {feed.Version} is ready", $"You have {InstalledVersion}. The download is about {Megabytes(feed.PackageSize)} MB.");
+                ShowAvailable(feed);
+                SetNotes(notes);
                 break;
             case UpdateStage.Working:
                 SetProgress(0.63);

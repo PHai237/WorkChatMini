@@ -19,10 +19,10 @@
     <PlatformTarget>AnyCPU</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishSingleFile>false</PublishSingleFile>
-    <Version>2.64.1</Version>
-    <FileVersion>2.64.1.0</FileVersion>
-    <AssemblyVersion>2.64.1.0</AssemblyVersion>
-    <InformationalVersion>2.64.1</InformationalVersion>
+    <Version>2.65.0</Version>
+    <FileVersion>2.65.0.0</FileVersion>
+    <AssemblyVersion>2.65.0.0</AssemblyVersion>
+    <InformationalVersion>2.65.0</InformationalVersion>
     <!-- Memory: no background-GC thread or tiered-PGO instrumentation; keep the heap compact. -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredPGO>false</TieredPGO>

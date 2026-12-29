@@ -14,6 +14,7 @@ internal sealed class SeasonGarland : Window
 {
     // One period is one sag of the wire; the picture holds four.
     internal const double StringHeight = 22.5, Period = 72;
+    private const string WindowTitle = "Tapple season lights";
     private const int PeriodsPerPicture = 4, FewestPeriods = 3;
     private const double EndSize = 13.5;
     // From the left edge of the window to its title, and the air between the title and the lights.
@@ -30,7 +31,7 @@ internal sealed class SeasonGarland : Window
     internal SeasonGarland(Window owner)
     {
         Owner = owner;
-        Title = "Tapple season lights";
+        Title = WindowTitle;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;
@@ -105,8 +106,7 @@ internal sealed class SeasonGarland : Window
         double length = room.Width / scale - EndSize;
         if (room.IsEmpty || length < FewestPeriods * Period)
         {
-            if (IsVisible)
-                Hide();
+            PutAway();
             return;
         }
         double period = length / Math.Floor(length / Period);
@@ -126,6 +126,29 @@ internal sealed class SeasonGarland : Window
         SetWindowPos(handle, IntPtr.Zero, room.X, room.Y, room.Width, height, NoZOrder | NoActivatePosition);
         if (!IsVisible)
             Show();
+    }
+
+    // WPF's own idea of "visible" can differ from Windows' after the main window was minimised, because
+    // Windows hides and shows owned windows by itself. So the real window is told as well.
+    private void PutAway()
+    {
+        if (IsVisible)
+            Hide();
+        _ = ShowWindow(new WindowInteropHelper(this).Handle, 0 /* SW_HIDE */);
+    }
+
+    // Every light window Windows still knows in this process, whatever WPF believes. Self-test only.
+    internal static int CountOnScreen()
+    {
+        int count = 0;
+        IntPtr window = IntPtr.Zero;
+        while ((window = FindWindowEx(IntPtr.Zero, window, null, WindowTitle)) != IntPtr.Zero)
+        {
+            _ = GetWindowThreadProcessId(window, out int process);
+            if (process == Environment.ProcessId && IsWindowVisible(window))
+                count++;
+        }
+        return count;
     }
 
     // While the window is dragged only the place changes.
@@ -178,6 +201,20 @@ internal sealed class SeasonGarland : Window
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowRect(IntPtr window, out PixelRect area);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindow(IntPtr window, int command);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out int process);
+
+    [DllImport("user32.dll", EntryPoint = "FindWindowExW", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string? className, string? title);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out PixelRect value, int size);
