@@ -1,3 +1,8 @@
+## Tapple 2.66.1
+
+- **Zalo's unread marks are read in a second way.** Numbers drawn as icons count too. Zalo rests only after the marks were seen to rise with a real message; an old unread mark no longer counts as proof.
+- **A report for the next step.** While the marks are not understood, a Zalo message writes to the local log which marks changed: tag, class and colour. No names and no message text.
+
 ## Tapple 2.66.0
 
 - **Idle chat apps rest.** Messenger, Discord and Zalo are closed after five minutes without use and give their memory back. Every ten minutes each one is opened in the background, one at a time, to see whether the unread count rose, and closed again. New messages are announced and counted on the icon.

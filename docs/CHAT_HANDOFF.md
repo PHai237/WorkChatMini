@@ -1,6 +1,13 @@
 # CHAT HANDOFF — Tapple (trước 2.62.0: WorkChat Mini)
 
-Cập nhật: 2026-12-29, WCM-023, version 2.66.0. 2.65.1 đã phát hành. Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+Cập nhật: 2026-12-29, WCM-024, version 2.66.1. 2.66.0 đã phát hành. Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+
+## WCM-024 — Tapple 2.66.1 (chấm báo tin của Zalo)
+- **Đo 2.66.0 trên máy Owner (log 29/12, 14:29–14:34):** 2.082 MiB → 1.642 (YouTube nhả) → 1.321 (Messenger nghỉ) → 960 (Discord nghỉ). Kiểm tin: Messenger 55 giây, Discord 23 giây. Zalo không nghỉ lần nào vì chưa đọc được chấm báo tin.
+- `MainWindow.ZaloMarks.cs`: đọc số trên nền đỏ và icon số (`fa-<số>_`, **phỏng đoán, chưa thấy trang thật**). Chỉ công nhận khi tổng tăng sau một thông báo thật.
+- Nếu chưa đọc được: log `Zalo unread marks | readable=False | … | changed=…` ghi thẻ, class, màu của các chấm vừa đổi (tối đa 6 lần mỗi phiên). Không có tên hay nội dung tin. Bước sau: đọc dòng này rồi sửa `ZaloUnreadScript`.
+- Giới hạn: hội thoại đã hiện "5+" thì tin mới trong đó không làm số tăng.
+- Bản thử Zalo không cần trình duyệt (`_Internal/Build/zalo-lite`, ngoài Git): 76 MiB sau 3 phút, nhận tin được. Owner và Claude đã gác lại vì nguy cơ khóa tài khoản chính.
 
 ## WCM-023 — Tapple 2.66.0 (app chat nghỉ luân phiên)
 - **Quyết định của Owner:** cả Messenger, Discord, Zalo đóng hẳn sau 5 phút không dùng, 10 phút dựng dậy một lần để kiểm tin rồi đóng tiếp; chấp nhận báo tin trễ. Đây là thay đổi có chủ ý của luật "chat bật alert luôn thức"; **chưa có benchmark so sánh**, ước tính trước khi làm là khoảng 350 MiB mỗi app.

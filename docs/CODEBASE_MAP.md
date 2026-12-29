@@ -1,4 +1,4 @@
-# Tapple — Codebase map (2.66.0)
+# Tapple — Codebase map (2.66.1)
 
 Official working copy: `Workchat`. The complete repository and local owner evidence were consolidated here; see `CHAT_HANDOFF.md` for cleanup blockers.
 
@@ -44,7 +44,7 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | Downloads page, pause hold, exit question | `MainWindow.Downloads.Manager.cs`, `MainWindow.Exit.cs` | `ExitDownloadDialog.cs`, `SelfTest/MainWindow.SelfTest.DownloadUx.cs` |
 | URI safety rules | `PageUriPolicy.cs` | `SelfTest/MainWindow.SelfTest.UriPolicy.cs`, `WorkChatCompanionWindow.cs` |
 | Rail context menu, Back/Reload, YouTube recents | `MainWindow.SiteNavigation.cs` | `YouTubeLinks.cs` |
-| Memory Saver, pressure, suspend, hibernate | `MainWindow.MemorySaver.cs`, `MainWindow.ResourceProfiles.cs` | `MainWindow.ChatRest.cs`, `ChatRest.cs`, `KeepAliveMemoryTargetPolicy.cs`, `MainWindow.MemoryTrim.cs`, `ProcessMemoryTrimmer.cs` |
+| Memory Saver, pressure, suspend, hibernate | `MainWindow.MemorySaver.cs`, `MainWindow.ResourceProfiles.cs` | `MainWindow.ChatRest.cs`, `MainWindow.ZaloMarks.cs`, `ChatRest.cs`, `KeepAliveMemoryTargetPolicy.cs`, `MainWindow.MemoryTrim.cs`, `ProcessMemoryTrimmer.cs` |
 | Smart Wake, opt-in Fast app switching (`FastAppSwitchingEnabled`, off by default), user-away | `MainWindow.SmartWake.cs`, `MainWindow.UserAway.cs` | `UserIdleDetector.cs`, `SelfTest/MainWindow.SelfTest.Resource.cs` |
 | YouTube playback guard, keep PC awake | `MainWindow.SystemAwake.cs` | |
 | Discord call protection | `MainWindow.DiscordCallGuard.cs` | `MainWindow.WebViews.cs` |

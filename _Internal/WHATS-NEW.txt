@@ -1,5 +1,3 @@
-2.66.0
-Chat apps you have not used for 5 minutes are closed to free their RAM, and checked every 10 minutes.
-New messages found by a check show an alert and a number on the icon. Calls to a closed app do not ring.
-An app stays open during a call, a download, sound, or while a typed message is not sent.
-Settings, Chat alerts, "Rest idle chat apps" switches this off.
+2.66.1
+Zalo can rest like the other chat apps once Tapple has seen how it marks unread messages.
+Until then it stays open, and the log on this PC notes how those marks look, without names or text.

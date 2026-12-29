@@ -16,14 +16,6 @@ public partial class MainWindow
     private bool _chatResting;
     private static readonly TimeSpan ChatCheckStep = TimeSpan.FromSeconds(1);
 
-    // Zalo keeps no count in its title. Its unread marks are small numbers on red; both the total and
-    // each conversation carry one, so the sum says whether something arrived, not how many.
-    private const string ZaloUnreadScript =
-        "(()=>{let sum=0;for(const e of document.querySelectorAll('span,div,i,em,b,p')){if(e.childElementCount)continue;" +
-        "const m=/^(\\d{1,3})\\+?$/.exec((e.textContent||'').trim());if(!m)continue;let n=e;for(let k=0;n&&k<3;k++,n=n.parentElement){" +
-        "const c=/rgba?\\((\\d+), (\\d+), (\\d+)(?:, ([\\d.]+))?\\)/.exec(getComputedStyle(n).backgroundColor);" +
-        "if(c&&+c[1]>180&&+c[2]<110&&+c[3]<110&&(c[4]===undefined||+c[4]>.5)){sum+=+m[1];break}}}return sum})()";
-
     // Text that was typed and not sent would be lost with the page.
     private const string DraftScript =
         "(()=>[...document.querySelectorAll('[contenteditable=\"true\"],textarea')].some(e=>" +
@@ -55,6 +47,7 @@ public partial class MainWindow
     {
         if (_chatResting)
             return;
+        await NoteZaloMarksAsync(now);
         _chatResting = true;
         try
         {
@@ -200,23 +193,6 @@ public partial class MainWindow
         {
             return string.Empty;
         }
-    }
-
-    // Zalo is closed only after its marks were seen to follow a real message, and never again once
-    // they stop doing so: a changed page must not silence it.
-    private async Task ProveZaloCountAsync()
-    {
-        if (_chatChecking == MiniSite.Zalo)
-            return;
-        await Task.Delay(TimeSpan.FromSeconds(6));
-        if (_isExiting || IsBeingRead(MiniSite.Zalo) || !IsSiteInitialized(MiniSite.Zalo) || GetWebView(MiniSite.Zalo).CoreWebView2 is not { } core)
-            return;
-        bool readable = await ReadUnreadAsync(MiniSite.Zalo, core) > 0;
-        if (IsBeingRead(MiniSite.Zalo) || readable == _settings.ZaloUnreadReadable)
-            return;
-        _settings.ZaloUnreadReadable = readable;
-        _settings.Save();
-        AppLogger.Info("NOTIFY", $"Zalo unread marks | readable={readable}");
     }
 
     private void SetChatRest(bool enabled)

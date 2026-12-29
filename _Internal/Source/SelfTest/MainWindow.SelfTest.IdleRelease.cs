@@ -22,6 +22,10 @@ public partial class MainWindow
         _chatPageAt.Clear();
         _settings.ChatRestEnabled = true;
         _settings.ZaloUnreadReadable = false;
+        _zaloSumBefore = null;
+        _zaloMarksBefore = Array.Empty<string>();
+        _zaloNotedAt = DateTimeOffset.MinValue;
+        _zaloReports = 0;
         _settings.StopKey = GlobalHotKey.DefaultId;
         _userAwayMode = false;
         _returnWatch?.Stop();
@@ -226,7 +230,20 @@ public partial class MainWindow
             Require(IsSiteInitialized(MiniSite.Zalo), "Zalo was closed although its unread marks were never seen.");
             await ZaloWebView.CoreWebView2.ExecuteScriptAsync("document.body.innerHTML='<p>12</p><div style=\"background:#db342e\"><span>3</span></div><div><i style=\"background:rgb(219,52,46)\">3</i></div><b style=\"background:#888\">9</b>'");
             Require(await ReadUnreadAsync(MiniSite.Zalo, ZaloWebView.CoreWebView2) == 6, "Unread marks on red are misread.");
-            _settings.ZaloUnreadReadable = true;
+            // An old unread mark proves nothing; one more after a message does. Names and text stay in the page.
+            _zaloSumBefore = null;
+            await ProveZaloCountAsync(TimeSpan.Zero);
+            Require(!_settings.ZaloUnreadReadable, "Zalo counts as readable without anything to compare.");
+            _zaloNotedAt = LongAgo;
+            await NoteZaloMarksAsync(DateTimeOffset.UtcNow);
+            await ProveZaloCountAsync(TimeSpan.Zero);
+            Require(!_settings.ZaloUnreadReadable, "Old unread marks were taken for a new message.");
+            await ZaloWebView.CoreWebView2.ExecuteScriptAsync("document.body.insertAdjacentHTML('beforeend','<i class=\"fa fa-5plus_24_Line\"></i><p class=unread-name>Secret 123</p><p>456</p>')");
+            string marks = string.Join(";", ChangedMarks(_zaloMarksBefore, await ReadZaloMarksAsync(ZaloWebView.CoreWebView2)));
+            Require(marks.Contains("+1 i|fa fa-5plus_24_Line||") && marks.Contains("+1 p|unread-name||text") && marks.Contains("+1 p|||#") &&
+                !marks.Contains("Secret") && !marks.Contains("456"), $"The report misses a mark or gives text away: {marks}.");
+            await ProveZaloCountAsync(TimeSpan.Zero);
+            Require(_settings.ZaloUnreadReadable, "A mark that rose with a message was not accepted.");
             await SweepAsync();
             Require(_hibernatedSites.Contains(MiniSite.Zalo), "Zalo was not closed.");
         }
