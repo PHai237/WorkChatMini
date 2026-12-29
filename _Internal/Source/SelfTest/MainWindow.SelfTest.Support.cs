@@ -151,6 +151,9 @@ public partial class MainWindow
         _shortcutPrompt = null;
         _editingShortcuts = false;
         _settings.BrowserShortcuts = null;
+        _settings.BrowserBookmarks = new();
+        _settings.SavePasswordsEnabled = true;
+        _bookmarkPrompt = null;
         _settings.BrowserRecentHidden = false;
         _activeSite = MiniSite.Messenger;
         _settings.ActiveSite = nameof(MiniSite.Messenger);

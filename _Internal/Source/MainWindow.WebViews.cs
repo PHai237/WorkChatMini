@@ -312,6 +312,7 @@ public partial class MainWindow
         core.Settings.AreDevToolsEnabled = true;
         core.Settings.AreBrowserAcceleratorKeysEnabled = true;
         core.Settings.IsZoomControlEnabled = false;
+        ApplyPasswordSaving(core);
 
         _configuredCoreSites[core] = site;
         _configuredWebViewSites[webView] = site;

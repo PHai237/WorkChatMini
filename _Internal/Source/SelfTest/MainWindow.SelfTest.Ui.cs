@@ -29,6 +29,7 @@ public partial class MainWindow
         new("ui.rail-short-window", true, VerifyShortWindowRailSelfTest),
         new("ui.browser-narrow", true, VerifyNarrowBrowserSelfTest),
         new("ui.new-tab-shortcuts", true, VerifyShortcutsSelfTest),
+        new("ui.bookmarks", true, VerifyBookmarksSelfTest),
         new("ui.shortcut-settings", true, VerifyShortcutSettingsSelfTest),
         new("ui.load-failure-notice", false, VerifyLoadFailureNoticeSelfTest, 60)
     };

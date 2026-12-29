@@ -141,7 +141,7 @@ public partial class MainWindow
     {
         DateTimeOffset start = DateTimeOffset.UnixEpoch.AddDays(1);
         DateTimeOffset At(double seconds) => start.AddSeconds(seconds);
-        Require(ChatRest.CloseAfter == TimeSpan.FromMinutes(5) && ChatRest.CheckEvery == TimeSpan.FromMinutes(10), "The agreed times changed.");
+        Require(ChatRest.CloseAfter == TimeSpan.FromMinutes(10) && ChatRest.CheckEvery == TimeSpan.FromMinutes(10), "The agreed times changed.");
 
         var rest = new ChatRest(3, start);
         Require(!rest.IsDue(At(599)) && rest.IsDue(At(600)), "A resting app is not looked at every ten minutes.");

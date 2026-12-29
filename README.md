@@ -1,3 +1,10 @@
+## Tapple 2.67.0
+
+- **Bookmarks.** The star in the address bar saves the open page; Add on the new tab page takes a pasted address. Bookmarks are listed on the new tab page, come first in the address suggestions, and can be renamed or removed, with Undo.
+- **Passwords.** WebView2 now offers to save a password and fills it in later. It asks each time and keeps them encrypted for the Windows account; Tapple cannot read them. Settings → Tools → Passwords switches it off or deletes them.
+- **Idle chat apps close after 10 minutes** instead of 5, so switching back and forth reloads them less often.
+- **Fixed: the address bar showed about:blank** until a page had finished loading, which Gmail can take over a minute to do. It now follows the page, also when the page changes its address without loading.
+
 ## Tapple 2.66.1
 
 - **Zalo's unread marks are read in a second way.** Numbers drawn as icons count too. Zalo rests only after the marks were seen to rise with a real message; an old unread mark no longer counts as proof.

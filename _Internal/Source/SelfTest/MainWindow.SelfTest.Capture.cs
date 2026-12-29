@@ -163,7 +163,7 @@ public partial class MainWindow
         _lastResourceSnapshot = ResourceTelemetry.Capture(_webEnvironment);
         EnsureSettingsFlyout();
         ToggleSettingsFlyout();
-        foreach (string page in new[] { "root", "new-window", "chat-alerts", "playback", "resource", "window", "size", "zoom", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer", "season-theme" })
+        foreach (string page in new[] { "root", "new-window", "chat-alerts", "playback", "resource", "window", "size", "zoom", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer", "season-theme", "passwords" })
         {
             ShowSettingsPage(page);
             await CaptureAsync($"settings-{page}-960", this, _settingsFlyoutFrame!);

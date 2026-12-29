@@ -36,7 +36,7 @@ public partial class MainWindow
     private bool _settingsCompact;
 
     private static readonly string[] SettingsPages =
-        { "root", "downloads", "chat-alerts", "new-window", "zoom", "playback", "resource", "window", "size", "position", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer", "season-theme" };
+        { "root", "downloads", "chat-alerts", "new-window", "zoom", "playback", "resource", "window", "size", "position", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer", "season-theme", "passwords" };
 
     private void ToggleSettingsFlyout()
     {
@@ -241,7 +241,7 @@ public partial class MainWindow
 
     private static string ParentSettingsPage(string page) => page switch
     {
-        "resource" or "sleep-timer" => "playback", "size" or "position" or "season-theme" => "window", "shortcuts" or "vencord" or "stop-key" => "tools", _ => "root"
+        "resource" or "sleep-timer" => "playback", "size" or "position" or "season-theme" => "window", "shortcuts" or "vencord" or "stop-key" or "passwords" => "tools", _ => "root"
     };
 
     private void ShowSettingsPage(string page)
@@ -263,7 +263,7 @@ public partial class MainWindow
             "zoom" => $"Zoom · {_activeSite}", "playback" => "Playback", "resource" => $"Resource policy · {_activeSite}",
             "window" => "Window", "size" => "Window size", "position" => "Position", "tools" => "Tools",
             "shortcuts" => "Keyboard shortcuts", "vencord" => "Discord + Vencord", "stop-key" => "Stop and open key",
-            "sleep-timer" => "Sleep timer", "season-theme" => "Season theme", _ => "Settings"
+            "sleep-timer" => "Sleep timer", "season-theme" => "Season theme", "passwords" => "Passwords", _ => "Settings"
         };
         PopulateSettingsNavigation();
         switch (page)
@@ -331,6 +331,7 @@ public partial class MainWindow
             case "tools":
                 SettingsAction("Ad blocker", () => AdBlockButton_Click(this, new RoutedEventArgs()));
                 SettingsAction("VPN", () => VpnMenuItem_Click(this, new RoutedEventArgs()));
+                SettingsAction("Passwords", () => ShowSettingsPage("passwords"), next: true, value: _settings.SavePasswordsEnabled ? "On" : "Off");
                 SettingsAction("Health", () => SessionHealthButton_Click(this, new RoutedEventArgs()));
                 SettingsAction("Discord + Vencord", () => ShowSettingsPage("vencord"), next: true,
                     value: _settings.VencordWebEnabled ? "On" : "Off");
@@ -341,6 +342,7 @@ public partial class MainWindow
             case "shortcuts": AddShortcutSettingsRows(); break;
             case "stop-key": AddStopKeySettingsRows(); break;
             case "season-theme": AddSeasonSettingsRows(); break;
+            case "passwords": AddPasswordSettingsRows(); break;
             case "sleep-timer": AddSleepTimerSettingsRows(); break;
         }
         _settingsFlyoutScroll?.ScrollToTop();

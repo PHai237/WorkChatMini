@@ -24,6 +24,7 @@ public partial class MainWindow
         core.ContentLoading += BrowserCore_ContentLoading;
         core.WindowCloseRequested += BrowserCore_WindowCloseRequested;
         core.DocumentTitleChanged += BrowserCore_DocumentTitleChanged;
+        core.SourceChanged += BrowserCore_SourceChanged;
         core.DownloadStarting += BrowserCore_DownloadStarting;
         core.ProcessFailed += BrowserCore_ProcessFailed;
     }
@@ -40,6 +41,7 @@ public partial class MainWindow
         core.ContentLoading -= BrowserCore_ContentLoading;
         core.WindowCloseRequested -= BrowserCore_WindowCloseRequested;
         core.DocumentTitleChanged -= BrowserCore_DocumentTitleChanged;
+        core.SourceChanged -= BrowserCore_SourceChanged;
         core.ProcessFailed -= BrowserCore_ProcessFailed;
         ForgetLinkState(core);
         _shownPages.Remove(core);
@@ -118,6 +120,12 @@ public partial class MainWindow
         BrowserTabState? tab = FindBrowserTabForCore(sender);
         if (tab is not null)
             Browser_NavigationCompleted(tab, e);
+    }
+
+    private void BrowserCore_SourceChanged(object? sender, CoreWebView2SourceChangedEventArgs e)
+    {
+        if (FindBrowserTabForCore(sender) is { } tab)
+            Browser_SourceChanged(tab);
     }
 
     private void BrowserCore_DocumentTitleChanged(object? sender, object e)

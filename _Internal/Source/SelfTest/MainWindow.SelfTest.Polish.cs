@@ -160,6 +160,50 @@ public partial class MainWindow
         _shortcutPrompt = null;
     }
 
+    // The star saves the open page under its live address; the list, the suggestions and Undo follow.
+    private async Task VerifyBookmarksSelfTest()
+    {
+        await SwitchToSiteAsync(MiniSite.Web);
+        UpdateBrowserNewTabOverlay();
+        Require(_bookmarkPanel is not null && _bookmarkList!.Children.Count == 0, "The new tab page has no place for bookmarks.");
+        BrowserTabState tab = await AddBrowserTabAsync(_selfTestServer!.Url("hello"), activate: true)
+            ?? throw new InvalidOperationException("The tab was not created.");
+        await WaitForPageAsync(tab);
+        string page = tab.WebView.CoreWebView2.Source;
+        Require(BrowserAddressBox.Text == page && _bookmarkStar is { IsVisible: true } && tab.WebView.CoreWebView2.Settings.IsPasswordAutosaveEnabled,
+            $"The address bar shows '{BrowserAddressBox.Text}' for {page}, or a setting is missing.");
+
+        // A page that changes its address without loading.
+        BrowserReloadButton.Focus();
+        await tab.WebView.CoreWebView2.ExecuteScriptAsync("history.pushState(null,'','/hello?lesson=5')");
+        await WaitUntilAsync(() => BrowserAddressBox.Text.EndsWith("/hello?lesson=5", StringComparison.Ordinal) && tab.Url == BrowserAddressBox.Text,
+            "the address bar to follow the page", 5000);
+        UseBookmarkStar();
+        string lesson = tab.Url;
+        Require(_settings.BrowserBookmarks.Single().Url == lesson && NoticeBar.IsVisible, "The star did not save the open page.");
+
+        _bookmarkPrompt = existing => new BrowserShortcutEntry { Name = "Bài N5 đầu tiên", Url = existing!.Url };
+        PromptForBookmark(_settings.BrowserBookmarks[0]);
+        _bookmarkPrompt = _ => new BrowserShortcutEntry { Name = "Other", Url = "https://example.com/other" };
+        PromptForBookmark(null);
+        PromptForBookmark(null);
+        Require(_settings.BrowserBookmarks.Select(entry => entry.Name).SequenceEqual(new[] { "Other", "Bài N5 đầu tiên" }) &&
+            _bookmarkList!.Children.Count == 2, "Renaming, adding, or adding twice went wrong.");
+        Require(AddressSuggestions("n5 bài", 6).First() is { Title: "★ Bài N5 đầu tiên" } first && first.Url == lesson &&
+            AddressSuggestions("lesson=5", 6).Count(entry => entry.Url == lesson) == 1, "A bookmark is not offered once and first in the address bar.");
+
+        RemoveBookmark(_settings.BrowserBookmarks[1]);
+        Require(_settings.BrowserBookmarks.Count == 1, "The bookmark was not removed.");
+        NoticeActionButton_Click(NoticeActionButton, new RoutedEventArgs());
+        await WaitUntilAsync(() => _settings.BrowserBookmarks.Count == 2 && _settings.BrowserBookmarks[1].Url == lesson, "Undo to bring the bookmark back", 3000);
+        List<BrowserShortcutEntry> cleaned = BrowserBookmarks.Normalize(new() { new() { Name = "a", Url = "javascript:alert(1)" }, null!,
+            new() { Name = "", Url = "https://example.com/x" }, new() { Name = "again", Url = "https://example.com/x" } });
+        Require(cleaned.Count == 1 && cleaned[0].Name == "example.com", "Damaged bookmarks are not cleaned when loading.");
+
+        SetPasswordSaving(false);
+        Require(!tab.WebView.CoreWebView2.Settings.IsPasswordAutosaveEnabled, "Password saving stays on in an open page.");
+    }
+
     // Saved shortcuts survive loading; unusable entries are dropped without touching other settings.
     private Task VerifyShortcutSettingsSelfTest()
     {

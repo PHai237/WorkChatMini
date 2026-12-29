@@ -1,3 +1,5 @@
-2.66.1
-Zalo can rest like the other chat apps once Tapple has seen how it marks unread messages.
-Until then it stays open, and the log on this PC notes how those marks look, without names or text.
+2.67.0
+Bookmarks: the star in the address bar saves a page, and the new tab page lists them.
+Tapple offers to save passwords and fills them in. Switch it off in Settings, Tools, Passwords.
+Idle chat apps now close after 10 minutes instead of 5.
+The address bar shows the page's address at once, no longer about:blank.

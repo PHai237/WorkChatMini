@@ -4,19 +4,22 @@ using WpfTextBox = System.Windows.Controls.TextBox;
 
 namespace WorkChatMini;
 
-// Add or change one new tab shortcut.
+// Add or change one new tab shortcut or bookmark.
 internal sealed class BrowserShortcutDialog : ThemedDialog
 {
     private readonly System.Windows.Controls.TextBlock _problem;
+    private readonly int _nameLimit;
 
     internal WpfTextBox NameBox { get; }
     internal WpfTextBox AddressBox { get; }
     internal BrowserShortcutEntry? Result { get; private set; }
 
-    internal BrowserShortcutDialog(Window owner, BrowserShortcutEntry? existing)
-        : base(owner, existing is null ? "Add shortcut" : "Edit shortcut", 380)
+    internal BrowserShortcutDialog(Window owner, BrowserShortcutEntry? existing, string kind = "shortcut",
+        int nameLimit = BrowserShortcuts.MaxNameLength)
+        : base(owner, existing is null ? $"Add {kind}" : $"Edit {kind}", 380)
     {
-        NameBox = AddField("Name", existing?.Name ?? string.Empty, BrowserShortcuts.MaxNameLength);
+        NameBox = AddField("Name", existing?.Name ?? string.Empty, nameLimit);
+        _nameLimit = nameLimit;
         AddressBox = AddField("Address", existing?.Url ?? string.Empty, 2048);
         _problem = AddText(string.Empty, "ShellWarningBrush", 0);
         _problem.Visibility = Visibility.Collapsed;
@@ -48,7 +51,7 @@ internal sealed class BrowserShortcutDialog : ThemedDialog
         _problem.Visibility = valid ? Visibility.Collapsed : Visibility.Visible;
         if (!valid)
             return false;
-        if (!BrowserShortcuts.TryName(NameBox.Text, out string name))
+        if (!BrowserShortcuts.TryName(NameBox.Text, out string name, _nameLimit))
             BrowserShortcuts.TryName(new Uri(url).Host.Replace("www.", string.Empty, StringComparison.OrdinalIgnoreCase), out name);
         Result = new BrowserShortcutEntry { Name = name, Url = url };
         return true;

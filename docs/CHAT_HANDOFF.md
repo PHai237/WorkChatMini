@@ -1,6 +1,15 @@
 # CHAT HANDOFF — Tapple (trước 2.62.0: WorkChat Mini)
 
-Cập nhật: 2026-12-29, WCM-024, version 2.66.1. 2.66.0 đã phát hành. Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+Cập nhật: 2026-12-29, WCM-025, version 2.67.0. 2.66.1 đã phát hành. Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+
+## WCM-025 — Tapple 2.67.0 (bookmark, lưu mật khẩu, địa chỉ about:blank)
+- **Bối cảnh:** Owner muốn dùng Tapple thay Chrome hằng ngày để bớt một lõi trình duyệt.
+- **Bookmark:** `MainWindow.Browser.Bookmarks.cs`, lưu trong settings (tối đa 300). Nút sao tạo bằng code trong khung địa chỉ. Không có thư mục và không nhập từ Chrome (Owner chỉ cần lưu vài link).
+- **Mật khẩu:** bật `IsPasswordAutosaveEnabled` của WebView2 cho app ghim và tab Web, mặc định bật; `MainWindow.Passwords.cs`. Tapple không đọc, không ghi log mật khẩu.
+- **about:blank:** thanh địa chỉ đọc `WebView.Source` lúc NavigationStarting (còn là about:blank) và chỉ cập nhật lại khi NavigationCompleted; log Gmail: 80 giây. Nay theo `SourceChanged`.
+- **App chat nghỉ sau 10 phút** (Owner chọn, trước là 5): log chiều 29/12 cho thấy Messenger bị đóng rồi mở lại sau 3–4 phút hai lần.
+- **Zalo:** 2.66.1 xác nhận đọc được chấm lúc 15:37 (29 lên 30), nghỉ lúc 15:45, kiểm tin 77 giây lúc 15:56. Tin lúc 15:33 không làm số đổi, nên vẫn có thể sót.
+- Case mới: `ui.bookmarks`.
 
 ## WCM-024 — Tapple 2.66.1 (chấm báo tin của Zalo)
 - **Đo 2.66.0 trên máy Owner (log 29/12, 14:29–14:34):** 2.082 MiB → 1.642 (YouTube nhả) → 1.321 (Messenger nghỉ) → 960 (Discord nghỉ). Kiểm tin: Messenger 55 giây, Discord 23 giây. Zalo không nghỉ lần nào vì chưa đọc được chấm báo tin.

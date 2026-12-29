@@ -85,6 +85,9 @@ public sealed class AppSettings
     // New tab shortcuts. Null means the built-in set; an empty list means the user removed them all.
     public List<BrowserShortcutEntry>? BrowserShortcuts { get; set; }
     public bool BrowserRecentHidden { get; set; }
+    public List<BrowserShortcutEntry> BrowserBookmarks { get; set; } = new();
+    // WebView2 asks before it saves one and keeps it encrypted in its own profile.
+    public bool SavePasswordsEnabled { get; set; } = true;
 
     // Story Companion foundation. API keys are never stored here; they live in DPAPI-protected
     // provider credential files under the user's Tapple data directory.
@@ -211,6 +214,7 @@ public sealed class AppSettings
         settings.DiscordResourcePolicy = NormalizePolicy(settings.DiscordResourcePolicy, "Balanced");
         settings.ZaloResourcePolicy = NormalizePolicy(settings.ZaloResourcePolicy, "Balanced");
 
+        settings.BrowserBookmarks = WorkChatMini.BrowserBookmarks.Normalize(settings.BrowserBookmarks);
         settings.BrowserShortcuts = WorkChatMini.BrowserShortcuts.Normalize(settings.BrowserShortcuts);
         settings.BrowserTabUrls ??= new List<string>();
         settings.BrowserTabPinned ??= new List<bool>();

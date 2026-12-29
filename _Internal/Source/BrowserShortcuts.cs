@@ -31,11 +31,11 @@ internal static class BrowserShortcuts
         .Take(MaxCount)
         .ToList();
 
-    internal static bool TryName(string? text, out string name)
+    internal static bool TryName(string? text, out string name, int limit = MaxNameLength)
     {
         name = (text ?? string.Empty).Trim();
-        if (name.Length > MaxNameLength)
-            name = name[..(char.IsHighSurrogate(name[MaxNameLength - 1]) ? MaxNameLength - 1 : MaxNameLength)];
+        if (name.Length > limit)
+            name = name[..(char.IsHighSurrogate(name[limit - 1]) ? limit - 1 : limit)];
         return name.Length > 0;
     }
 

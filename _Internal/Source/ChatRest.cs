@@ -3,7 +3,7 @@ namespace WorkChatMini;
 // When a chat app that nobody uses is closed, when it is looked at again, and what a look found out.
 internal sealed class ChatRest
 {
-    internal static readonly TimeSpan CloseAfter = TimeSpan.FromMinutes(5), CheckEvery = TimeSpan.FromMinutes(10);
+    internal static readonly TimeSpan CloseAfter = TimeSpan.FromMinutes(10), CheckEvery = TimeSpan.FromMinutes(10);
     // A page first shows no count while it loads; on a busy PC the count came after most of a minute.
     internal static readonly TimeSpan NoCountMeansNone = TimeSpan.FromSeconds(50), CountSettles = TimeSpan.FromSeconds(8),
         GiveUp = TimeSpan.FromSeconds(100);

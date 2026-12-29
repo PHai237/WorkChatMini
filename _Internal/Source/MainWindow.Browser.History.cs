@@ -87,8 +87,7 @@ public partial class MainWindow
         }
 
         EnsureBrowserHistoryReady();
-        IReadOnlyList<BrowserHistoryEntry> matches = _browserHistory?.Search(query, 6)
-            ?? Array.Empty<BrowserHistoryEntry>();
+        IReadOnlyList<BrowserHistoryEntry> matches = AddressSuggestions(query, 6);
         if (matches.Count == 0)
         {
             CloseBrowserHistorySuggestions();

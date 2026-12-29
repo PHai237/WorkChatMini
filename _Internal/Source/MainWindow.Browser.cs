@@ -223,6 +223,7 @@ public partial class MainWindow
         core.Settings.AreDevToolsEnabled = true;
         core.Settings.AreBrowserAcceleratorKeysEnabled = true;
         core.Settings.IsZoomControlEnabled = false;
+        ApplyPasswordSaving(core);
         ConfigureBrowserDownloadExperience(core);
         AttachBrowserCoreHandlers(core);
         core.IsMuted = !_settings.BackgroundAudioEnabled;
@@ -723,13 +724,31 @@ public partial class MainWindow
         BrowserReloadButton.IsEnabled = core is not null;
         SetBrowserAddressText(tab is null ? string.Empty : DisplayAddressForTab(tab));
         UpdateBrowserAddressPlaceholder();
+        RefreshBookmarkStar();
+    }
+
+    // The address belongs to the page as soon as the page is there. Waiting for the end of loading left
+    // "about:blank" above Gmail, which took over a minute to finish; pages also change it without loading.
+    private void Browser_SourceChanged(BrowserTabState tab)
+    {
+        if (tab.Closing || tab.WebView.CoreWebView2?.Source is not { } url || !IsHttpOrHttpsUri(url))
+            return;
+        tab.Url = url;
+        TrackRestorableBrowserUrl(tab, url);
+        QueuePersistBrowserTabs();
+        if (tab != _activeBrowserTab)
+            return;
+        if (!BrowserAddressBox.IsKeyboardFocusWithin)
+            SetBrowserAddressText(url);
+        UpdateBrowserAddressPlaceholder();
+        RefreshBookmarkStar();
     }
 
     private static string DisplayAddressForTab(BrowserTabState tab)
     {
         if (tab.IsBlank)
             return string.Empty;
-        return tab.WebView.Source?.ToString() ?? tab.Url;
+        return tab.WebView.Source is { } source && source.Scheme != "about" ? source.ToString() : tab.Url;
     }
 
     private void UpdateBrowserNewTabOverlay()
@@ -740,6 +759,7 @@ public partial class MainWindow
         if (blank)
         {
             RefreshBrowserShortcuts();
+            RefreshBookmarkList();
             RefreshBrowserRecentPages();
         }
         BrowserNewTabOverlay.Visibility = blank ? Visibility.Visible : Visibility.Collapsed;

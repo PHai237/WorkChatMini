@@ -1,4 +1,4 @@
-# Tapple — Codebase map (2.66.1)
+# Tapple — Codebase map (2.67.0)
 
 Official working copy: `Workchat`. The complete repository and local owner evidence were consolidated here; see `CHAT_HANDOFF.md` for cleanup blockers.
 
@@ -53,7 +53,7 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | AdBlock | `MainWindow.AdBlock.cs`, `AdBlockImporter.cs` | `AdBlockNuisanceGuard.cs`, `MainWindow.AdBlock.NavigationGuard.cs` |
 | Web tabs | `MainWindow.Browser.cs` | `Browser.Links/Navigation/Resource/Downloads/History/Reopen/Tools.cs`, `BrowserHistoryStore.cs`, `BrowserStyles.xaml` |
 | Tab strip and toolbar at narrow widths | `MainWindow.Browser.Layout.cs` | `WorkChatResponsiveLayout.cs` |
-| New Tab page and shortcuts | `MainWindow.Browser.NewTab.cs` | `BrowserShortcuts.cs`, `BrowserShortcutDialog.cs`, `BrowserStyles.xaml` |
+| New Tab page and shortcuts | `MainWindow.Browser.NewTab.cs`, `MainWindow.Browser.Bookmarks.cs`, `MainWindow.Passwords.cs` | `BrowserShortcuts.cs`, `BrowserShortcutDialog.cs`, `BrowserStyles.xaml` |
 | Loading overlay, app load failure line | `MainWindow.LoadingMotion.cs`, `MainWindow.LoadFailure.cs` | `MainWindow.Notice.cs` |
 | Split view, companion windows | `MainWindow.SplitView.cs`, `MainWindow.Companion.cs` | `WorkChatCompanion*.cs`, `WorkChatSplitRatio.cs` |
 | Settings flyout (Control Center) | `MainWindow.SettingsFlyout.cs` (popup, pages, keyboard) | `MainWindow.SettingsRows.cs` (row templates), `MainWindow.SettingsStatus.cs` (memory and app status on Overview), `WorkChatControls.xaml` |
