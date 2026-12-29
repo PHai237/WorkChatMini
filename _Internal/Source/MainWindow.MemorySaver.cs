@@ -49,8 +49,6 @@ public partial class MainWindow
                 await RunBrowserTabMemorySweepAsync(DateTimeOffset.UtcNow);
             if (!_isExiting)
                 await TrimOwnMemoryWhenHiddenAsync();
-            if (!_isExiting)
-                await TidyBackgroundSitesAsync(DateTimeOffset.UtcNow, snapshot);
         }
         catch (Exception ex)
         {
@@ -216,7 +214,10 @@ public partial class MainWindow
         // A page on screen is never suspended. When nobody is at the PC it is released above instead,
         // which returns far more RAM and still keeps the position in the video.
         if (IsForegroundSite(site))
+        {
+            await TryRenewYouTubeAsync(now);
             return;
+        }
         if (_sleepingSites.Contains(site))
             return;
         if (_settings.BackgroundAudioEnabled && IsSitePlayingAudio(site))

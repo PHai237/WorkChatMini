@@ -1,3 +1,9 @@
+# Tapple 2.65.1
+
+- **YouTube gives its memory back sooner.** With another app in front, it is released five minutes after it was last watched or played, and opens again at the same video and position. A playing video, also in the background, is never touched.
+- **An old YouTube page is refreshed.** A page still on screen that is over an hour old is loaded afresh, paused and at the same position, once nothing has played and nobody has worked in Tapple for five minutes.
+- **The background tidy of 2.65.0 is removed.** In six runs memory changed by -56 to +143 MiB, which is ordinary movement.
+
 # Tapple 2.65.0
 
 - **The Updates window is redesigned.** The app, the state and the two versions come first, then what is new, with one progress bar per step. The Advanced button is gone: installing from a downloaded file is a folder button that shows when Tapple is up to date or a check has failed.

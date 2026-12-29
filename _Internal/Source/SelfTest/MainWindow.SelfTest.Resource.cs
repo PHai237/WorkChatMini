@@ -25,10 +25,10 @@ public partial class MainWindow
         new("resource.closed-tabs-release", false, VerifyClosedTabsReleaseSelfTest, 40),
         new("resource.cpu-baselines", false, VerifyCpuBaselineSelfTest),
         new("resource.keepalive-low-hold", true, VerifyKeepAliveLowHoldSelfTest),
-        new("resource.background-tidy", false, VerifyBackgroundTidySelfTest),
         new("resource.companion-release", false, VerifyCompanionReleaseSelfTest, 90),
         new("resource.idle-release-policy", true, VerifyIdleReleasePolicySelfTest),
         new("resource.youtube-release", false, VerifyYouTubeReleaseSelfTest, 45),
+        new("resource.youtube-renew", false, VerifyYouTubeRenewSelfTest, 45),
         new("resource.hidden-web-restore", false, VerifyHiddenWebRestoreSelfTest, 45)
     };
 

@@ -1,12 +1,19 @@
 # CHAT HANDOFF — Tapple (trước 2.62.0: WorkChat Mini)
 
-Cập nhật: 2026-12-29, WCM-021, version 2.65.0. 2.64.1 đã phát hành (GitHub Release validation đạt). Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+Cập nhật: 2026-12-29, WCM-022, version 2.65.1. 2.65.0 đã phát hành. Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+
+## WCM-022 — Tapple 2.65.1 (YouTube nhả RAM sớm)
+- **Bằng chứng (log 29/12):** Messenger + Discord + Zalo đứng ở khoảng 1.440 MiB suốt 25 phút; sau khi mở YouTube lên 1.950 rồi 2.110–2.220 MiB (có thể gồm cả phần Discord/Messenger được dùng cùng lúc).
+- **Ngưỡng mới theo yêu cầu trực tiếp của Owner, chưa có benchmark so sánh:** YouTube sau app khác, cửa sổ còn mở: nhả sau 5 phút không xem (trước đây giữ mãi). Ẩn hoặc vắng mặt 3 phút, critical 4 phút như cũ.
+- **Trang đang ở trên màn hình:** `TryRenewYouTubeAsync` tải lại khi trang trên 1 giờ tuổi và 5 phút không phát, không ai làm việc trong Tapple. `StayPausedScript` giữ video dừng trong 15 giây đầu; **chưa thử trên YouTube thật**.
+- Đã bỏ Background tidy của 2.65.0: sáu lần chạy, RAM đổi từ -56 đến +143 MiB.
+- Case mới: `resource.youtube-renew`; `resource.youtube-release` thêm phần cửa sổ đang mở.
 
 ## WCM-021 — Tapple 2.65.0 (bảng Updates mới, dây đèn còn sót, dọn RAM nền)
 - **Dây đèn còn sót sau khi tắt Preview (Owner báo, 2.64.1):** log ghi mùa đã tắt nhưng cửa sổ dây đèn vẫn hiện. Nguyên nhân chính xác chưa chứng minh; test cũ chỉ hỏi WPF (`IsVisible`) nên không bắt được. Nay hết mùa thì đóng hẳn mọi `SeasonGarland`, ẩn tạm thì ra lệnh thẳng cho Windows, và `core.season-motion` đếm cửa sổ thật bằng Win32 qua ẩn/hiện, thu nhỏ, bật/tắt ba lần.
 - **Bảng Updates:** thiết kế lại theo yêu cầu Owner, bỏ nút Advanced. Cài từ ZIP là nút thư mục, chỉ hiện ở trạng thái Current và Failed. Nguồn, SHA-256 và "not code-signed" luôn hiện trước khi cài.
 - **RAM:** log 29/12: tổng 1,8–2,1 GiB, renderer khoảng 1,4 GiB, chủ yếu do Messenger/Discord/Zalo luôn thức để báo tin. `MainWindow.BackgroundTidy.cs`: app chat đã về mức Low được yêu cầu thu gom rác (`HeapProfiler.collectGarbage`), mỗi app tối đa 20 phút/lần, mỗi sweep một app; bỏ qua khi có call, âm thanh, download. Không đổi ngưỡng Memory Saver. **Hiệu quả chưa đo:** xem dòng `Background tidy | site=… | privateMemoryMiB=a->b` trong log rồi quyết định giữ hay bỏ.
-- Case mới: `resource.background-tidy`.
+- (2.65.1 đã bỏ Background tidy, xem WCM-022.)
 
 ## WCM-020 — Tapple 2.64.1 (dây đèn lên thanh tiêu đề)
 - Owner báo dây đèn ở hàng riêng làm trang web thấp đi 22,5 DIP. Nay dây treo trên thanh tiêu đề, từ sau tên dài nhất ("Tapple · Messenger") tới trước nút thu nhỏ; trang giữ đủ chiều cao. Đừng đưa trang trí trở lại hàng riêng trong lưới.

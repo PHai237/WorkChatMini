@@ -232,7 +232,11 @@ public partial class MainWindow
         RefreshRailBadges();
     }
 
-    private void MainWindow_Deactivated(object? sender, EventArgs e) => UpdateAudioState();
+    private void MainWindow_Deactivated(object? sender, EventArgs e)
+    {
+        _windowLeftAt = DateTimeOffset.UtcNow;
+        UpdateAudioState();
+    }
 
     private void UpdateAudioState()
     {

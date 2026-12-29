@@ -27,8 +27,14 @@ internal static class IdleReleasePolicy
         return windowHidden && hidden < visible ? hidden : visible;
     }
 
-    // Null: keep it. A visible window keeps YouTube ready unless nobody is at the PC or Windows is
-    // nearly out of memory.
-    internal static TimeSpan? YouTube(Pressure pressure, bool windowHidden, bool userAway = false) =>
-        windowHidden || userAway ? TimeSpan.FromMinutes(3) : pressure == Pressure.Critical ? TimeSpan.FromMinutes(4) : null;
+    // Counted from the last time YouTube was looked at or played; a playing video is never idle.
+    internal static TimeSpan YouTube(Pressure pressure, bool windowHidden, bool userAway = false) =>
+        TimeSpan.FromMinutes(windowHidden || userAway ? 3 : pressure == Pressure.Critical ? 4 : 5);
+
+    // YouTube never reloads by itself, so a page that is used for hours keeps growing. One that is still
+    // on screen is loaded afresh, but only while nobody watches or works in Tapple.
+    internal static readonly TimeSpan YouTubePageAge = TimeSpan.FromHours(1), YouTubeUnwatched = TimeSpan.FromMinutes(5);
+
+    internal static bool RenewYouTube(TimeSpan pageAge, TimeSpan unwatched) =>
+        pageAge >= YouTubePageAge && unwatched >= YouTubeUnwatched;
 }

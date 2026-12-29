@@ -510,6 +510,7 @@ public partial class MainWindow
     {
         AppLogger.Info("WEBVIEW", $"YouTube navigation completed | success={e.IsSuccess} | status={e.WebErrorStatus}");
         MarkSiteNavigationCompleted(MiniSite.YouTube, e, YouTubeWebView.Source);
+        _youtubePageAt = DateTimeOffset.UtcNow;
         if (_activeSite == MiniSite.YouTube)
             LoadingOverlay.Visibility = Visibility.Collapsed;
 

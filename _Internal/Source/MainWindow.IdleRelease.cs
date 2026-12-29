@@ -11,6 +11,9 @@ public partial class MainWindow
 {
     private bool _wasMinimized;
     private DateTimeOffset _youtubeBusyAt = DateTimeOffset.MinValue;
+    private DateTimeOffset _youtubePageAt = DateTimeOffset.MaxValue; // when the page on show was loaded
+    private DateTimeOffset _windowLeftAt = DateTimeOffset.MinValue;
+    private bool _youtubeRenewing;
 
     private IdleReleasePolicy.Pressure ReleasePressure => _memoryPressureLevel switch
     {
@@ -43,9 +46,9 @@ public partial class MainWindow
     private async Task<bool> TryReleaseIdleYouTubeAsync(DateTimeOffset now)
     {
         const MiniSite site = MiniSite.YouTube;
-        if (IdleReleasePolicy.YouTube(ReleasePressure, windowHidden: !IsWindowPresented, _userAwayMode) is not { } threshold ||
-            (IsForegroundSite(site) && !_userAwayMode))
+        if (IsForegroundSite(site) && !_userAwayMode)
             return false;
+        TimeSpan threshold = IdleReleasePolicy.YouTube(ReleasePressure, windowHidden: !IsWindowPresented, _userAwayMode);
         DateTimeOffset lastUsed = _lastSiteUsedAt[site] > _youtubeBusyAt ? _lastSiteUsedAt[site] : _youtubeBusyAt;
         if (now - lastUsed < threshold || YouTubeWebView.CoreWebView2 is not { } core)
             return false;
@@ -58,12 +61,66 @@ public partial class MainWindow
             IsYouTubePlaybackProtectionActive() || _lastSiteUsedAt[site] > lastUsed)
             return false;
         HibernatePinnedSite(site, YouTubeLinks.IsYouTube(url) ? url : GetSiteHomeUrl(site),
-            !IsWindowPresented ? "window-hidden" : _userAwayMode ? "user-away" : "memory-critical");
+            !IsWindowPresented ? "window-hidden" : _userAwayMode ? "user-away" :
+            _memoryPressureLevel == MemoryPressureLevel.Critical ? "memory-critical" : "not-watched");
         if (!_hibernatedSites.Contains(site))
             return false;
         if (IsForegroundSite(site))
             StartReturnWatch();
         return true;
+    }
+
+    // Keeps the page the renewed one starts with from playing to an empty chair. A click, or any start
+    // after the page has settled, plays as usual.
+    private const string StayPausedScript =
+        "(()=>{const end=Date.now()+15000;document.addEventListener('play',e=>{" +
+        "if(Date.now()<end&&!navigator.userActivation.hasBeenActive)e.target.pause()},true)})()";
+
+    private TimeSpan YouTubeUnwatchedFor(DateTimeOffset now)
+    {
+        TimeSpan away = UserIdleDetector.TryGetIdleTime(out TimeSpan idle) ? idle : TimeSpan.Zero;
+        if (!IsActive && now - _windowLeftAt > away)
+            away = now - _windowLeftAt;
+        TimeSpan silent = now - _youtubeBusyAt;
+        return silent < away ? silent : away;
+    }
+
+    // The page on screen: at most once an hour, at the same place in the video, and paused.
+    private async Task<bool> TryRenewYouTubeAsync(DateTimeOffset now)
+    {
+        if (_youtubeRenewing || !IdleReleasePolicy.RenewYouTube(now - _youtubePageAt, YouTubeUnwatchedFor(now)) ||
+            YouTubeWebView.CoreWebView2 is not { IsSuspended: false } core)
+            return false;
+        _youtubeRenewing = true;
+        try
+        {
+            string url = YouTubeLinks.WithPosition(core.Source, await ReadVideoPositionAsync(core));
+            if (_isExiting || !ReferenceEquals(core, YouTubeWebView.CoreWebView2) || IsYouTubePlaybackProtectionActive() ||
+                HasActiveDownload(MiniSite.YouTube))
+                return false;
+            string script = await core.AddScriptToExecuteOnDocumentCreatedAsync(StayPausedScript);
+            void Loaded(object? sender, CoreWebView2NavigationCompletedEventArgs e)
+            {
+                core.NavigationCompleted -= Loaded;
+                core.RemoveScriptToExecuteOnDocumentCreated(script);
+            }
+            core.NavigationCompleted += Loaded;
+            _youtubePageAt = now;
+            // The same address again would only move inside the page, so that case is a reload.
+            if (url == core.Source)
+                core.Reload();
+            else
+                core.Navigate(url);
+            AppLogger.Info("RESOURCE", "YouTube page renewed | reason=page-age");
+            ScheduleResourceSnapshot("youtube-renewed", TimeSpan.FromSeconds(10));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Warn("RESOURCE", $"YouTube page not renewed | {ex.Message}");
+            return false;
+        }
+        finally { _youtubeRenewing = false; }
     }
 
     private static async Task<int> ReadVideoPositionAsync(CoreWebView2 core)

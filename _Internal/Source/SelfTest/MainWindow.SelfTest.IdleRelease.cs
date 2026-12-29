@@ -14,7 +14,8 @@ public partial class MainWindow
         _trayMessageSite = null;
         _trayPageAlert = null;
         _pageAlertAt.Clear();
-        _youtubeBusyAt = DateTimeOffset.MinValue;
+        _youtubeBusyAt = _windowLeftAt = DateTimeOffset.MinValue;
+        _youtubePageAt = DateTimeOffset.MaxValue;
         _hibernateRestoreUrl.Clear();
         _settings.StopKey = GlobalHotKey.DefaultId;
         _userAwayMode = false;
@@ -75,11 +76,13 @@ public partial class MainWindow
                 Require(i == 0 || web <= IdleReleasePolicy.WebTab(pressures[i - 1], hidden), "Less memory must not keep Web tabs longer.");
             }
         }
-        Require(IdleReleasePolicy.YouTube(IdleReleasePolicy.Pressure.Normal, windowHidden: false) is null &&
-            IdleReleasePolicy.YouTube(IdleReleasePolicy.Pressure.Elevated, windowHidden: false) is null &&
-            IdleReleasePolicy.YouTube(IdleReleasePolicy.Pressure.Normal, windowHidden: true) is not null &&
-            IdleReleasePolicy.YouTube(IdleReleasePolicy.Pressure.Normal, windowHidden: false, userAway: true) is not null,
-            "YouTube must stay ready while the window is visible and memory is not critical.");
+        Require(IdleReleasePolicy.YouTube(IdleReleasePolicy.Pressure.Normal, windowHidden: false) == TimeSpan.FromMinutes(5) &&
+            pressures.All(level => IdleReleasePolicy.YouTube(level, false) <= TimeSpan.FromMinutes(5) &&
+                IdleReleasePolicy.YouTube(level, true) <= IdleReleasePolicy.YouTube(level, false)),
+            "YouTube must be released five minutes after it was last watched, sooner without a window.");
+        TimeSpan hour = TimeSpan.FromHours(1), five = TimeSpan.FromMinutes(5), moment = TimeSpan.FromSeconds(1);
+        Require(IdleReleasePolicy.RenewYouTube(hour, five) && !IdleReleasePolicy.RenewYouTube(hour - moment, hour) &&
+            !IdleReleasePolicy.RenewYouTube(hour * 5, five - moment), "A page is renewed too early or while somebody watches.");
         return Task.CompletedTask;
     }
 
@@ -89,6 +92,38 @@ public partial class MainWindow
     {
         await OpenFixtureAppAsync(MiniSite.Messenger);
         Require(IsSiteInitialized(MiniSite.Messenger), "The view that keeps the browser process alive is missing.");
+    }
+
+    // An old page on screen is loaded afresh once, but not while a video plays.
+    private async Task VerifyYouTubeRenewSelfTest()
+    {
+        UseLinkFixtures();
+        await KeepBrowserAliveAsync();
+        CoreWebView2 youtube = await OpenFixtureAppAsync(MiniSite.YouTube);
+        string page = youtube.Source;
+        async Task<bool> IsOldPageAsync() => await youtube.ExecuteScriptAsync("window.oldPage === 1") == "true";
+        await youtube.ExecuteScriptAsync("window.oldPage = 1");
+
+        // The clock is moved instead of the PC: from here nobody has watched for two hours.
+        DateTimeOffset later = DateTimeOffset.UtcNow.AddHours(2);
+        _youtubePageAt = DateTimeOffset.UtcNow;
+        _windowLeftAt = _youtubeBusyAt = DateTimeOffset.MinValue;
+        if (IsActive && UserIdleDetector.TryGetIdleTime(out TimeSpan idle) && idle < IdleReleasePolicy.YouTubeUnwatched)
+        {
+            Require(!await TryRenewYouTubeAsync(later), "The page was renewed while somebody works in Tapple.");
+            SelfTestNote("window active, only the refusal was checked");
+            return;
+        }
+        _youtubePlaybackActive = true;
+        await MaybeSuspendIdleYouTubeAsync(later);
+        Require(await IsOldPageAsync(), "A playing video was reloaded.");
+        _youtubePlaybackActive = false;
+        _youtubeBusyAt = DateTimeOffset.MinValue;
+        await MaybeSuspendIdleYouTubeAsync(later);
+        await WaitUntilAsync(() => _youtubePageAt > DateTimeOffset.MinValue && _youtubePageAt != later, "the renewed page to load");
+        Require(!await IsOldPageAsync() && youtube.Source == page && ReferenceEquals(youtube, YouTubeWebView.CoreWebView2),
+            "The old page was not renewed in its place.");
+        Require(!await TryRenewYouTubeAsync(DateTimeOffset.UtcNow), "A fresh page was renewed again.");
     }
 
     // Hidden window: YouTube is released, a playing one is not, and it opens where it was.
@@ -111,6 +146,22 @@ public partial class MainWindow
         HandleUserReturnFromAway("self-test");
         await WaitUntilAsync(() => IsSiteInitialized(MiniSite.YouTube) && YouTubeWebView.CoreWebView2?.Source == page &&
             YouTubeWebView.Visibility == Visibility.Visible, "YouTube to come back when the user returns");
+
+        // Another app is in front in a visible window: kept at first, playing or not, then released.
+        await SwitchToSiteAsync(MiniSite.Messenger);
+        await MaybeSuspendIdleYouTubeAsync(DateTimeOffset.UtcNow);
+        Require(IsSiteInitialized(MiniSite.YouTube), "YouTube was released the moment another app was opened.");
+        AgeSites(MiniSite.YouTube);
+        _youtubePlaybackActive = true;
+        await MaybeSuspendIdleYouTubeAsync(DateTimeOffset.UtcNow);
+        Require(IsSiteInitialized(MiniSite.YouTube), "A video playing behind another app was released.");
+        _youtubePlaybackActive = false;
+        _youtubeBusyAt = DateTimeOffset.MinValue;
+        await MaybeSuspendIdleYouTubeAsync(DateTimeOffset.UtcNow);
+        Require(_hibernatedSites.Contains(MiniSite.YouTube), "YouTube behind another app kept its RAM.");
+        await SwitchToSiteAsync(MiniSite.YouTube);
+        await WaitUntilAsync(() => IsSiteInitialized(MiniSite.YouTube) && YouTubeWebView.CoreWebView2?.Source == page &&
+            _siteHealth[MiniSite.YouTube].State == "Ready", "YouTube to open again");
 
         HideToTray();
         await MaybeSuspendIdleYouTubeAsync(DateTimeOffset.UtcNow);

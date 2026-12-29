@@ -1,4 +1,4 @@
-2.65.0
-The Updates window has a new, simpler look.
-Ending the season preview takes the lights off the title bar as well.
-Chat apps in the background are asked to give back memory they no longer need.
+2.65.1
+YouTube gives its memory back five minutes after you stop watching, and opens at the same place.
+A YouTube page left on screen is refreshed at most once an hour, only while nobody watches it.
+The background memory request from 2.65.0 is gone: it made no clear difference.

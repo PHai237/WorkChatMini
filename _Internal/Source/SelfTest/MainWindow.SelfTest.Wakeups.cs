@@ -69,24 +69,6 @@ public partial class MainWindow
         return Task.CompletedTask;
     }
 
-    // The memory request works on a real page without disturbing it, and never on the page in front.
-    private async Task VerifyBackgroundTidySelfTest()
-    {
-        UseLinkFixtures();
-        await OpenFixtureAppAsync(MiniSite.Messenger);
-        CoreWebView2 core = await OpenFixtureAppAsync(MiniSite.Zalo);
-        await SwitchToSiteAsync(MiniSite.Zalo);
-        Require(!MayTidy(MiniSite.Zalo), "The page in front may be tidied.");
-        await SwitchToSiteAsync(MiniSite.Messenger);
-        core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
-        Require(!MayTidy(MiniSite.Zalo), "A page that has only just left the front may be tidied.");
-        core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
-        Require(MayTidy(MiniSite.Zalo), "A settled background page may not be tidied.");
-        await core.ExecuteScriptAsync("window.tidyMark = 7");
-        Require(await TidySiteAsync(MiniSite.Zalo), "The browser refused the memory request.");
-        Require(await core.ExecuteScriptAsync("window.tidyMark") == "7", "The page was reloaded by the memory request.");
-    }
-
     // Opening and closing companion windows leaves nothing tracked, no extra renderer and no
     // reachable window objects (the window closed last may still be held briefly by WPF).
     private async Task VerifyCompanionReleaseSelfTest()
