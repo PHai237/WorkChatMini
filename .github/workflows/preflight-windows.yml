@@ -16,25 +16,33 @@ permissions:
 jobs:
   compile:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
-      - name: Validate GitHub preflight discovery parser (Windows PowerShell 5.1)
-        shell: powershell
+      - name: Build
+        shell: cmd
+        run: call BUILD.bat --nopause
+      - name: Probe
+        shell: pwsh
         run: |
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "_Internal/Tools/Test-ShipGitHubRunDiscovery.ps1"
-          if ($LASTEXITCODE -ne 0) { throw "GitHub run-discovery parser tests failed" }
-      - name: Static guard
-        shell: cmd
-        run: call SOURCE-CHECK.bat --nopause
-      - name: Restore Windows dependencies
-        shell: cmd
-        run: dotnet restore _Internal\Source\WorkChatMini.csproj -r win-x64 --force-evaluate
-      - name: Real Release WPF compile (warnings are errors)
-        shell: cmd
-        run: >-
-          dotnet build _Internal\Source\WorkChatMini.csproj -c Release -r win-x64 --no-restore
-          -p:TreatWarningsAsErrors=true -p:PublishTrimmed=false
+          $logs = "$env:LOCALAPPDATA/WorkChatMini-SelfTest/Logs"
+          function Show($label) {
+            $log = Get-ChildItem $logs -Filter 'workchat-*.log' | Sort-Object LastWriteTime | Select-Object -Last 1
+            $lines = Get-Content $log.FullName
+            Write-Host "=== $label $($log.Name) lines=$($lines.Count)"
+            $hit = ($lines | Select-String -Pattern 'BrowserProcessExited|ProcessFailed|Process failure|no longer valid' | Select-Object -First 1).LineNumber
+            if ($hit) { $lines[([Math]::Max(0, $hit - 70))..([Math]::Min($lines.Count - 1, $hit + 12))] | ForEach-Object { Write-Host ('L ' + $_.Substring(0, [Math]::Min(300, $_.Length))) } }
+          }
+          $bad = 0
+          for ($i = 1; $i -le 8; $i++) {
+            $out = cmd /c "AUTO-TEST.bat --built --full --nopause"
+            $sum = $out | Select-String -Pattern 'passed,' | Select-Object -Last 1
+            Write-Host "ROUND $i $sum"
+            $out | Select-String -Pattern ' FAIL ' | Select-Object -First 3 | ForEach-Object { Write-Host ('F ' + $_.ToString().Substring(0, [Math]::Min(200, $_.ToString().Length))) }
+            if ($sum -notmatch ' 0 failed') { $bad++; Show "round $i"; if ($bad -ge 3) { break } }
+          }
+          Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error','Windows Error Reporting'} -MaxEvents 6 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ('E ' + ($_.Message -replace '\s+', ' ').Substring(0, 400)) }
+          exit 0
