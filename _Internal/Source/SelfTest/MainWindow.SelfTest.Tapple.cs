@@ -81,6 +81,13 @@ public partial class MainWindow
         window.Show();
         try
         {
+            // It grows with its notes and must stay on the screen, above the middle of Tapple.
+            window.ShowForCapture(UpdateStage.Available);
+            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            double above = window.PointToScreen(default).Y - PointToScreen(default).Y;
+            double below = PointToScreen(new WpfPoint(0, ActualHeight)).Y - window.PointToScreen(new WpfPoint(0, window.ActualHeight)).Y;
+            Require(window.ActualWidth >= 500 && window.ActualHeight < 420 && above < below,
+                $"The Updates window is {window.ActualWidth:0}x{window.ActualHeight:0}, {above:0} from the top and {below:0} from the bottom.");
             File.WriteAllText(package, "not a ZIP");
             await window.UsePackageAsync(package);
             Require(window.StateForTest == (UpdateStage.Failed, "Try again", "Close") && File.Exists(package),

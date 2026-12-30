@@ -118,7 +118,7 @@ public partial class MainWindow
         Require(_browserTabs.All(tab => !tab.Initialized), "Bookmarks created a WebView.");
     }
 
-    private Task VerifySiteIconsSelfTest()
+    private async Task VerifySiteIconsSelfTest()
     {
         string folder = Path.Combine(AppRuntime.DataDirectory, "SiteIconSelfTest");
         var store = new SiteIconStore(folder);
@@ -129,6 +129,42 @@ public partial class MainWindow
             SiteIconStore.Decode(new byte[] { 1, 2, 3 }) is null, "Site icons are not kept by site, or damaged ones are used.");
         store.Clear();
         Require(!Directory.Exists(folder) && store.Find("https://example.com/") is null, "Clearing history keeps the icons.");
+
+        // Asked from the site itself: the usual file first, then what its page names, and never a private address.
+        Require(SiteIconFetcher.MayAsk("https://mail.example.com/u/0", out _) && !new[] { "http://example.com/", "https://localhost/", "https://192.168.1.1/",
+            "https://printer.local/", "https://user:pw@example.com/", "https://example.com:8443/", "about:blank" }.Any(url => SiteIconFetcher.MayAsk(url, out _)), "An icon would be asked from the wrong place.");
+        var asked = new List<string>();
+        Task<(byte[] Body, Uri From)?> Answer(Uri address, int limit, CancellationToken token)
+        {
+            asked.Add(address.AbsoluteUri);
+            byte[]? body = address.AbsolutePath switch
+            {
+                "/" => System.Text.Encoding.UTF8.GetBytes("<html><LINK rel='shortcut icon' href=\"/a.svg\"><link href=/static/i.png?a=1&amp;b=2 rel=icon><link rel=stylesheet href=/x.css>"),
+                "/static/i.png" => png,
+                "/favicon.ico" when address.Host == "plain.example.com" => png,
+                _ => null
+            };
+            return Task.FromResult(body is null ? ((byte[], Uri)?)null : (body, address.Host == "moved.example.com" ? new Uri("https://login.example.org/") : address));
+        }
+        var fetcher = new SiteIconFetcher(Answer);
+        Require((await fetcher.FetchAsync(new Uri("https://plain.example.com/deep/page"), default))?.How == "favicon.ico" && asked.Count == 1, "The usual icon file is not used.");
+        Require((await fetcher.FetchAsync(new Uri("https://linked.example.com/deep"), default))?.How == "page link" && asked[^1].EndsWith("/static/i.png?a=1&b=2", StringComparison.Ordinal),
+            "The icon named by the page is not found.");
+        Require(await fetcher.FetchAsync(new Uri("https://moved.example.com/"), default) is null, "The icon of a sign-in page was taken for the site's.");
+        _askedSiteIcons.Clear();
+        _siteIcons.Clear();
+        _settings.BrowserShortcuts = new List<BrowserShortcutEntry>();
+        _siteIconFetcher = fetcher;
+        try
+        {
+            AddBookmark(new BrowserShortcutEntry { Name = "Plain", Url = "https://plain.example.com/n5" });
+            await WaitUntilAsync(() => _siteIcons.Find("https://plain.example.com/") is not null, "the icon of a page that was never opened", 5000);
+        }
+        finally
+        {
+            _siteIconFetcher = null;
+            _siteIcons.Clear();
+        }
 
         // Old versions leave their unpacked files behind; only those may go.
         string home = Path.Combine(AppRuntime.DataDirectory, "RuntimeSelfTest", ".net", "WorkChatMini");
@@ -144,6 +180,5 @@ public partial class MainWindow
             new[] { 0, 2, 3 }.All(i => Directory.Exists(Path.Combine(home, names[i]))), "Cleaning old .NET files took the wrong folders.");
         Require(OldRuntimeFiles.Remove(AppRuntime.DataDirectory, DateTime.UtcNow.AddYears(1)).Folders == 0, "Cleaning ran outside the .NET folder.");
         Directory.Delete(Path.Combine(AppRuntime.DataDirectory, "RuntimeSelfTest"), recursive: true);
-        return Task.CompletedTask;
     }
 }

@@ -23,9 +23,8 @@ public partial class MainWindow
             SettingsSwitch(site.ToString(), ChatAlertsKeepAlive(site),
                 enabled => { _ = ApplyChatAlertChoiceAsync(selectedSite, enabled); }, iconKey: $"{site}PixelIcon");
         }
-        SettingsRule();
-        SettingsSwitch("Rest idle chat apps", _settings.ChatRestEnabled, SetChatRest, "Closes after 10 minutes, checks every 10");
-        SettingsHint("Resting saves RAM, but a message can be announced 10 minutes late and a call to a resting app does not ring. " +
+        SettingsHint("An app that rests is checked every 10 minutes, so a message can be announced that late and a call does not ring. " +
+            "To get everything at once, click the app on the Overview page to keep it on. " +
             "Alerts arrive while Tapple is open or in the tray, not while it is stopped.");
     }
 }

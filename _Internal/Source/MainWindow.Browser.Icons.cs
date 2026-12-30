@@ -30,15 +30,71 @@ public partial class MainWindow
                 return;
             bool first = _siteIcons.Find(page) is null;
             _siteIcons.Add(page, png, icon);
-            foreach (BrowserTabState shown in _browserTabs)
-                RefreshBrowserTabVisual(shown);
-            if (first && _settings.BrowserBookmarks.Any(bookmark => SiteIconStore.HostOf(bookmark.Url) == SiteIconStore.HostOf(page)))
-                RefreshBookmarkBar();
+            ShowNewSiteIcon(page, first);
         }
         catch (Exception ex)
         {
             AppLogger.Info("BROWSER", $"Site icon not read | tab={tab.Id} | {ex.GetType().Name}");
         }
+    }
+
+    private void ShowNewSiteIcon(string page, bool first)
+    {
+        foreach (BrowserTabState shown in _browserTabs)
+            RefreshBrowserTabVisual(shown);
+        if (!first)
+            return;
+        if (_settings.BrowserBookmarks.Any(bookmark => SiteIconStore.HostOf(bookmark.Url) == SiteIconStore.HostOf(page)))
+            RefreshBookmarkBar();
+        if (_activeBrowserTab is { IsBlank: true } && !_editingShortcuts && !BrowserNewTabOverlay.IsKeyboardFocusWithin)
+            UpdateBrowserNewTabOverlay();
+    }
+
+    private readonly HashSet<string> _askedSiteIcons = new(StringComparer.Ordinal);
+    private bool _fetchingSiteIcons;
+    // Set by the self-test, which must not use the network.
+    private SiteIconFetcher? _siteIconFetcher;
+
+    // Bookmarks, shortcuts and saved tabs show their site's icon without being opened first. One site after
+    // the other, and each at most once per run; the icon of an opened page takes its place later.
+    private async void FetchMissingSiteIcons()
+    {
+        if (_fetchingSiteIcons || AppRuntime.IsSelfTest && _siteIconFetcher is null)
+            return;
+        _fetchingSiteIcons = true;
+        try
+        {
+            EnsureBrowserHistoryReady();
+            SiteIconFetcher fetcher = _siteIconFetcher ??= new SiteIconFetcher();
+            while (!_isExiting && NextMissingSiteIcon() is { } page)
+            {
+                _askedSiteIcons.Add(SiteIconStore.HostOf(page.AbsoluteUri)!);
+                (byte[] Png, string How)? found = await Task.Run(() => fetcher.FetchAsync(page, CancellationToken.None));
+                AppLogger.Info("BROWSER", $"Site icon asked for | host={page.Host} | found={found?.How ?? "no"}");
+                if (found is not { } icon || SiteIconStore.Decode(icon.Png) is not { } image || _siteIcons.Find(page.AbsoluteUri) is not null)
+                    continue;
+                _siteIcons.Add(page.AbsoluteUri, icon.Png, image);
+                ShowNewSiteIcon(page.AbsoluteUri, first: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Warn("BROWSER", $"Site icons not fetched | {ex.GetType().Name}");
+        }
+        finally { _fetchingSiteIcons = false; }
+    }
+
+    private Uri? NextMissingSiteIcon()
+    {
+        IEnumerable<string> addresses = _settings.BrowserBookmarks.Select(bookmark => bookmark.Url)
+            .Concat(CurrentShortcuts().Select(shortcut => shortcut.Url))
+            .Concat(_browserInitialized ? _browserTabs.Where(tab => !tab.Private).Select(tab => tab.Url) : _settings.BrowserTabUrls)
+            .Concat(_browserHistory?.Recent(5).Select(entry => entry.Url) ?? Array.Empty<string>());
+        foreach (string address in addresses)
+            if (SiteIconFetcher.MayAsk(address, out Uri page) && PixelIconKeyFor(address) is null &&
+                !_askedSiteIcons.Contains(SiteIconStore.HostOf(address)!) && _siteIcons.Find(address) is null)
+                return page;
+        return null;
     }
 
     // Tapple's own pixel icon for its apps, then the site's icon, then a plain globe.

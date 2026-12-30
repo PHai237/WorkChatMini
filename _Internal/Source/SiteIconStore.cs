@@ -7,7 +7,7 @@ using System.Windows.Media.Imaging;
 namespace WorkChatMini;
 
 // The small icons of visited sites, kept on this PC so that tabs, bookmarks and the new tab page can show them
-// without loading a page. They come from pages that were open anyway; nothing is fetched for them.
+// without loading a page. They come from open pages, or from the site itself (SiteIconFetcher).
 internal sealed class SiteIconStore
 {
     internal const int MaxBytes = 256 * 1024, MaxFiles = 400;
@@ -63,6 +63,29 @@ internal sealed class SiteIconStore
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             AppLogger.Warn("BROWSER", $"Site icons not cleared | {ex.GetType().Name}");
+        }
+    }
+
+    // Any picture Windows can read, most often an .ico with several sizes, as one PNG.
+    internal static byte[]? ToPng(byte[] file)
+    {
+        if (file.Length is 0 or > MaxBytes)
+            return null;
+        try
+        {
+            BitmapDecoder decoder = BitmapDecoder.Create(new MemoryStream(file), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            BitmapFrame best = decoder.Frames.Where(frame => frame.PixelWidth >= 32).OrderBy(frame => frame.PixelWidth)
+                .ThenByDescending(frame => frame.Format.BitsPerPixel).FirstOrDefault() ?? decoder.Frames.OrderByDescending(frame => frame.PixelWidth).First();
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(best));
+            var png = new MemoryStream();
+            encoder.Save(png);
+            return png.Length <= MaxBytes ? png.ToArray() : null;
+        }
+        catch (Exception ex) when (ex is NotSupportedException or IOException or ArgumentException or InvalidOperationException
+            or System.Runtime.InteropServices.COMException or OverflowException)
+        {
+            return null;
         }
     }
 

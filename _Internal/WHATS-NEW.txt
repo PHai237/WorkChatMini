@@ -1,6 +1,5 @@
-2.68.0
-Updates now download only what changed, usually well under 1 MB instead of 65.
-Bookmarks sit in a bar under the address. Tabs can be dragged, and the limit of five is gone.
-Private tabs: Ctrl+Shift+N. Nothing is kept once the last one is closed.
-A new menu with history, bookmarks, zoom and print. Tabs and bookmarks show site icons.
-Fixed: Discord's old backlog could be announced as new messages.
+2.69.0
+Settings shows which apps may rest and which sleep. Click an app to keep it on all the time.
+Every app now waits 10 minutes without use before it rests, YouTube, Facebook and Web too.
+Bookmarks, shortcuts and tabs show their site's icon without being opened first.
+A wider Updates window with only what is new. It no longer slides off the screen.

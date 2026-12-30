@@ -50,7 +50,10 @@ public sealed class AppSettings
     public string? VencordWebPackageSha256 { get; set; }
     public bool ZaloNotificationsEnabled { get; set; } = true;
     // Idle chat apps are closed and looked at every ten minutes (MainWindow.ChatRest.cs).
+    // Up to 2.68.0 one switch for all three chats. Read once, then KeepOnApps holds the choice per app.
     public bool ChatRestEnabled { get; set; } = true;
+    // Apps that never rest, by name. All others are released after ten minutes without use.
+    public List<string> KeepOnApps { get; set; } = new();
     // Set once Zalo's unread marks were seen to follow a real message on this PC.
     public bool ZaloUnreadReadable { get; set; } = false;
     // Optional trusted HTTPS update feed; never silently installs updates.
@@ -217,6 +220,14 @@ public sealed class AppSettings
         settings.DiscordResourcePolicy = NormalizePolicy(settings.DiscordResourcePolicy, "Balanced");
         settings.ZaloResourcePolicy = NormalizePolicy(settings.ZaloResourcePolicy, "Balanced");
 
+        settings.KeepOnApps ??= new List<string>();
+        if (!settings.ChatRestEnabled)
+        {
+            settings.KeepOnApps.AddRange(new[] { "Messenger", "Discord", "Zalo" });
+            settings.ChatRestEnabled = true;
+        }
+        settings.KeepOnApps = settings.KeepOnApps
+            .Where(name => name is "Messenger" or "Facebook" or "YouTube" or "Discord" or "Zalo" or "Web").Distinct().ToList();
         settings.BrowserBookmarks = WorkChatMini.BrowserBookmarks.Normalize(settings.BrowserBookmarks);
         settings.BrowserShortcuts = WorkChatMini.BrowserShortcuts.Normalize(settings.BrowserShortcuts);
         settings.BrowserTabUrls ??= new List<string>();
