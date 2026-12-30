@@ -147,6 +147,7 @@ public partial class MainWindow
         RefreshBookmarkStar();
         RefreshBookmarkList();
         RefreshBookmarkBar();
+        FetchMissingSiteIcons();
     }
 
     private WpfContextMenu BuildBookmarkMenu(BrowserShortcutEntry bookmark, bool open)

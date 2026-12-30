@@ -192,6 +192,7 @@ public partial class MainWindow
     {
         _settings.Save();
         RefreshBrowserShortcuts();
+        FetchMissingSiteIcons();
         // The tiles were rebuilt; keyboard users stay where they were.
         if (LastInputWasKeyboard && focusIndex >= 0 && focusIndex < BrowserShortcutPanel.Children.Count)
             (BrowserShortcutPanel.Children[focusIndex] as WpfButton)?.Focus();

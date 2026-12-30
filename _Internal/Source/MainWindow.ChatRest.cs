@@ -5,7 +5,7 @@ namespace WorkChatMini;
 
 // Chat apps that nobody uses are closed to free their memory and opened again every ten minutes, one
 // after the other, only to see whether the unread count rose. The price is that a message is announced
-// up to ten minutes late and that a call to a closed app does not ring; Settings can switch it off.
+// up to ten minutes late and that a call to a closed app does not ring; an app can be kept on instead.
 public partial class MainWindow
 {
     private readonly Dictionary<MiniSite, ChatRest> _restingChats = new();
@@ -30,7 +30,7 @@ public partial class MainWindow
         _browserTabs.Any(tab => tab.Initialized);
 
     private bool MayRestChat(MiniSite site, DateTimeOffset now) =>
-        _settings.ChatRestEnabled && !_isExiting && AlertSites.Contains(site) && IsSiteInitialized(site) &&
+        !IsKeptOn(site) && !_isExiting && AlertSites.Contains(site) && IsSiteInitialized(site) &&
         !_hibernatedSites.Contains(site) && !_siteInitializationTasks.ContainsKey(site) && _chatChecking != site &&
         !IsForegroundSite(site) && now - _lastSiteUsedAt[site] >= ChatRest.CloseAfter &&
         _chatPageAt.TryGetValue(site, out DateTimeOffset loaded) && now - loaded >= ChatRest.CloseAfter &&
@@ -193,16 +193,5 @@ public partial class MainWindow
         {
             return string.Empty;
         }
-    }
-
-    private void SetChatRest(bool enabled)
-    {
-        _settings.ChatRestEnabled = enabled;
-        _settings.Save();
-        AppLogger.Info("NOTIFY", $"Chat rest | enabled={enabled}");
-        if (enabled || _isExiting)
-            return;
-        _restingChats.Clear();
-        _ = EnsureChatAlertSitesReadyAsync();
     }
 }

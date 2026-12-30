@@ -352,6 +352,8 @@ public partial class MainWindow
 
     private async Task RunBrowserTabMemorySweepAsync(DateTimeOffset now)
     {
+        if (IsKeptOn(MiniSite.Web))
+            return;
         TimeSpan sleepThreshold = _memoryPressureLevel switch
         {
             MemoryPressureLevel.Critical => CriticalBrowserTabSleepThreshold,

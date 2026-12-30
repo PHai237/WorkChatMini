@@ -1,8 +1,5 @@
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Media;
-using WpfImage = System.Windows.Controls.Image;
 
 namespace WorkChatMini;
 
@@ -47,31 +44,13 @@ public partial class MainWindow
         main.Children.Add(label);
         figures.Children.Add(main);
 
-        // The pixel icons say which app; dimming and the word below say whether it is loaded.
-        var apps = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 12, 0, 0) };
-        foreach (MiniSite site in StatusSites)
-        {
-            string state = AppLoadState(site);
-            var icon = new WpfImage
-            {
-                Source = (ImageSource)FindResource($"{site}PixelIcon"), Width = 24, Height = 24,
-                Opacity = state == "On" ? 1.0 : state == "Asleep" ? 0.6 : 0.3
-            };
-            RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.NearestNeighbor);
-            TextBlock word = SettingsText(state, SettingsSize("TextCaptionSize"), FontWeights.Normal,
-                SettingsBrush(state == "On" ? "ShellPositiveBrush" : "ShellMutedBrush"));
-            word.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
-            word.Margin = new Thickness(0, 4, 0, 0);
-            var cell = new StackPanel { ToolTip = $"{site}: {state}" };
-            cell.Children.Add(icon);
-            cell.Children.Add(word);
-            AutomationProperties.SetName(cell, $"{site}: {state}");
-            apps.Children.Add(cell);
-        }
-
         var content = new StackPanel();
         content.Children.Add(figures);
-        content.Children.Add(apps);
+        content.Children.Add(BuildAppStates());
+        TextBlock hint = SettingsText(_settingsCompact ? "Click an app to keep it on or let it rest." : "Click an app to keep it on, or to let it rest after 10 minutes without use.",
+            SettingsSize("TextCaptionSize"), FontWeights.Normal, SettingsBrush("ShellMutedBrush"));
+        hint.Margin = new Thickness(0, 8, 0, 0);
+        content.Children.Add(hint);
         _settingsFlyoutRows.Children.Add(new Border
         {
             Background = SettingsBrush("ShellCanvasBrush"), CornerRadius = (CornerRadius)FindResource("RadiusControl"),

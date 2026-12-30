@@ -35,7 +35,7 @@ public partial class MainWindow
     // What the page looks like while nothing happens, to compare with after a message.
     private async Task NoteZaloMarksAsync(DateTimeOffset now)
     {
-        if (_settings.ZaloUnreadReadable || !_settings.ChatRestEnabled || !ChatAlertsKeepAlive(MiniSite.Zalo) || now - _zaloNotedAt < ZaloNoteEvery ||
+        if (_settings.ZaloUnreadReadable || IsKeptOn(MiniSite.Zalo) || !ChatAlertsKeepAlive(MiniSite.Zalo) || now - _zaloNotedAt < ZaloNoteEvery ||
             !IsSiteInitialized(MiniSite.Zalo) || GetWebView(MiniSite.Zalo).CoreWebView2 is not { IsSuspended: false } core)
             return;
         _zaloNotedAt = now;

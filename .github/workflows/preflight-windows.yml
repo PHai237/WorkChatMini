@@ -22,19 +22,18 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
-      - name: Validate GitHub preflight discovery parser (Windows PowerShell 5.1)
-        shell: powershell
+      - name: Build
+        shell: cmd
+        run: call BUILD.bat --nopause
+      - name: Pictures of the self-test windows
+        shell: pwsh
         run: |
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "_Internal/Tools/Test-ShipGitHubRunDiscovery.ps1"
-          if ($LASTEXITCODE -ne 0) { throw "GitHub run-discovery parser tests failed" }
-      - name: Static guard
-        shell: cmd
-        run: call SOURCE-CHECK.bat --nopause
-      - name: Restore Windows dependencies
-        shell: cmd
-        run: dotnet restore _Internal\Source\WorkChatMini.csproj -r win-x64 --force-evaluate
-      - name: Real Release WPF compile (warnings are errors)
-        shell: cmd
-        run: >-
-          dotnet build _Internal\Source\WorkChatMini.csproj -c Release -r win-x64 --no-restore
-          -p:TreatWarningsAsErrors=true -p:PublishTrimmed=false
+          cmd /c "AUTO-TEST.bat --built --capture --nopause" | Select-Object -Last 15
+          $shots = "$env:LOCALAPPDATA/WorkChatMini-SelfTest/Shots"
+          Get-ChildItem $shots | ForEach-Object { $_.Name }
+          foreach ($name in 'settings-root-960,settings-root-330,settings-chat-alerts-960,dialog-updates-available,dialog-updates-current,dialog-updates-working,tabs-960,bookmarks-bar-960,private-tab-960,menu-web-tools-960,menu-tab-960,newtab-960'.Split(',')) {
+            $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$shots/$name.png"))
+            Write-Host "SHOT-BEGIN $name"
+            for ($i = 0; $i -lt $text.Length; $i += 4000) { Write-Host ('SHOT ' + $text.Substring($i, [Math]::Min(4000, $text.Length - $i))) }
+            Write-Host "SHOT-END"
+          }

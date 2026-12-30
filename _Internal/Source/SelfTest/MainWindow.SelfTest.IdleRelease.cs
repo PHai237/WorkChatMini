@@ -20,7 +20,7 @@ public partial class MainWindow
         _restingChats.Clear();
         _restNew.Clear();
         _chatPageAt.Clear();
-        _settings.ChatRestEnabled = true;
+        _settings.KeepOnApps.Clear();
         _settings.ZaloUnreadReadable = false;
         _zaloSumBefore = null;
         _zaloMarksBefore = Array.Empty<string>();
@@ -73,6 +73,7 @@ public partial class MainWindow
 
     private Task VerifyIdleReleasePolicySelfTest()
     {
+        TimeSpan hour = TimeSpan.FromHours(1), five = TimeSpan.FromMinutes(5), moment = TimeSpan.FromSeconds(1);
         var pressures = Enum.GetValues<IdleReleasePolicy.Pressure>();
         foreach (bool hidden in new[] { false, true })
         {
@@ -85,14 +86,47 @@ public partial class MainWindow
                 Require(i == 0 || web <= IdleReleasePolicy.WebTab(pressures[i - 1], hidden), "Less memory must not keep Web tabs longer.");
             }
         }
-        Require(IdleReleasePolicy.YouTube(IdleReleasePolicy.Pressure.Normal, windowHidden: false) == TimeSpan.FromMinutes(5) &&
-            pressures.All(level => IdleReleasePolicy.YouTube(level, false) <= TimeSpan.FromMinutes(5) &&
-                IdleReleasePolicy.YouTube(level, true) <= IdleReleasePolicy.YouTube(level, false)),
-            "YouTube must be released five minutes after it was last watched, sooner without a window.");
-        TimeSpan hour = TimeSpan.FromHours(1), five = TimeSpan.FromMinutes(5), moment = TimeSpan.FromSeconds(1);
+        TimeSpan ten = TimeSpan.FromMinutes(10);
+        Require(new[] { false, true }.All(hidden => IdleReleasePolicy.YouTube(IdleReleasePolicy.Pressure.Normal, hidden) == ten &&
+                IdleReleasePolicy.WebTab(IdleReleasePolicy.Pressure.Normal, hidden) == ten &&
+                IdleReleasePolicy.Facebook(aggressive: true, IdleReleasePolicy.Pressure.Normal, hidden) == ten) &&
+            pressures.Skip(1).All(level => IdleReleasePolicy.YouTube(level, false) <= five && IdleReleasePolicy.YouTube(level, true) <= IdleReleasePolicy.YouTube(level, false)),
+            "Unused apps must rest after ten minutes, sooner only when memory is low.");
         Require(IdleReleasePolicy.RenewYouTube(hour, five) && !IdleReleasePolicy.RenewYouTube(hour - moment, hour) &&
             !IdleReleasePolicy.RenewYouTube(hour * 5, five - moment), "A page is renewed too early or while somebody watches.");
         return Task.CompletedTask;
+    }
+
+    // One click on an app in Settings: nightcap or not, saved, and respected by every rule.
+    private async Task VerifyKeepOnSelfTest()
+    {
+        ShowSettingsPage("root");
+        System.Windows.Controls.Button[] apps = _appStates!.Children.OfType<System.Windows.Controls.Button>().ToArray();
+        string Name(int index) => System.Windows.Automation.AutomationProperties.GetName(_appStates.Children[index]);
+        int Pictures(int index) => ((System.Windows.Controls.Grid)((System.Windows.Controls.StackPanel)
+            ((System.Windows.Controls.Button)_appStates.Children[index]).Content).Children[0]).Children.Count;
+        int youtube = Array.IndexOf(StatusSites, MiniSite.YouTube);
+        Require(apps.Length == StatusSites.Length && Name(youtube).EndsWith("rests after 10 minutes", StringComparison.Ordinal) && Pictures(youtube) == 3,
+            $"A sleeping app has no nightcap and zzz: {Name(youtube)}.");
+        apps[youtube].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Require(IsKeptOn(MiniSite.YouTube) && Name(youtube).EndsWith("stays on", StringComparison.Ordinal) && Pictures(youtube) == 2, "A click does not keep the app on.");
+
+        UseLinkFixtures();
+        await KeepBrowserAliveAsync();
+        await OpenFixtureAppAsync(MiniSite.YouTube);
+        await SwitchToSiteAsync(MiniSite.Messenger);
+        AgeSites(MiniSite.YouTube);
+        await MaybeSuspendIdleYouTubeAsync(DateTimeOffset.UtcNow);
+        Require(IsSiteInitialized(MiniSite.YouTube) && AppLoadState(MiniSite.YouTube) == "On", "YouTube was released although it is kept on.");
+        SetKeptOn(MiniSite.YouTube, false);
+        AgeSites(MiniSite.YouTube);
+        await MaybeSuspendIdleYouTubeAsync(DateTimeOffset.UtcNow);
+        Require(!IsSiteInitialized(MiniSite.YouTube), "YouTube does not rest any more.");
+
+        SetKeptOn(MiniSite.Facebook, true);
+        await WaitUntilAsync(() => IsSiteInitialized(MiniSite.Facebook), "Facebook to open for staying on", 15000);
+        Require(GetSleepThreshold(MiniSite.Facebook) == TimeSpan.MaxValue && GetFacebookHibernateThreshold() == TimeSpan.MaxValue, "Facebook still sleeps.");
+        SetKeptOn(MiniSite.Facebook, false);
     }
 
     // In use, Messenger is always loaded. Without any other view, releasing the last one ends the
@@ -198,10 +232,12 @@ public partial class MainWindow
             await WaitUntilAsync(() => _siteHealth[MiniSite.Zalo].State == "Ready", "the Zalo fixture");
             await RestIdleChatsAsync(DateTimeOffset.UtcNow);
             Require(IsSiteInitialized(site), "A chat was closed the moment another app was opened.");
-            _settings.ChatRestEnabled = false;
+            SetKeptOn(site, true);
             await SweepAsync();
-            Require(IsSiteInitialized(site), "Resting works although it is switched off.");
-            _settings.ChatRestEnabled = true;
+            Require(IsSiteInitialized(site) && GetResourcePolicy(site) == ResourcePolicy.KeepAlive, "An app that is kept on was closed.");
+            SetKeptOn(site, false);
+            await RestIdleChatsAsync(DateTimeOffset.UtcNow);
+            Require(IsSiteInitialized(site), "The ten minutes do not start when the app may rest again.");
             await page.ExecuteScriptAsync("document.body.insertAdjacentHTML('beforeend','<div id=d contenteditable=true>not sent</div>')");
             await SweepAsync();
             Require(IsSiteInitialized(site), "A message that was typed but not sent was thrown away.");

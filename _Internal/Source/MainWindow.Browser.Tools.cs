@@ -56,6 +56,7 @@ public partial class MainWindow
             EnsureBrowserHistoryReady();
             _browserHistory?.Clear();
             _siteIcons.Clear();
+            _askedSiteIcons.Clear();
             RefreshBookmarkBar();
             CloseBrowserHistorySuggestions();
             UpdateBrowserNewTabOverlay();

@@ -25,7 +25,7 @@ internal sealed class AppUpdateWindow : Window
     internal const string OfficialFeedUrl = "https://phai237.github.io/WorkChatMini/latest.json";
     private static readonly string[] StepNames = { "Download", "Verify", "Restart" };
 
-    private const double DesignWidth = 440;
+    private const double DesignWidth = 620;
 
     private readonly Action _exitApp;
     private readonly Func<string?> _updateBlocker;
@@ -34,13 +34,10 @@ internal sealed class AppUpdateWindow : Window
     private readonly TextBlock _badgeSymbol;
     private readonly TextBlock _heading;
     private readonly TextBlock _detail;
-    private readonly StackPanel _versions;
-    private readonly TextBlock _newVersion;
     private readonly StackPanel _notes = new();
     private readonly StackPanel _notesList = new();
     private readonly Grid _progress = new();
     private readonly List<(ColumnDefinition Done, ColumnDefinition Left, TextBlock Name)> _steps = new();
-    private readonly StackPanel _source;
     private readonly Button _primary;
     private readonly Button _secondary;
     private readonly Button _choose;
@@ -79,8 +76,8 @@ internal sealed class AppUpdateWindow : Window
         UseLayoutRounding = true;
         ShowInTaskbar = false;
 
-        // The app, what is going on, and from which version to which.
-        _appIcon = new WpfImage { Width = 64, Height = 64, Source = LargestAppIcon() };
+        // The app and what is going on.
+        _appIcon = new WpfImage { Width = 52, Height = 52, Source = LargestAppIcon() };
         RenderOptions.SetBitmapScalingMode(_appIcon, BitmapScalingMode.HighQuality);
         _badgeSymbol = Glyph("", 11);
         _badge = new Border
@@ -90,42 +87,32 @@ internal sealed class AppUpdateWindow : Window
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(0, 0, -7, -5)
         };
-        var picture = new Grid { Width = 64, Height = 64, HorizontalAlignment = System.Windows.HorizontalAlignment.Center };
+        var picture = new Grid { Width = 52, Height = 52, VerticalAlignment = VerticalAlignment.Center };
         picture.Children.Add(_appIcon);
         picture.Children.Add(_badge);
-        _heading = Label("TextDisplaySize", "ShellTextBrush", FontWeights.SemiBold, top: 16);
-        _heading.TextAlignment = TextAlignment.Center;
+        _heading = Label("TextDisplaySize", "ShellTextBrush", FontWeights.SemiBold);
         AutomationProperties.SetLiveSetting(_heading, AutomationLiveSetting.Polite);
         _detail = Label("TextBodySize", "ShellMutedBrush", top: 4);
-        _detail.TextAlignment = TextAlignment.Center;
-        _newVersion = Label("TextBodySize", "ShellAccentBrush", FontWeights.SemiBold);
-        _versions = new StackPanel
-        {
-            Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0),
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Center
-        };
-        TextBlock arrow = Glyph("\uE72A", 11);
-        arrow.Foreground = Theme("ShellMutedBrush");
-        arrow.Margin = new Thickness(10, 0, 10, 0);
-        _versions.Children.Add(Pill(Label("TextBodySize", "ShellMutedBrush", FontWeights.SemiBold, text: InstalledVersion), "ShellElevatedBrush"));
-        _versions.Children.Add(arrow);
-        _versions.Children.Add(Pill(_newVersion, "ShellAccentSoftBrush"));
-        var top = new StackPanel { Margin = new Thickness(24, 26, 24, 24) };
-        foreach (UIElement part in new UIElement[] { picture, _heading, _detail, _versions })
-            top.Children.Add(part);
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(18, 0, 0, 0) };
+        words.Children.Add(_heading);
+        words.Children.Add(_detail);
+        // Beside each other, so that the height is left for what changed.
+        var top = new DockPanel { Margin = new Thickness(24, 20, 24, 20) };
+        top.Children.Add(picture);
+        top.Children.Add(words);
         var hero = new Border { Background = Theme("ShellSurfaceBrush"), Child = top };
 
         _notes.Children.Add(Label("TextBodySize", "ShellTextBrush", FontWeights.SemiBold, text: "What's new"));
         _notes.Children.Add(_notesList);
-        _notes.Margin = new Thickness(24, 20, 24, 0);
+        _notes.Margin = new Thickness(24, 18, 24, 20);
         BuildProgress();
-        _source = BuildSource();
         var content = new StackPanel();
-        foreach (UIElement part in new UIElement[] { hero, _progress, _notes, _source })
+        foreach (UIElement part in new UIElement[] { hero, _progress, _notes })
             content.Children.Add(part);
 
         _secondary = MakeButton();
         _primary = MakeButton(primary: true);
+        _primary.ToolTip = "From github.com/PHai237/WorkChatMini, checked by SHA-256. The program is not code-signed.";
         var actions = new StackPanel
         {
             Orientation = System.Windows.Controls.Orientation.Horizontal,
@@ -187,9 +174,30 @@ internal sealed class AppUpdateWindow : Window
                 Width = WorkChatResponsiveLayout.DialogWidth(owner.ActualWidth, DesignWidth);
                 MaxHeight = Math.Max(WorkChatResponsiveLayout.DialogHeight(owner.ActualHeight, 640), 260);
             }
+            Place();
             if (!AppRuntime.IsSelfTest)
                 _ = CheckAsync();
         };
+        SizeChanged += (_, _) => Place();
+    }
+
+    private System.Windows.Point? _placed;
+
+    // The window grows once the notes are known. It stands above the middle of Tapple and keeps clear of the
+    // bottom of the screen; once it was moved by hand it stays there.
+    private void Place()
+    {
+        if (!IsLoaded || Owner is not { IsVisible: true, WindowState: not WindowState.Minimized } owner ||
+            _placed is { } last && (Math.Abs(Left - last.X) > 1 || Math.Abs(Top - last.Y) > 1) ||
+            PresentationSource.FromVisual(this)?.CompositionTarget is not { } target)
+            return;
+        System.Windows.Point corner = target.TransformFromDevice.Transform(owner.PointToScreen(default));
+        System.Drawing.Rectangle work = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(owner).Handle).WorkingArea;
+        double top = target.TransformFromDevice.Transform(new System.Windows.Point(work.Left, work.Top)).Y;
+        double bottom = target.TransformFromDevice.Transform(new System.Windows.Point(work.Right, work.Bottom)).Y;
+        Left = corner.X + (owner.ActualWidth - ActualWidth) / 2;
+        Top = Math.Max(top + 8, Math.Min(corner.Y + Math.Max(0, owner.ActualHeight - ActualHeight) * 0.3, bottom - ActualHeight - 8));
+        _placed = new System.Windows.Point(Left, Top);
     }
 
     private static TextBlock Label(string size, string brush, FontWeight? weight = null, double top = 0, string text = "") => new()
@@ -218,11 +226,6 @@ internal sealed class AppUpdateWindow : Window
     {
         Text = symbol, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = size,
         HorizontalAlignment = System.Windows.HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
-    };
-
-    private static Border Pill(TextBlock text, string background) => new()
-    {
-        Background = Theme(background), CornerRadius = new CornerRadius(11), Padding = new Thickness(11, 3, 11, 4), Child = text
     };
 
     private static ImageSource LargestAppIcon() => BitmapFrame.Create(MainWindow.AppIconFile).Decoder.Frames
@@ -254,17 +257,6 @@ internal sealed class AppUpdateWindow : Window
         }
     }
 
-    // Where an update comes from and what is checked, in one place and in plain words.
-    private static StackPanel BuildSource()
-    {
-        var panel = new StackPanel { Margin = new Thickness(24, 18, 24, 20) };
-        panel.Children.Add(Label("TextCaptionSize", "ShellMutedBrush",
-            text: "Your sign-ins and settings stay. Tapple restarts by itself."));
-        panel.Children.Add(Label("TextCaptionSize", "ShellMutedBrush", top: 4,
-            text: "From github.com/PHai237/WorkChatMini, checked by SHA-256. The program is not code-signed."));
-        return panel;
-    }
-
     private void Show(UpdateStage stage, string heading, string detail, int step = 0)
     {
         _stage = stage;
@@ -280,9 +272,7 @@ internal sealed class AppUpdateWindow : Window
         _badge.Background = Theme(badge);
         _badgeSymbol.Foreground = Theme(stage == UpdateStage.Checking ? "ShellTextBrush" : "ShellCanvasBrush");
         bool offered = stage is UpdateStage.Available or UpdateStage.Working;
-        _versions.Visibility = stage is UpdateStage.Available ? Visibility.Visible : Visibility.Collapsed;
         _notes.Visibility = offered && _notesList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _source.Visibility = offered ? Visibility.Visible : Visibility.Collapsed;
         _progress.Visibility = stage == UpdateStage.Working ? Visibility.Visible : Visibility.Collapsed;
         for (int i = 0; i < _steps.Count; i++)
         {
@@ -410,11 +400,10 @@ internal sealed class AppUpdateWindow : Window
     private void ShowAvailable(AppUpdateFeedInfo feed)
     {
         _remote = feed;
-        _newVersion.Text = feed.Version;
         SetNotes(feed.ReadNotes());
         long bytes = feed.Patch?.Size ?? feed.PackageSize;
         string size = bytes > 0 ? $"The download is about {Megabytes(bytes)} MB." : "Install it whenever it suits you.";
-        Show(UpdateStage.Available, "A new version is ready", size);
+        Show(UpdateStage.Available, $"Tapple {feed.Version} is ready", $"You have {InstalledVersion}. {size}");
     }
 
     private static string Megabytes(long bytes) => bytes < 10 * 1048576 ? $"{Math.Max(0.1, bytes / 1048576.0):0.0}" : $"{bytes / 1048576.0:0}";
