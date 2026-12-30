@@ -379,8 +379,8 @@ internal sealed class AppUpdateWindow : Window
         try
         {
             AppUpdateFeedInfo feed = await AppUpdateFeed.CheckAsync(OfficialFeedUrl, operation.Token);
-            if (feed.Patches is { Count: > 0 } && Environment.ProcessPath is { } installed && AppUpdatePackage.IsNewerVersion(feed.Version, InstalledVersion))
-                feed.Patch = AppUpdateFeed.FindPatch(feed, await AppUpdatePackage.ComputeSha256Async(installed, operation.Token), AppRuntime.UpdatePublicKey);
+            if (AppUpdatePackage.IsNewerVersion(feed.Version, InstalledVersion))
+                await AppUpdateFeed.ChoosePatchAsync(feed, operation.Token);
             _operation = null;
             VersionSeen?.Invoke(feed.Version);
             if (AppUpdatePackage.IsNewerVersion(feed.Version, InstalledVersion))
@@ -410,32 +410,6 @@ internal sealed class AppUpdateWindow : Window
 
     private static string Megabytes(long bytes) => bytes < 10 * 1048576 ? $"{Math.Max(0.1, bytes / 1048576.0):0.0}" : $"{bytes / 1048576.0:0}";
 
-    // Only what changed is downloaded. Null when that did not work out; the full package then follows.
-    private async Task<PreparedAppUpdate?> TryPatchAsync(AppUpdateFeedInfo feed, CancellationToken token, IProgress<(long Done, long Total)> progress)
-    {
-        if (feed.Patch is not { } patch || Environment.ProcessPath is not { } installed)
-            return null;
-        string? file = null;
-        try
-        {
-            file = await AppUpdateFeed.DownloadFileAsync(patch.Url, ".patch", AppUpdateFeed.MaxPatchBytes, token, progress);
-            PreparedAppUpdate prepared = await AppUpdatePackage.PreparePatchedAsync(installed, file, feed.Version, feed.ExeSha256, InstalledVersion, token);
-            AppLogger.Info("UPDATE", $"Built from a patch | version={feed.Version} | bytes={new FileInfo(file).Length}");
-            return prepared;
-        }
-        catch (Exception ex) when (!token.IsCancellationRequested)
-        {
-            AppLogger.Warn("UPDATE", $"Patch not used, downloading the full package | {ex.Message}");
-            feed.Patch = null;
-            return null;
-        }
-        finally
-        {
-            if (file is not null)
-                try { File.Delete(file); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        }
-    }
-
     private async Task UpdateAsync()
     {
         if (Busy || _updaterLaunched || (_remote is null && _localPackage is null)) return;
@@ -460,7 +434,7 @@ internal sealed class AppUpdateWindow : Window
                     _detail.Text = value.Total > 0
                         ? $"{Megabytes(value.Done)} of {Megabytes(value.Total)} MB" : $"{Megabytes(value.Done)} MB";
                 });
-                patched = await TryPatchAsync(remote, operation.Token, progress);
+                patched = await AppUpdatePackage.TryPatchAsync(remote, InstalledVersion, operation.Token, progress);
                 if (patched is null)
                     downloaded = await AppUpdateFeed.DownloadAsync(remote, operation.Token, progress);
                 downloading = false;

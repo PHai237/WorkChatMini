@@ -56,6 +56,9 @@ public partial class MainWindow
         // The apps are signed in, so a private tab keeps its links to itself.
         if (tab is { Private: true } && decision.Action is LinkAction.OpenInApp or LinkAction.OpenInWeb)
             return false;
+        // A locked app stays closed; its page opens where the link is.
+        if (tab is not null && decision.Action == LinkAction.OpenInApp && IsLocked(SiteOf(decision.Destination)))
+            return false;
 
         string target = e.Uri;
         switch (decision.Action)
@@ -237,6 +240,7 @@ public partial class MainWindow
 
     private Task OpenRoutedLinkAsync(LinkDecision decision, MiniSite source, string url) => decision.Action switch
     {
+        LinkAction.OpenInApp when IsLocked(SiteOf(decision.Destination)) => OpenLinkInWebAsync(url, source, file: false),
         LinkAction.OpenInApp => OpenLinkInAppAsync(SiteOf(decision.Destination), url),
         LinkAction.OpenFile => OpenLinkInWebAsync(url, source, file: true),
         _ => OpenLinkInWebAsync(url, source, file: false)

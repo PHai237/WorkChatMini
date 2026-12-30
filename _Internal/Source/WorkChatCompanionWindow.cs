@@ -72,7 +72,8 @@ internal sealed class WorkChatCompanionWindow : Window
                 Source = source, Width = 20, Height = 20, Margin = new Thickness(0, 0, 8, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
-            System.Windows.Media.RenderOptions.SetBitmapScalingMode(icon, System.Windows.Media.BitmapScalingMode.NearestNeighbor);
+            System.Windows.Media.RenderOptions.SetBitmapScalingMode(icon, source is System.Windows.Media.Imaging.BitmapSource { PixelWidth: 128 }
+                ? System.Windows.Media.BitmapScalingMode.NearestNeighbor : System.Windows.Media.BitmapScalingMode.HighQuality);
             DockPanel.SetDock(icon, Dock.Left);
             bar.Children.Add(icon);
         }

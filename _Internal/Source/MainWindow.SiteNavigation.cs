@@ -17,6 +17,11 @@ public partial class MainWindow
     private void RebuildSiteContextMenu(ContextMenu menu, MiniSite site)
     {
         menu.Items.Clear();
+        if (IsLocked(site))
+        {
+            menu.Items.Add(SiteMenuItem($"Unlock {site}", true, () => UnlockApp(site)));
+            return;
+        }
         CoreWebView2? core = null;
         try
         {
@@ -50,6 +55,8 @@ public partial class MainWindow
             menu.Items.Add(SiteMenuItem("Discord + Vencord settings", true, OpenVencordSettings));
         }
         AddMenuDivider(menu);
+        menu.Items.Add(BuildZoomRow(site));
+        menu.Items.Add(SiteMenuItem($"Lock {site}", true, () => _ = LockAppAsync(site)));
         menu.Items.Add(SiteMenuItem($"Open {site} in another window", true, () => OpenCompanionWindow(site)));
     }
 

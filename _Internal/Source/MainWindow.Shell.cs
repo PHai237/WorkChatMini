@@ -709,7 +709,7 @@ public partial class MainWindow
         {
             AppLogger.Info("UI", "Ctrl+Tab app cycle");
             IReadOnlyList<MiniSite> sites = Enum.GetValues<MiniSite>()
-                .Where(site => site != MiniSite.Story).ToArray();
+                .Where(site => site != MiniSite.Story && (site == _activeSite || !IsLocked(site))).ToArray();
             int index = sites.ToList().IndexOf(_activeSite);
             MiniSite next = sites[(index + 1 + sites.Count) % sites.Count];
             try

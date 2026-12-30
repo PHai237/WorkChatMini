@@ -9,7 +9,8 @@ using WpfImage = System.Windows.Controls.Image;
 
 namespace WorkChatMini;
 
-// One choice per app, made on the Settings overview: it rests when nobody uses it (shown ready for bed), or it stays on.
+// One choice per app, made on the Settings overview: it rests when nobody uses it (shown ready for bed), it
+// stays on, or it is locked (MainWindow.Lock.cs).
 // A resting chat is opened every ten minutes to look for messages; see MainWindow.ChatRest.cs.
 public partial class MainWindow
 {
@@ -80,33 +81,33 @@ public partial class MainWindow
     private WpfButton CreateAppState(MiniSite site)
     {
         string state = AppLoadState(site);
-        bool kept = IsKeptOn(site), awake = state == "On";
+        bool kept = IsKeptOn(site), locked = IsLocked(site), awake = state == "On";
         TextBlock word = SettingsText(kept && awake && !_settingsCompact ? "Always on" : state, SettingsSize("TextCaptionSize"), FontWeights.Normal,
             SettingsBrush(awake ? "ShellPositiveBrush" : "ShellMutedBrush"));
         word.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
         word.Margin = new Thickness(0, 3, 0, 0);
         word.TextWrapping = TextWrapping.NoWrap;
         var content = new StackPanel();
-        content.Children.Add(AppStateIcon(site, kept, awake));
+        content.Children.Add(AppStateIcon(site, kept, awake, locked));
         content.Children.Add(word);
-        string choice = kept ? "stays on" : "rests after 10 minutes";
+        string choice = locked ? "closed until you unlock it" : kept ? "stays on" : "rests after 10 minutes";
         var button = new WpfButton
         {
             Style = (Style)FindResource("BrowserChromeButtonStyle"), Width = double.NaN, Height = double.NaN, Content = content, Padding = new Thickness(0),
-            ToolTip = $"{site}: {state}, {choice}\n" + (kept ? "Click to let it rest when you do not use it" :
+            ToolTip = $"{site}: {state}, {choice}\n" + (locked ? "Click to unlock it" : kept ? LockableSites.Contains(site) ? "Click to lock it: closed, and not opened by accident" : "Click to let it rest when you do not use it" :
                 site is MiniSite.YouTube or MiniSite.Web ? "Click to keep it on once it is open" : "Click to keep it on")
         };
         AutomationProperties.SetName(button, $"{site}: {state}, {choice}");
-        button.Click += (_, _) =>
+        button.Click += async (_, _) =>
         {
-            SetKeptOn(site, !IsKeptOn(site));
+            await NextRestChoiceAsync(site);
             FillAppStates(site);
         };
         return button;
     }
 
     // The app's own icon, ready for bed in its own way while it may rest, and with "zzz" while it does.
-    private FrameworkElement AppStateIcon(MiniSite site, bool kept, bool awake)
+    private FrameworkElement AppStateIcon(MiniSite site, bool kept, bool awake, bool locked)
     {
         // Six of them share the row of a narrow window.
         double box = _settingsCompact ? 30 : 40, tile = box * 0.8;
@@ -122,6 +123,12 @@ public partial class MainWindow
             icon.Children.Add(image);
         }
         Add((ImageSource)FindResource($"{site}PixelIcon"), tile, awake ? 1 : 0.45);
+        if (locked)
+        {
+            icon.Children.Clear();
+            Add(LockedPicture((ImageSource)FindResource($"{site}PixelIcon")), tile, 1);
+            return icon;
+        }
         if (!kept)
             Add(NapPicture($"nap-{site.ToString().ToLowerInvariant()}"), box, 1);
         if (!awake)

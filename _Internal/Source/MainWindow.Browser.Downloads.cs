@@ -40,6 +40,9 @@ public partial class MainWindow
         if (tab is { OpenedForLink: true, HasShownPage: false })
         {
             tab.RevealWhenShown = false;
+            // The browser process can crash when a view closes under its own download list, which nobody sees here:
+            // 13 of 45 test rounds failed with the list, 0 of 40 without it. Tapple's own list still has the file.
+            e.Handled = true;
             DispatchLink(() => RetireLinkTabAsync(tab, returnToSource: true));
         }
     }
