@@ -30,11 +30,7 @@ public partial class MainWindow
         SidebarColumn.Width = new GridLength(plan.Width);
         ArrangeRailButtons(AppSwitcherExpandedPanel, plan);
         ArrangeRailButtons(RailCommandsPanel, plan);
-        foreach (WpfButton button in AppSwitcherExpandedPanel.Children.OfType<WpfButton>())
-        {
-            if (button.Content is WpfImage icon)
-                icon.Width = icon.Height = plan.IconSize * RailIconScale;
-        }
+        RefreshRailIcons();
         _railShownSite = null;
         FollowActiveRailItem();
 

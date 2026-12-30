@@ -24,7 +24,7 @@ public partial class MainWindow
     private SeasonGarland? _seasonGarland;
     private bool _shortcutIconsReady;
 
-    private static double RailIconScale => SeasonalTheme.Active is null ? 1 : SeasonIconScale;
+    private double RailIconScale => DressedIcons ? SeasonIconScale : 1;
 
     // The picture of the app itself, dressed when a season is on.
     internal static Uri AppIconFile => SeasonalTheme.Active is { } season
@@ -70,16 +70,7 @@ public partial class MainWindow
         StopSeasonScenes();
         _seasonScenes.Clear();
         SeasonalTheme.Activate(season);
-        foreach (MiniSite site in StatusSites)
-        {
-            if (GetSiteButton(site).Content is not WpfImage icon)
-                continue;
-            icon.Source = season is null
-                ? (ImageSource)FindResource($"{site}PixelIcon")
-                : SeasonPicture(season, site.ToString().ToLowerInvariant());
-            RenderOptions.SetBitmapScalingMode(icon, season is null ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
-            icon.Width = icon.Height = (_railPlan?.IconSize ?? 28) * RailIconScale;
-        }
+        RefreshRailIcons();
 
         Uri appIcon = AppIconFile;
         Icon = BitmapFrame.Create(appIcon);

@@ -1,6 +1,19 @@
 # CHAT HANDOFF — Tapple (trước 2.62.0: WorkChat Mini)
 
-Cập nhật: 2026-12-30, WCM-027, version 2.69.0. 2.68.0 đã phát hành. Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+Cập nhật: 2026-12-30, WCM-028, version 2.70.0. 2.69.0 đã phát hành. Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+
+## WCM-028 — Tapple 2.70.0 (khóa app, tự cập nhật, trang Theme, cài một chạm)
+- **Bối cảnh:** một người bạn của Owner cũng dùng, nên cần tải về là chạy và tự cập nhật.
+- **Khóa:** `MainWindow.Lock.cs`, `LockedApps`. Nút ở Overview đi vòng: nghỉ → luôn bật → khóa. Chặn ở `SwitchToSiteAsync`, `EnsureSiteInitializedAsync`, Split, cửa sổ rời, link, Ctrl+Tab, kiểm tin nhắn. Link của app bị khóa mở trong Web. Web không khóa được. Không khóa khi đang gọi Discord hoặc đang tải file.
+- **Khởi động:** app chat được nghỉ thì nghỉ ngay từ đầu (`StartResting`); lần nhìn đầu chỉ lấy số nền, không báo tin tồn. Zalo vẫn mở khi chưa đọc được dấu chưa đọc.
+- **Icon:** `MainWindow.IconTheme.cs`. Icon gốc lấy từ trang của từng app, lưu ở `AppIcons`, không kèm trong repo. Đã thấy lấy được từ cả 5 trang trên máy GitHub. Season không đổi icon gốc.
+- **Settings:** bỏ trang Downloads, Zoom khỏi menu và mục Resource report. Zoom nằm ở menu chuột phải của app. `RESOURCE-REPORT.bat` giữ nguyên.
+- **Cập nhật:** `MainWindow.AutoUpdate.cs`, `ReadyUpdate.cs`. Hỏi feed mỗi 6 giờ, tải và kiểm ngầm, cài khi Exit (`-NoRestart`), hoặc ở lần mở sau nếu chỉ tắt máy. Nút X chỉ thu xuống khay nên không cài lúc đó. Bộ cập nhật lỗi thì mở lại bản đang có. `PSModulePath` của PowerShell 7 từng làm Windows PowerShell thiếu `Get-FileHash`, nay bỏ khỏi tiến trình con.
+- **Đã thử thật trên máy GitHub:** 2.68.9 giả → tải 2.69.0 → tắt ngang → mở lại thành 2.69.0 (3,3 giây); file hỏng → bản cũ mở lại; `-NoRestart` → cài xong và không mở.
+- **Bộ cài:** `Tapple-Setup.exe` (tên cũ `WorkChat-Setup.exe`), không hỏi gì, tự tải WebView2 nếu thiếu (nhánh thiếu WebView2 **chưa thử**). Trang tải: `_Internal/Installer/download-page.html`. Link cố định: `releases/latest/download/Tapple-Setup.exe`.
+- **Trình duyệt sập khi link là file tải (`downloads.link-tab`):** lỗi có từ trước (2.66.1: 8/45 lượt, 2.69.0: 13/45). Do view bị đóng ngay dưới bảng tải mặc định của WebView2. Nay tab đó không mở bảng (`e.Handled`): 0/40.
+- **Chưa làm:** nhận log từ máy bạn của Owner. Chỉ làm khi người đó biết và tự bật; cần Owner chọn nơi nhận.
+- Case mới: `resource.lock`, `core.icon-set`; mở rộng `core.update-window`, `resource.chat-rest-policy`.
 
 ## WCM-027 — Tapple 2.69.0 (nghỉ hay luôn bật cho từng app, icon trang)
 - **Từng app:** `MainWindow.KeepOn.cs`, `KeepOnApps` trong settings; bấm icon ở Settings → Overview. `ChatRestEnabled` cũ chỉ còn để chuyển đổi (tắt = giữ bật cả ba app chat). YouTube và Web không tự mở khi bật, chỉ không bị nhả sau khi đã mở.

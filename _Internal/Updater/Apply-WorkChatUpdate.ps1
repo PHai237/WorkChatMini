@@ -3,9 +3,12 @@ param(
     [Parameter(Mandatory=$true)][int]$ParentPid,
     [Parameter(Mandatory=$true)][string]$StagedExe,
     [Parameter(Mandatory=$true)][string]$TargetExe,
-    [Parameter(Mandatory=$true)][string]$ExpectedSha256
+    [Parameter(Mandatory=$true)][string]$ExpectedSha256,
+    # The user closed Tapple, so it stays closed.
+    [switch]$NoRestart
 )
 $ErrorActionPreference = 'Stop'
+$mayOpen = $false
 $updateHome = Join-Path $env:LOCALAPPDATA 'WorkChatMini-Updates'
 $logs = Join-Path $updateHome 'Logs'
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
@@ -23,6 +26,7 @@ try {
     if ([String]::Compare($scriptDirectory, [IO.Path]::Combine($targetDirectory, '_Updater'), $true) -ne 0) {
         throw 'Updater does not belong to the target app installation.'
     }
+    $mayOpen = $true
     if ($ExpectedSha256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'Invalid expected SHA-256.' }
     $stagedHash = (Get-FileHash -LiteralPath $StagedExe -Algorithm SHA256).Hash
     if ($stagedHash -ine $ExpectedSha256) { throw 'Staged executable hash changed.' }
@@ -63,6 +67,10 @@ try {
             Remove-Item -Force -ErrorAction SilentlyContinue
     }
     Write-UpdateLog 'Updated executable; old version saved as WorkChatMini.previous.exe'
+    if ($NoRestart) {
+        Write-UpdateLog 'Installed on exit; Tapple stays closed'
+        exit 0
+    }
     try {
         Start-Process -FilePath $TargetExe -WorkingDirectory $targetDirectory -ErrorAction Stop
         Write-UpdateLog 'Updated Tapple launched'
@@ -75,6 +83,16 @@ try {
     }
 } catch {
     Write-UpdateLog ('FAILED: ' + $_.Exception.Message)
+    # The version that is there opens again, so a failed update never leaves the user without Tapple.
+    if ($mayOpen -and -not $NoRestart) {
+        try {
+            $old = if ($ParentPid -gt 0) { Get-Process -Id $ParentPid -ErrorAction SilentlyContinue }
+            if (-not $old -or $old.WaitForExit(15000)) {
+                [void][Diagnostics.Process]::Start($TargetExe)
+                Write-UpdateLog 'Opened the version that was there'
+            }
+        } catch { Write-UpdateLog ('Not opened: ' + $_.Exception.Message) }
+    }
     exit 1
 } finally {
     if ($incoming -and (Test-Path -LiteralPath $incoming -PathType Leaf)) {
