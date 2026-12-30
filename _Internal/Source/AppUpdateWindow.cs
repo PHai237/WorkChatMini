@@ -69,7 +69,8 @@ internal sealed class AppUpdateWindow : Window
         MinWidth = 300;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        // Centring by Windows comes late and would undo Place.
+        WindowStartupLocation = WindowStartupLocation.Manual;
         Background = Theme("ShellCanvasBrush");
         Foreground = Theme("ShellTextBrush");
         FontFamily = new FontFamily("Segoe UI Variable, Segoe UI");
@@ -178,6 +179,7 @@ internal sealed class AppUpdateWindow : Window
             if (!AppRuntime.IsSelfTest)
                 _ = CheckAsync();
         };
+        SourceInitialized += (_, _) => Place();
         SizeChanged += (_, _) => Place();
     }
 
@@ -187,7 +189,7 @@ internal sealed class AppUpdateWindow : Window
     // bottom of the screen; once it was moved by hand it stays there.
     private void Place()
     {
-        if (!IsLoaded || Owner is not { IsVisible: true, WindowState: not WindowState.Minimized } owner ||
+        if (Owner is not { IsVisible: true, WindowState: not WindowState.Minimized } owner ||
             _placed is { } last && (Math.Abs(Left - last.X) > 1 || Math.Abs(Top - last.Y) > 1) ||
             PresentationSource.FromVisual(this)?.CompositionTarget is not { } target)
             return;
