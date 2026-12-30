@@ -85,7 +85,7 @@ public partial class MainWindow
 
     private void OpenCompanionWindow(MiniSite site)
     {
-        if (_isExiting || AppRuntime.IsSelfTest)
+        if (_isExiting || AppRuntime.IsSelfTest || StoppedByLock(site))
             return;
         if (!WorkChatCompanionPolicy.TryGetHome(site.ToString(), out Uri? home) || home is null)
         {

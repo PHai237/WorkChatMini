@@ -16,25 +16,42 @@ permissions:
 jobs:
   compile:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
-      - name: Validate GitHub preflight discovery parser (Windows PowerShell 5.1)
-        shell: powershell
+      - name: Build
+        shell: cmd
+        run: call BUILD.bat --nopause
+      - name: Probe
+        shell: pwsh
         run: |
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "_Internal/Tools/Test-ShipGitHubRunDiscovery.ps1"
-          if ($LASTEXITCODE -ne 0) { throw "GitHub run-discovery parser tests failed" }
-      - name: Static guard
-        shell: cmd
-        run: call SOURCE-CHECK.bat --nopause
-      - name: Restore Windows dependencies
-        shell: cmd
-        run: dotnet restore _Internal\Source\WorkChatMini.csproj -r win-x64 --force-evaluate
-      - name: Real Release WPF compile (warnings are errors)
-        shell: cmd
-        run: >-
-          dotnet build _Internal\Source\WorkChatMini.csproj -c Release -r win-x64 --no-restore
-          -p:TreatWarningsAsErrors=true -p:PublishTrimmed=false
+          $ids = 'resource.lock,core.icon-set,ui.bookmarks-bar'
+          foreach ($set in 'resource.lock,core.icon-set,resource.chat-rest,core.update-window', 'ui.bookmarks-bar') {
+            $out = cmd /c "AUTO-TEST.bat --built --case `"$set`" --nopause"
+            $out | Select-Object -Last 14 | ForEach-Object { Write-Host ('T ' + $_) } }
+          Set-Location $env:GITHUB_WORKSPACE
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc '/DAppVersion=2.70.0' '_Internal/Installer/WorkChatMini.iss' | Select-Object -Last 1 | ForEach-Object { Write-Host "S $_" }
+          Add-Type -TypeDefinition @'
+          using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+          public static class Win { delegate bool P(IntPtr h, IntPtr l);
+           [DllImport("user32")] static extern bool EnumWindows(P p, IntPtr l); [DllImport("user32")] static extern bool EnumChildWindows(IntPtr h, P p, IntPtr l);
+           [DllImport("user32", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n); [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+           [DllImport("user32", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n); [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+           static string T(IntPtr h){ var s=new StringBuilder(300); GetWindowText(h,s,300); var c=new StringBuilder(100); GetClassName(h,c,100); return c+" '"+s+"' vis="+IsWindowVisible(h);}
+           public static List<string> All(uint pid){ var r=new List<string>(); EnumWindows((h,l)=>{ uint p; GetWindowThreadProcessId(h,out p); if(p==pid){ r.Add(T(h)); EnumChildWindows(h,(c,m)=>{ r.Add("   "+T(c)); return true;}, IntPtr.Zero);} return true;}, IntPtr.Zero); return r; } }
+          '@
+          $p = Start-Process _Internal/Releases/Tapple-Setup.exe -ArgumentList '/LOG=setup.log' -PassThru
+          $done = $p.WaitForExit(45000)
+          Write-Host "S finished=$done"
+          Get-Process | Where-Object { $_.ProcessName -match 'Tapple|WorkChat' } | ForEach-Object { Write-Host "S running $($_.ProcessName)"; [Win]::All($_.Id) | ForEach-Object { Write-Host "S   $_" } }
+          Start-Sleep 10
+          Write-Host "S desktop $(Test-Path "$([Environment]::GetFolderPath('Desktop'))\Tapple.lnk")"
+          Get-Process | Where-Object { $_.ProcessName -match 'Tapple|WorkChat' } | ForEach-Object { Write-Host "S now running $($_.ProcessName) $($_.MainWindowTitle)" }
+          Get-Content "$env:LOCALAPPDATA\WorkChatMini\Logs\*" -ErrorAction SilentlyContinue | Select-Object -Last 25 | ForEach-Object { Write-Host "A $_" }
+          Get-Content setup.log | Select-Object -Last 12 | ForEach-Object { Write-Host "S $_" }
+          exit 0

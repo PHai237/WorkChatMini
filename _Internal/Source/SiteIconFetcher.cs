@@ -40,6 +40,32 @@ internal sealed class SiteIconFetcher
         return null;
     }
 
+    // The best picture for an app's own icon: everything its page names, and the usual file.
+    internal async Task<byte[]?> FetchLargestAsync(Uri page, CancellationToken token)
+    {
+        var icons = new List<Uri>();
+        if (await _read(page, MaxPageBytes * 4, token) is { } html && SameSite(html.From.Host, page.Host))
+            icons.AddRange(IconLinks(System.Text.Encoding.UTF8.GetString(html.Body), html.From).Distinct().Take(8));
+        icons.Add(new Uri(page, "/favicon.ico"));
+        (byte[] Png, int Width)? best = null;
+        foreach (Uri icon in icons)
+        {
+            if (await _read(icon, SiteIconStore.MaxBytes, token) is not { } file || SiteIconStore.ToPng(file.Body, largest: true) is not { } png)
+                continue;
+            // The width stands at a fixed place in every PNG.
+            int width = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16));
+            if (best is null || width > best.Value.Width)
+                best = (png, width);
+        }
+        return best?.Png;
+    }
+
+    private static bool SameSite(string one, string other)
+    {
+        static string Domain(string host) => string.Join('.', host.ToLowerInvariant().Split('.').TakeLast(2));
+        return Domain(one) == Domain(other);
+    }
+
     internal static IEnumerable<Uri> IconLinks(string html, Uri page)
     {
         foreach (Match link in Regex.Matches(html, "<link\\b[^>]{0,2000}>", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))

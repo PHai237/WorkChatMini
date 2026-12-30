@@ -29,6 +29,7 @@ public partial class MainWindow
         new("resource.idle-release-policy", true, VerifyIdleReleasePolicySelfTest),
         new("resource.youtube-release", false, VerifyYouTubeReleaseSelfTest, 45),
         new("resource.chat-rest-policy", true, VerifyChatRestPolicySelfTest),
+        new("resource.lock", false, VerifyLockSelfTest, 60),
         new("resource.keep-on", false, VerifyKeepOnSelfTest, 60),
         new("resource.chat-rest", false, VerifyChatRestSelfTest, 150),
         new("resource.youtube-renew", false, VerifyYouTubeRenewSelfTest, 45),

@@ -42,6 +42,7 @@ public partial class MainWindow
         new("core.alert-text", true, VerifyAlertTextSelfTest),
         new("core.page-alert", true, VerifyPageAlertSelfTest),
         new("core.season-theme", true, VerifySeasonThemeSelfTest),
+        new("core.icon-set", true, VerifyIconSetSelfTest),
         new("core.season-motion", true, VerifySeasonMotionSelfTest),
         new("core.shortcut-icons", true, VerifyShortcutIconsSelfTest),
         new("core.shortcut-rename", true, VerifyShortcutRenameSelfTest)

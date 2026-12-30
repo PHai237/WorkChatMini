@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tải Tapple cho Windows</title>
+<link rel="icon" href="tapple.ico">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 32px 20px; background: #12151c; color: #e9edf5; font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { width: 100%; max-width: 520px; }
+  img { width: 72px; height: 72px; image-rendering: pixelated; }
+  h1 { margin: 16px 0 4px; font-size: 32px; line-height: 1.2; }
+  p { margin: 0 0 16px; color: #aab4c6; }
+  .get { display: inline-block; margin: 8px 0; padding: 14px 24px; border-radius: 10px; background: #6ea8fe; color: #0b1220; font-weight: 600; text-decoration: none; }
+  .get:hover { background: #8bbaff; }
+  .get:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  small { display: block; margin-bottom: 24px; color: #8b96aa; }
+  details { padding: 12px 0; border-top: 1px solid #283041; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { margin: 8px 0 0; }
+  a { color: #8bbaff; }
+</style>
+</head>
+<body>
+<main>
+  <img src="tapple.ico" alt="">
+  <h1>Tapple</h1>
+  <p>Messenger, Facebook, YouTube, Discord, Zalo và web trong một cửa sổ nhẹ.</p>
+  <a class="get" href="{{setup}}">Tải cho Windows</a>
+  <small>Bản {{version}} · {{size}} MB · Windows 10/11 64-bit</small>
+  <details open>
+    <summary>Cài thế nào?</summary>
+    <p>Mở file vừa tải. Tapple tự cài rồi tự mở, không cần cài thêm gì và không cần quyền quản trị. Các bản sau tự cập nhật.</p>
+  </details>
+  <details>
+    <summary>Windows báo "Windows protected your PC"?</summary>
+    <p>Tapple chưa có chữ ký số nên Windows chưa nhận ra nó. Nếu bạn tải từ đúng trang này và tin người gửi, chọn "More info" rồi "Run anyway".</p>
+  </details>
+  <details>
+    <summary>Dữ liệu của mình ở đâu?</summary>
+    <p>Đăng nhập, lịch sử và cài đặt nằm trên máy của bạn. Tapple không gửi chúng đi đâu.</p>
+  </details>
+  <p style="margin-top:16px"><a href="{{releases}}">Các bản phát hành</a></p>
+</main>
+</body>
+</html>
