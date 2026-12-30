@@ -1,6 +1,16 @@
 # CHAT HANDOFF — Tapple (trước 2.62.0: WorkChat Mini)
 
-Cập nhật: 2026-12-30, WCM-026, version 2.68.0. 2.67.0 đã phát hành. Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+Cập nhật: 2026-12-30, WCM-027, version 2.69.0. 2.68.0 đã phát hành. Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+
+## WCM-027 — Tapple 2.69.0 (nghỉ hay luôn bật cho từng app, icon trang)
+- **Từng app:** `MainWindow.KeepOn.cs`, `KeepOnApps` trong settings; bấm icon ở Settings → Overview. `ChatRestEnabled` cũ chỉ còn để chuyển đổi (tắt = giữ bật cả ba app chat). YouTube và Web không tự mở khi bật, chỉ không bị nhả sau khi đã mở.
+- **Ngưỡng theo yêu cầu trực tiếp của Owner, chưa có benchmark so sánh:** YouTube, Facebook, tab Web nghỉ sau 10 phút khi RAM còn thoải mái (trước: 5, 3, 5 phút; cửa sổ ẩn: 3, 1, 2). Mức Elevated và Critical giữ như cũ, trừ app được giữ bật.
+- **Icon:** `Assets/Icons/nap-<app>.png` và `nap-zzz.png`, lưới 40x40, phủ lên icon pixel gốc 128 px đặt giữa đáy khung 160 px.
+- **Icon trang:** 2.68.0 chỉ lấy khi trang được mở, nên Gmail, Drive, Teams chưa có. `SiteIconFetcher.cs` hỏi thẳng trang đó (`/favicon.ico`, rồi `<link rel=icon>`), chỉ https công khai, không cookie. **Chưa thử với trang thật**: xem log `Site icon asked for | host=… | found=…`.
+- **Cửa sổ Updates:** cửa sổ nở ra sau khi có ghi chú mà vẫn giữ mép trên, nên trôi khỏi đáy. Nay tự đặt lại vị trí. Dòng nguồn, SHA-256 và "not code-signed" chuyển vào tooltip của nút theo yêu cầu Owner.
+- **Ảnh giao diện:** đã xem ảnh từ chế độ capture chạy trên GitHub (nhánh tạm `workchat-preflight/shots-*`, in PNG ra log).
+- **Log 30/12 (2.68.0):** `Old .NET files removed | folders=13 | freedMiB=2030`.
+- Case mới: `resource.keep-on`; mở rộng `core.site-icons`, `core.update-window`, `resource.idle-release-policy`.
 
 ## WCM-026 — Tapple 2.68.0 (Web giống Chrome hơn, cập nhật nhỏ)
 - **Cập nhật nhỏ:** `BinaryPatch.cs` (dùng chung cho app và `_Internal/Tools/New-UpdatePatches.ps1`). Workflow tạo bản vá từ 4 bản gần nhất, tự ghép thử và so SHA-256 trước khi đăng. Đo 2.66.1 → 2.67.0: 231 KB thay cho 68 MB. Feed thêm `exeSha256`, `patches`, và `exeSignature` khi có khóa ký. Lỗi bất kỳ → tải gói đầy đủ như cũ. Khi .NET đổi bản, bản vá lớn hơn hoặc không có. **Lần cập nhật đầu tiên dùng bản vá là bản sau 2.68.0.**

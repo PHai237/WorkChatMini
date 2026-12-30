@@ -317,6 +317,8 @@ public partial class MainWindow : Window
                 AppLogger.Warn("APP", $"Deferred blocker initialization failed | {ex.Message}");
             }
             await EnsureChatAlertSitesReadyAsync();
+            await WakeKeptOnAsync(MiniSite.Facebook);
+            FetchMissingSiteIcons();
             ShortcutRename.Run();
             StartShortcutIcons();
             OldRuntimeFiles.RemoveInBackground();

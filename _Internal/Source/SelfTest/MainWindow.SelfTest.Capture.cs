@@ -169,6 +169,7 @@ public partial class MainWindow
         await ResizeForCaptureAsync(960, 640);
         _activeSite = MiniSite.Messenger; // Settings content only; no app page is loaded.
         _lastResourceSnapshot = ResourceTelemetry.Capture(_webEnvironment);
+        _settings.KeepOnApps.Add(nameof(MiniSite.Web)); // One app that stays on beside those that may rest.
         EnsureSettingsFlyout();
         ToggleSettingsFlyout();
         foreach (string page in new[] { "root", "new-window", "chat-alerts", "playback", "resource", "window", "size", "zoom", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer", "season-theme", "passwords" })

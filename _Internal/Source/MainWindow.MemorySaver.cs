@@ -209,6 +209,8 @@ public partial class MainWindow
             _youtubeBusyAt = now;
             return;
         }
+        if (IsKeptOn(site))
+            return;
         if (await TryReleaseIdleYouTubeAsync(now))
             return;
 

@@ -1,3 +1,10 @@
+# Tapple 2.69.0
+
+- **Rest or stay on, per app.** The Settings overview shows every app ready for bed in its own way while it may rest, and with "zzz" while it does. A click keeps the app on, another lets it rest. This replaces the single switch on the Chat alerts page.
+- **Ten minutes for all.** YouTube (5), Facebook (3) and Web tabs (5, or 2 in a hidden window) now wait 10 minutes too. When the PC is short of memory they still go earlier, unless they are kept on.
+- **Site icons without opening the page.** Tapple asks the site itself for its icon, without cookies and without any other service, for bookmarks, shortcuts and saved tabs.
+- **Updates window:** wider, only what is new, placed above the middle and always inside the screen.
+
 # Tapple 2.68.0
 
 - **Small updates.** A release now carries patches from the latest four versions. Tapple downloads the one for the installed EXE, builds the new EXE and compares its SHA-256; anything unexpected falls back to the full package. The first small update is the one after 2.68.0.

@@ -1,4 +1,4 @@
-# Tapple — Codebase map (2.68.0)
+# Tapple — Codebase map (2.69.0)
 
 Official working copy: `Workchat`. The complete repository and local owner evidence were consolidated here; see `CHAT_HANDOFF.md` for cleanup blockers.
 
@@ -53,7 +53,8 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | AdBlock | `MainWindow.AdBlock.cs`, `AdBlockImporter.cs` | `AdBlockNuisanceGuard.cs`, `MainWindow.AdBlock.NavigationGuard.cs` |
 | Web tabs | `MainWindow.Browser.cs` | `Browser.Links/Navigation/Resource/Downloads/History/Reopen/Tools.cs`, `BrowserHistoryStore.cs`, `BrowserStyles.xaml` |
 | Tab strip and toolbar at narrow widths | `MainWindow.Browser.Layout.cs` | `WorkChatResponsiveLayout.cs` |
-| Tab strip, private tabs, bookmarks bar, browser menu | `MainWindow.Browser.Layout.cs`, `MainWindow.Browser.Private.cs`, `MainWindow.Browser.BookmarkBar.cs`, `MainWindow.Browser.Menu.cs` | `StripReorder.cs`, `SiteIconStore.cs`, `MainWindow.Browser.Icons.cs` |
+| Tab strip, private tabs, bookmarks bar, browser menu | `MainWindow.Browser.Layout.cs`, `MainWindow.Browser.Private.cs`, `MainWindow.Browser.BookmarkBar.cs`, `MainWindow.Browser.Menu.cs` | `StripReorder.cs`, `SiteIconStore.cs`, `SiteIconFetcher.cs`, `MainWindow.Browser.Icons.cs` |
+| Rest or stay on, per app | `MainWindow.KeepOn.cs`, `MainWindow.ChatRest.cs` | `IdleReleasePolicy.cs`, `ChatRest.cs`, `MainWindow.IdleRelease.cs` |
 | Small updates | `BinaryPatch.cs`, `AppUpdateFeed.cs` | `_Internal/Tools/New-UpdatePatches.ps1`, `.github/workflows/release-windows.yml` |
 | New Tab page and shortcuts | `MainWindow.Browser.NewTab.cs`, `MainWindow.Browser.Bookmarks.cs`, `MainWindow.Passwords.cs` | `BrowserShortcuts.cs`, `BrowserShortcutDialog.cs`, `BrowserStyles.xaml` |
 | Loading overlay, app load failure line | `MainWindow.LoadingMotion.cs`, `MainWindow.LoadFailure.cs` | `MainWindow.Notice.cs` |
