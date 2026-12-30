@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -37,7 +36,7 @@ public partial class MainWindow
         menu.Items.Add(BuildBookmarksFolder());
         Add("Downloads", "Ctrl+J", () => BrowserDownloadsMenuItem_Click(this, new RoutedEventArgs()));
         menu.Items.Add(new Separator());
-        menu.Items.Add(BuildZoomRow());
+        menu.Items.Add(BuildZoomRow(MiniSite.Web));
         bool page = _activeBrowserTab is { IsBlank: false };
         Add("Print…", "Ctrl+P", PrintBrowserPage, page);
         Add("Find on page", "Ctrl+F", () => BrowserFindMenuItem_Click(this, new RoutedEventArgs()), page);
@@ -100,12 +99,15 @@ public partial class MainWindow
         return folder;
     }
 
-    // Zoom stays open while it is being changed.
-    private WpfMenuItem BuildZoomRow()
+    // Zoom stays open while it is being changed. The number itself goes back to the automatic size.
+    private WpfMenuItem BuildZoomRow(MiniSite site)
     {
-        double Current() => GetStoredZoom(MiniSite.Web) is > 0 and var zoom ? zoom : 1.0;
-        var value = new TextBlock { Width = 44, TextAlignment = TextAlignment.Center, VerticalAlignment = System.Windows.VerticalAlignment.Center };
-        void Show() => value.Text = $"{Current() * 100:0}%";
+        var value = new WpfButton { Style = (Style)FindResource("BrowserTextButtonStyle"), Width = 52, Height = 26, Padding = new Thickness(0), ToolTip = "Reset zoom" };
+        void Show()
+        {
+            value.Content = GetStoredZoom(site) is > 0 and var zoom ? $"{zoom * 100:0}%" : "Auto";
+            AutomationProperties.SetName(value, $"Zoom {value.Content}, reset");
+        }
         WpfButton Step(string glyph, string name, int direction)
         {
             var button = new WpfButton
@@ -116,32 +118,51 @@ public partial class MainWindow
             button.Click += (_, e) =>
             {
                 e.Handled = true;
-                StepBrowserZoom(direction);
+                StepZoom(site, direction);
                 Show();
             };
             return button;
         }
+        value.Click += (_, e) =>
+        {
+            e.Handled = true;
+            SetSiteZoom(site, site == MiniSite.Web ? 1.0 : 0);
+            Show();
+        };
         Show();
-        var row = new DockPanel { Width = 236 };
-        var steps = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
+        var row = new DockPanel { MinWidth = 170 };
+        var steps = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 0, -18, 0) };
         steps.Children.Add(Step("\uE738", "Zoom out", -1));
         steps.Children.Add(value);
         steps.Children.Add(Step("\uE710", "Zoom in", 1));
         DockPanel.SetDock(steps, Dock.Right);
         row.Children.Add(steps);
         row.Children.Add(new TextBlock { Text = "Zoom", VerticalAlignment = System.Windows.VerticalAlignment.Center });
-        var item = new WpfMenuItem { Header = row, StaysOpenOnClick = true, Style = (Style)FindResource("DarkMenuItemStyle") };
+        var item = new WpfMenuItem
+        {
+            Header = row, StaysOpenOnClick = true, Style = (Style)FindResource("DarkMenuItemStyle"), HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch
+        };
         AutomationProperties.SetName(item, "Zoom");
         return item;
     }
 
-    private void StepBrowserZoom(int direction)
+    private void StepZoom(MiniSite site, int direction)
     {
-        double current = GetStoredZoom(MiniSite.Web) is > 0 and var zoom ? zoom : 1.0;
-        double next = direction > 0 ? ZoomSteps.FirstOrDefault(step => step > current + 0.005, ZoomSteps[^1])
-            : ZoomSteps.LastOrDefault(step => step < current - 0.005, ZoomSteps[0]);
-        string tag = next is 1.0 or 2.0 ? next.ToString("0.0", CultureInfo.InvariantCulture) : next.ToString(CultureInfo.InvariantCulture);
-        ZoomMenuItem_Click(new WpfMenuItem { Tag = tag }, new RoutedEventArgs());
+        // "Auto" starts from what is on screen.
+        double current = GetStoredZoom(site) is > 0 and var zoom ? zoom : CalculateAutoZoom(site);
+        SetSiteZoom(site, direction > 0 ? ZoomSteps.FirstOrDefault(step => step > current + 0.005, ZoomSteps[^1])
+            : ZoomSteps.LastOrDefault(step => step < current - 0.005, ZoomSteps[0]));
+    }
+
+    private void SetSiteZoom(MiniSite site, double zoom)
+    {
+        SetStoredZoom(site, zoom);
+        _settings.Save();
+        AppLogger.Info("UI", $"Per-app zoom changed | site={site} | value={(zoom == 0 ? "Auto" : $"{zoom:P0}")}");
+        if (site == _activeSite)
+            ApplyResponsiveZoom("user-zoom");
+        else if (site != MiniSite.Web && IsSiteInitialized(site))
+            GetWebView(site).ZoomFactor = Math.Clamp(zoom > 0 ? zoom : CalculateAutoZoom(site), 0.5, 2.0);
     }
 
     private void PrintBrowserPage()

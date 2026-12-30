@@ -51,6 +51,6 @@ Có thêm `latest.json` (feed) và `checksums-sha256.txt` trong Release. Nội d
 
 ## From preview21: click-to-install Setup EXE and test without build
 
-GitHub Release also publishes `WorkChatMini-Setup-v<version>.exe` from Inno Setup. This is the **primary user download**: no unzip, no SDK. Legacy install ZIP remains for compatibility. Setup installs under LocalAppData, does not delete `%LOCALAPPDATA%\WorkChatMini`, and refuses to auto-close a busy Tapple session. Close app completely from tray before installing.
+GitHub Release also publishes `Tapple-Setup.exe` from Inno Setup (one click, no pages; it fetches the WebView2 Runtime from Microsoft only when it is missing). This is the **primary user download**: no unzip, no SDK. Legacy install ZIP remains for compatibility. Setup installs under LocalAppData, does not delete `%LOCALAPPDATA%\WorkChatMini`, and refuses to auto-close a busy Tapple session. Close app completely from tray before installing.
 
 `AUTO-TEST.bat` **never builds**; it tests the installed executable by default, or the newly built binary with `--built`. Reports are kept out of root. `TEST-APP.bat` inside the new installed app can be run without a source tree or SDK. BUILD puts binaries under `_Internal/Build`, ZIPs and Setup EXE under `_Internal/Releases`.

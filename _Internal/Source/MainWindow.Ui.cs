@@ -608,7 +608,7 @@ public partial class MainWindow
     {
         // Let the XAML style own opacity/hover behavior; Tag carries only visual state.
         button.ClearValue(UIElement.OpacityProperty);
-        button.Tag = _hibernatedSites.Contains(site) ? "Hibernated" : _sleepingSites.Contains(site) ? "Sleeping"
+        button.Tag = IsLocked(site) ? "Locked" : _hibernatedSites.Contains(site) ? "Hibernated" : _sleepingSites.Contains(site) ? "Sleeping"
             : active ? "Active" : rightPane ? "RightPane" : null;
         System.Windows.Automation.AutomationProperties.SetItemStatus(button,
             active ? "Current app" : rightPane ? "Shown on the right" : string.Empty);

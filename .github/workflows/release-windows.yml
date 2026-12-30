@@ -145,7 +145,7 @@ jobs:
           if (-not (Test-Path -LiteralPath $iscc)) { throw 'ISCC.exe not found' }
           & $iscc "/DAppVersion=$env:RELEASE_VERSION" '_Internal/Installer/WorkChatMini.iss'
           if ($LASTEXITCODE -ne 0) { throw 'Windows Setup EXE build failed' }
-          $installer = "_Internal/Releases/WorkChat-Setup.exe"
+          $installer = "_Internal/Releases/Tapple-Setup.exe"
           if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Installer missing: $installer" }
       - name: Preserve Windows test reports (workspace)
         if: always()
@@ -180,7 +180,7 @@ jobs:
           $tag = $env:RELEASE_TAG
           $update = "WorkChat-Update.zip"
           $install = "WorkChat-Install.zip"
-          $setup = "WorkChat-Setup.exe"
+          $setup = "Tapple-Setup.exe"
           $setupPath = Join-Path '_Internal/Releases' $setup
           $updatePath = Join-Path '_Internal/Releases' $update
           $installPath = Join-Path '_Internal/Releases' $install
@@ -228,14 +228,13 @@ jobs:
           }
           New-Item -ItemType Directory -Force -Path 'release-feed' | Out-Null
           [IO.File]::WriteAllText('release-feed/latest.json', ($feed | ConvertTo-Json -Compress -Depth 5), [Text.UTF8Encoding]::new($false))
-          $links = @(
-            '<!doctype html><html lang="en"><meta charset="utf-8"><title>Tapple Releases</title>',
-            '<h1>Tapple</h1><p>Latest version: ' + $version + '</p>',
-            '<p><a href="https://github.com/' + $env:GITHUB_REPOSITORY + '/releases/download/' + $tag + '/' + $setup + '">Download Windows Setup EXE</a></p>',
-            '<p><a href="https://github.com/' + $env:GITHUB_REPOSITORY + '/releases">All releases</a></p>',
-            '</html>'
-          ) -join "`n"
-          [IO.File]::WriteAllText('release-feed/index.html', $links, [Text.UTF8Encoding]::new($false))
+          $page = (Get-Content -LiteralPath '_Internal/Installer/download-page.html' -Raw -Encoding UTF8).
+            Replace('{{version}}', $version).
+            Replace('{{size}}', [string][Math]::Round((Get-Item -LiteralPath $setupPath).Length / 1MB)).
+            Replace('{{setup}}', "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$setup").
+            Replace('{{releases}}', "https://github.com/$env:GITHUB_REPOSITORY/releases")
+          Copy-Item -LiteralPath '_Internal/Source/Assets/tapple.ico' -Destination 'release-feed/tapple.ico'
+          [IO.File]::WriteAllText('release-feed/index.html', $page, [Text.UTF8Encoding]::new($false))
           [IO.File]::WriteAllText('checksums-sha256.txt', "$updateHash  $update`n$installHash  $install`n$setupHash  $setup`n", [Text.UTF8Encoding]::new($false))
           Copy-Item 'release-feed/latest.json' 'latest.json'
       - name: Upload stable feed for deployment
@@ -254,7 +253,7 @@ jobs:
           $assets = @(
             "_Internal/Releases/WorkChat-Update.zip",
             "_Internal/Releases/WorkChat-Install.zip",
-            "_Internal/Releases/WorkChat-Setup.exe",
+            "_Internal/Releases/Tapple-Setup.exe",
             'latest.json', 'checksums-sha256.txt'
           )
           $assets += @(Get-ChildItem -Path 'release-patches/*.patch' -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })

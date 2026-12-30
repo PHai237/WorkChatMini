@@ -55,7 +55,7 @@ public partial class MainWindow
         "Install official Vencord Web" or "Install from Vencord ZIP" => "",
         "Get latest Vencord ZIP" => "", "Open resource reports folder" => "", "Messenger" => "", "Discord" => "",
         "Zalo" => "", "Record RAM / CPU (up to 45 min)" => "",
-        "Sleep timer" => "\uE916", "Season theme" => "\uE706", "End preview" => "\uE711",
+        "Sleep timer" => "\uE916", "Theme" or "Pixel" or "Original" => "\uE790", "Update automatically" => "\uE895", "Season theme" => "\uE706", "End preview" => "\uE711",
         _ when text.StartsWith("Preview ", StringComparison.Ordinal) => "\uE7B3", "Downloads" or "Browser download list" => "\uE896",
         "Stop resource recording" => "",
         _ => ""
@@ -66,13 +66,12 @@ public partial class MainWindow
         if (_settingsNavigation is null) return;
         _settingsNavigation.Children.Clear();
         SettingsNavRow("Overview", "root");
-        SettingsNavRow("Downloads", "downloads");
         SettingsNavRow("New window", "new-window");
         SettingsNavDivider();
         SettingsNavRow("Chat alerts", "chat-alerts");
-        SettingsNavRow("Zoom", "zoom", _activeSite != MiniSite.Story);
         SettingsNavRow("Playback", "playback");
         SettingsNavRow("Window", "window");
+        SettingsNavRow("Theme", "theme");
         SettingsNavDivider();
         SettingsNavRow("Tools", "tools");
     }
@@ -87,7 +86,7 @@ public partial class MainWindow
         if (_settingsNavigation is null) return;
         bool selected = _settingsPage == page ||
             (_settingsPage is "resource" or "sleep-timer" && page == "playback") ||
-            (_settingsPage is "size" or "position" or "season-theme" && page == "window") ||
+            (_settingsPage is "size" or "position" && page == "window") ||
             (_settingsPage is "shortcuts" or "vencord" or "stop-key" && page == "tools");
         var row = new DockPanel();
         TextBlock glyph = SettingsSymbol(SettingsGlyph(label), 14, selected ? "ShellAccentBrush" : "ShellMutedBrush");
@@ -122,7 +121,7 @@ public partial class MainWindow
         bool selected = false, string? subtitle = null, string? value = null, string? iconKey = null)
     {
         if (_settingsFlyoutRows is null) return;
-        bool choice = _settingsPage is "zoom" or "resource" or "size" or "position" or "stop-key" or "sleep-timer";
+        bool choice = _settingsPage is "resource" or "size" or "position" or "stop-key" or "sleep-timer";
         bool danger = text == "Exit";
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(choice ? 0 : 28) });
@@ -136,7 +135,7 @@ public partial class MainWindow
                 Source = (ImageSource)FindResource(iconKey), Width = 18, Height = 18,
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Left
             };
-            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+            RenderOptions.SetBitmapScalingMode(image, IconScaling);
             row.Children.Add(image);
         }
         else if (!choice)
@@ -182,7 +181,7 @@ public partial class MainWindow
         if (selected) AutomationProperties.SetItemStatus(button, "Selected");
         button.Click += (_, _) =>
         {
-            bool isChoice = _settingsPage is "zoom" or "resource" or "size" or "position" or "stop-key" or "sleep-timer";
+            bool isChoice = _settingsPage is "resource" or "size" or "position" or "stop-key" or "sleep-timer";
             string currentPage = _settingsPage;
             if (!next && !isChoice && _settingsFlyout is not null) _settingsFlyout.IsOpen = false;
             action();
@@ -223,7 +222,7 @@ public partial class MainWindow
         {
             Source = (ImageSource)FindResource(iconKey), Width = 20, Height = 20, Margin = new Thickness(-28, 0, 8, 0)
         };
-        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+        RenderOptions.SetBitmapScalingMode(image, IconScaling);
         var row = new DockPanel();
         row.Children.Add(image);
         row.Children.Add(titles);
