@@ -1,4 +1,4 @@
-# Tapple — Codebase map (2.69.0)
+# Tapple — Codebase map (2.70.0)
 
 Official working copy: `Workchat`. The complete repository and local owner evidence were consolidated here; see `CHAT_HANDOFF.md` for cleanup blockers.
 
@@ -35,7 +35,7 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | Season themes | `SeasonalTheme.cs` (seasons, dates, colours), `MainWindow.Seasonal.cs` (shows and removes one), `MainWindow.SeasonMotion.cs` (movement), `SeasonGarland.cs` (lights on the title bar), `Assets/Season/<year>/<part>/` | `WorkChatTheme.xaml`, `MainWindow.Chrome.cs` |
 | YouTube sleep timer | `MainWindow.SleepTimer.cs` | `MainWindow.SystemAwake.cs` |
 | Name and icon | `Assets/tapple.ico`, `ShortcutRename.cs`, `ShortcutIcons.cs`; the EXE, data folder and packages keep the name WorkChatMini | `WorkChatMini.csproj` |
-| Updates window, daily check, release notes shown in it | `AppUpdateWindow.cs`, `MainWindow.Updates.cs`, `_Internal/WHATS-NEW.txt` | `AppUpdateFeed.cs` |
+| Updates window, regular check, release notes shown in it | `AppUpdateWindow.cs`, `MainWindow.Updates.cs`, `_Internal/WHATS-NEW.txt` | `AppUpdateFeed.cs` |
 | Global key (stop everything / open again) | `MainWindow.StopKey.cs`, `GlobalHotKey.cs` (keys, fallback), `ParkedHost.cs` (process that waits while stopped) | `App.xaml.cs`, `SelfTest/MainWindow.SelfTest.IdleRelease.cs` |
 | Releasing idle Facebook, YouTube and Web tabs; restoring them | `IdleReleasePolicy.cs` (times), `MainWindow.IdleRelease.cs` | `MainWindow.MemorySaver.cs`, `MainWindow.Browser.Resource.cs` |
 | Site init, switching, process failure, recovery | `MainWindow.WebViews.cs` | `MainWindow.Ui.cs` (`GetWebView`, site health) |
@@ -54,6 +54,10 @@ Retiring a file outside `_Internal/Source`: delete it and add its exact path to 
 | Web tabs | `MainWindow.Browser.cs` | `Browser.Links/Navigation/Resource/Downloads/History/Reopen/Tools.cs`, `BrowserHistoryStore.cs`, `BrowserStyles.xaml` |
 | Tab strip and toolbar at narrow widths | `MainWindow.Browser.Layout.cs` | `WorkChatResponsiveLayout.cs` |
 | Tab strip, private tabs, bookmarks bar, browser menu | `MainWindow.Browser.Layout.cs`, `MainWindow.Browser.Private.cs`, `MainWindow.Browser.BookmarkBar.cs`, `MainWindow.Browser.Menu.cs` | `StripReorder.cs`, `SiteIconStore.cs`, `SiteIconFetcher.cs`, `MainWindow.Browser.Icons.cs` |
+| Lock an app | `MainWindow.Lock.cs` | `MainWindow.KeepOn.cs`, `MainWindow.LinkRouting.cs` |
+| Daily icon set, Theme page | `MainWindow.IconTheme.cs` | `SiteIconFetcher.cs`, `MainWindow.Seasonal.cs` |
+| Update card, automatic updates | `MainWindow.AutoUpdate.cs`, `ReadyUpdate.cs` | `MainWindow.Updates.cs`, `AppUpdatePackage.cs`, `MainWindow.Exit.cs` |
+| Setup EXE, download page | `_Internal/Installer/WorkChatMini.iss`, `_Internal/Installer/download-page.html` | `.github/workflows/release-windows.yml` |
 | Rest or stay on, per app | `MainWindow.KeepOn.cs`, `MainWindow.ChatRest.cs` | `IdleReleasePolicy.cs`, `ChatRest.cs`, `MainWindow.IdleRelease.cs` |
 | Small updates | `BinaryPatch.cs`, `AppUpdateFeed.cs` | `_Internal/Tools/New-UpdatePatches.ps1`, `.github/workflows/release-windows.yml` |
 | New Tab page and shortcuts | `MainWindow.Browser.NewTab.cs`, `MainWindow.Browser.Bookmarks.cs`, `MainWindow.Passwords.cs` | `BrowserShortcuts.cs`, `BrowserShortcutDialog.cs`, `BrowserStyles.xaml` |

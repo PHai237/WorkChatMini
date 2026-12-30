@@ -50,7 +50,7 @@ public partial class MainWindow
     // when the user turned Fast app switching on. A click always opens the app.
     private bool ShouldPrewarmOnIntent(MiniSite site) =>
         _settings.FastAppSwitchingEnabled && _memoryPressureLevel == MemoryPressureLevel.Normal &&
-        site is not (MiniSite.Web or MiniSite.Story) &&
+        site is not (MiniSite.Web or MiniSite.Story) && !IsLocked(site) &&
         (!IsSiteInitialized(site) || _hibernatedSites.Contains(site));
 
     private void SetFastAppSwitching(bool enabled)

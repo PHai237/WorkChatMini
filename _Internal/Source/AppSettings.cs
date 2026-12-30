@@ -54,6 +54,12 @@ public sealed class AppSettings
     public bool ChatRestEnabled { get; set; } = true;
     // Apps that never rest, by name. All others are released after ten minutes without use.
     public List<string> KeepOnApps { get; set; } = new();
+    // Apps that are closed and stay closed until they are unlocked.
+    public List<string> LockedApps { get; set; } = new();
+    // "Pixel", or "Original" for each app's own icon.
+    public string IconSet { get; set; } = "Pixel";
+    public bool AutoUpdateEnabled { get; set; } = true;
+    public string? DismissedUpdateVersion { get; set; }
     // Set once Zalo's unread marks were seen to follow a real message on this PC.
     public bool ZaloUnreadReadable { get; set; } = false;
     // Optional trusted HTTPS update feed; never silently installs updates.
@@ -228,6 +234,11 @@ public sealed class AppSettings
         }
         settings.KeepOnApps = settings.KeepOnApps
             .Where(name => name is "Messenger" or "Facebook" or "YouTube" or "Discord" or "Zalo" or "Web").Distinct().ToList();
+        settings.LockedApps = (settings.LockedApps ?? new List<string>())
+            .Where(name => name is "Messenger" or "Facebook" or "YouTube" or "Discord" or "Zalo").Distinct().ToList();
+        settings.KeepOnApps.RemoveAll(settings.LockedApps.Contains);
+        if (settings.IconSet != "Original")
+            settings.IconSet = "Pixel";
         settings.BrowserBookmarks = WorkChatMini.BrowserBookmarks.Normalize(settings.BrowserBookmarks);
         settings.BrowserShortcuts = WorkChatMini.BrowserShortcuts.Normalize(settings.BrowserShortcuts);
         settings.BrowserTabUrls ??= new List<string>();
