@@ -16,10 +16,20 @@ internal sealed class ChatRest
 
     internal bool IsDue(DateTimeOffset now) => now - CheckedAt >= CheckEvery;
 
+    // One look without any count, after there was one, may be a page that had not loaded its count yet.
+    internal bool Unsure { get; private set; }
+
     // How many arrived since the last look. A lower count means that some were read elsewhere.
     internal int Arrived(int count)
     {
-        int arrived = Math.Max(0, count - Known);
+        if (count == 0 && Known > 0 && !Unsure)
+        {
+            Unsure = true;
+            return 0;
+        }
+        // Fewer than before the doubtful look: that look was right, and these are all new.
+        int arrived = Unsure && count < Known ? count : Math.Max(0, count - Known);
+        Unsure = false;
         Known = count;
         return arrived;
     }

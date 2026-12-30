@@ -16,6 +16,13 @@ internal sealed class AppUpdateFeedInfo
     public string Signature { get; set; } = string.Empty;
     // Optional and informational only: older feeds lack them and neither is covered by the signature.
     public long PackageSize { get; set; }
+    // Small downloads for the latest versions. Whatever a patch builds must have this SHA-256.
+    public string ExeSha256 { get; set; } = string.Empty;
+    public string ExeSignature { get; set; } = string.Empty;
+    public List<AppUpdatePatch>? Patches { get; set; }
+    // The patch for the EXE that runs here, if there is one.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public AppUpdatePatch? Patch { get; set; }
     public JsonElement Notes { get; set; }
 
     // Plain text for the Updates window. Anything unexpected in the feed is dropped, never an error.
@@ -32,8 +39,17 @@ internal sealed class AppUpdateFeedInfo
     }
 }
 
+internal sealed class AppUpdatePatch
+{
+    public string BaseSha256 { get; set; } = string.Empty;
+    public string Url { get; set; } = string.Empty;
+    public long Size { get; set; }
+}
+
 internal static class AppUpdateFeed
 {
+    internal const long MaxPatchBytes = 64L * 1024 * 1024;
+
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     internal static bool IsHttps(string? value) => Uri.TryCreate(value, UriKind.Absolute, out Uri? url) &&
@@ -62,17 +78,33 @@ internal static class AppUpdateFeed
         return feed;
     }
 
+    // Null whenever anything is missing or unsigned: then the full package is used, as before.
+    internal static AppUpdatePatch? FindPatch(AppUpdateFeedInfo feed, string installedSha256, string publicKey)
+    {
+        if (!AppUpdatePackage.IsValidSha256(feed.ExeSha256) || !AppUpdatePackage.IsValidSha256(installedSha256) ||
+            !string.IsNullOrWhiteSpace(publicKey) && !Verify(ExePayload(feed), feed.ExeSignature, publicKey))
+            return null;
+        return feed.Patches?.FirstOrDefault(patch => patch is not null && IsHttps(patch.Url) && patch.Size is > 0 and <= MaxPatchBytes &&
+            string.Equals(patch.BaseSha256, installedSha256, StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal static byte[] ExePayload(AppUpdateFeedInfo feed) =>
+        Encoding.UTF8.GetBytes($"{feed.Version}|exe|{feed.ExeSha256.ToLowerInvariant()}");
+
     internal static byte[] SignaturePayload(AppUpdateFeedInfo feed) =>
         Encoding.UTF8.GetBytes($"{feed.Version}|{feed.PackageUrl}|{feed.PackageSha256.ToLowerInvariant()}");
 
-    internal static bool VerifySignature(AppUpdateFeedInfo feed, string publicKeyBase64)
+    internal static bool VerifySignature(AppUpdateFeedInfo feed, string publicKeyBase64) =>
+        Verify(SignaturePayload(feed), feed.Signature, publicKeyBase64);
+
+    private static bool Verify(byte[] payload, string? signature, string publicKeyBase64)
     {
-        if (string.IsNullOrWhiteSpace(feed.Signature)) return false;
+        if (string.IsNullOrWhiteSpace(signature)) return false;
         try
         {
             using ECDsa key = ECDsa.Create();
             key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKeyBase64), out _);
-            return key.VerifyData(SignaturePayload(feed), Convert.FromBase64String(feed.Signature), HashAlgorithmName.SHA256);
+            return key.VerifyData(payload, Convert.FromBase64String(signature), HashAlgorithmName.SHA256);
         }
         catch (Exception ex) when (ex is FormatException or CryptographicException or ArgumentException)
         {
@@ -85,19 +117,9 @@ internal static class AppUpdateFeed
     {
         if (!IsHttps(feed.PackageUrl) || !AppUpdatePackage.IsValidSha256(feed.PackageSha256))
             throw new InvalidDataException("Invalid update package address or digest.");
-        using var client = CreateClient();
-        using HttpResponseMessage response = await OpenHttpsAsync(client, new Uri(feed.PackageUrl), token);
-        if (response.Content.Headers.ContentLength > AppUpdatePackage.MaxDownloadBytes)
-            throw new InvalidDataException("Update download is too large.");
-        string folder = Path.Combine(AppUpdatePackage.WorkDirectory, "Downloads");
-        Directory.CreateDirectory(folder);
-        string path = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".zip");
+        string path = await DownloadFileAsync(feed.PackageUrl, ".zip", AppUpdatePackage.MaxDownloadBytes, token, progress);
         try
         {
-            await using (Stream input = await response.Content.ReadAsStreamAsync(token))
-            await using (Stream output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
-                await CopyLimitedAsync(input, output, AppUpdatePackage.MaxDownloadBytes, token,
-                    progress, response.Content.Headers.ContentLength ?? 0);
             string hash = await AppUpdatePackage.ComputeSha256Async(path, token);
             if (!hash.Equals(feed.PackageSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Downloaded ZIP SHA-256 differs from the update feed.");
@@ -105,7 +127,37 @@ internal static class AppUpdateFeed
         }
         catch
         {
-            try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            Discard(path);
+            throw;
+        }
+    }
+
+    private static void Discard(string path)
+    {
+        try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    // The caller deletes the file and decides whether its content may be used.
+    internal static async Task<string> DownloadFileAsync(string url, string extension, long limit, CancellationToken token,
+        IProgress<(long Done, long Total)>? progress = null)
+    {
+        using var client = CreateClient();
+        using HttpResponseMessage response = await OpenHttpsAsync(client, new Uri(url), token);
+        if (response.Content.Headers.ContentLength > limit)
+            throw new InvalidDataException("Update download is too large.");
+        string folder = Path.Combine(AppUpdatePackage.WorkDirectory, "Downloads");
+        Directory.CreateDirectory(folder);
+        string path = Path.Combine(folder, Guid.NewGuid().ToString("N") + extension);
+        try
+        {
+            await using (Stream input = await response.Content.ReadAsStreamAsync(token))
+            await using (Stream output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
+                await CopyLimitedAsync(input, output, limit, token, progress, response.Content.Headers.ContentLength ?? 0);
+            return path;
+        }
+        catch
+        {
+            Discard(path);
             throw;
         }
     }
@@ -148,7 +200,7 @@ internal static class AppUpdateFeed
             total += read;
             if (total > limit) throw new InvalidDataException("Update exceeds the allowed size.");
             await output.WriteAsync(buffer.AsMemory(0, read), token);
-            if (progress is not null && total - reported >= 512 * 1024)
+            if (progress is not null && total - reported >= Math.Min(512 * 1024, Math.Max(81920, expected / 50)))
             {
                 reported = total;
                 progress.Report((total, expected));

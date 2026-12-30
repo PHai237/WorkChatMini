@@ -30,6 +30,7 @@ public partial class MainWindow
         new("ui.browser-narrow", true, VerifyNarrowBrowserSelfTest),
         new("ui.new-tab-shortcuts", true, VerifyShortcutsSelfTest),
         new("ui.bookmarks", true, VerifyBookmarksSelfTest),
+        new("ui.bookmarks-bar", true, VerifyBookmarkBarSelfTest),
         new("ui.shortcut-settings", true, VerifyShortcutSettingsSelfTest),
         new("ui.load-failure-notice", false, VerifyLoadFailureNoticeSelfTest, 60)
     };

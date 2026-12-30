@@ -162,6 +162,41 @@
         </Setter.Value>
     </Setter>
 </Style>
+<!-- A menu line that opens a list beside it, in the same look. -->
+<Style x:Key="DarkMenuFolderStyle" TargetType="MenuItem" BasedOn="{StaticResource DarkMenuItemStyle}">
+    <Setter Property="Template">
+        <Setter.Value>
+            <ControlTemplate TargetType="MenuItem">
+                <Grid>
+                    <Border x:Name="ItemRoot" Background="{TemplateBinding Background}" CornerRadius="{StaticResource RadiusSmall}">
+                        <Grid MinWidth="196">
+                            <ContentPresenter Margin="12,0,28,0" VerticalAlignment="Center" ContentSource="Header"/>
+                            <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9"
+                                       Foreground="{StaticResource ShellMutedBrush}"
+                                       VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,11,0"/>
+                        </Grid>
+                    </Border>
+                    <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="3" VerticalOffset="-5"
+                           AllowsTransparency="True" Focusable="False" PopupAnimation="None"
+                           IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                        <Border Background="{StaticResource ShellSurfaceBrush}" BorderBrush="{StaticResource ShellLineStrongBrush}"
+                                BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="4" MinWidth="230">
+                            <ScrollViewer MaxHeight="480" CanContentScroll="True" Focusable="False"
+                                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                            </ScrollViewer>
+                        </Border>
+                    </Popup>
+                </Grid>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsHighlighted" Value="True">
+                        <Setter TargetName="ItemRoot" Property="Background" Value="{StaticResource ShellHoverBrush}"/>
+                    </Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value>
+    </Setter>
+</Style>
 <!-- Cut, copy and paste for the address bar, in the app's own menu look. -->
 <ContextMenu x:Key="BrowserTextMenu" x:Shared="False" Style="{StaticResource DarkContextMenuStyle}">
     <MenuItem Header="Cut" Command="ApplicationCommands.Cut" Style="{StaticResource DarkMenuItemStyle}"/>

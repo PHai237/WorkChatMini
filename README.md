@@ -1,3 +1,13 @@
+## Tapple 2.68.0
+
+- **Small updates.** A release now carries patches from the latest four versions. Tapple downloads the one for the installed EXE, builds the new EXE and compares its SHA-256; anything unexpected falls back to the full package. The first small update is the one after 2.68.0.
+- **Bookmarks bar** under the address bar: click, Ctrl+click or middle-click, drag to reorder, and a list for what does not fit. Ctrl+D saves the page, Ctrl+Shift+B shows or hides the bar.
+- **Tabs.** No limit of five any more; unopened and idle tabs still cost almost nothing. Drag to reorder, right-click for duplicate, move and close commands. New tab stands beside the last tab, links open next to their page, and tabs show site icons.
+- **Private tabs** (Ctrl+Shift+N) use WebView2's InPrivate profile in the same window and process: separate sign-ins, no history, no saved passwords, gone with the last private tab. The ad blocker does not run there.
+- **New menu**: new tab, private tab, history, bookmarks, downloads, zoom, print, find, passwords, clear data, settings. The new tab shortcuts are no longer repeated in it.
+- **Fixed:** a slow Discord page could make its whole backlog count as new messages. The address box is no longer cut off at the bottom.
+- **Disk space:** .NET files unpacked by older versions (about 170 MB each) are removed from the temporary folder.
+
 ## Tapple 2.67.0
 
 - **Bookmarks.** The star in the address bar saves the open page; Add on the new tab page takes a pasted address. Bookmarks are listed on the new tab page, come first in the address suggestions, and can be renamed or removed, with Undo.

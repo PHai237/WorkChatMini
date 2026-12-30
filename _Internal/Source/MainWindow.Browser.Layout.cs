@@ -26,7 +26,39 @@ public partial class MainWindow
             if (tab.TabRoot is { } root)
                 root.Width = tab == _activeBrowserTab ? plan.CurrentWidth : plan.OtherWidth;
         }
+        // The strip ends where its tabs end, so New tab stands beside the last one.
+        BrowserTabsScroller.MaxWidth = Math.Max(0, BrowserTabRow.ActualWidth - 34 - (plan.Overflow ? 34 : 0));
         BrowserTabListButton.Visibility = plan.Overflow ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private StripReorder? _browserTabDrag;
+
+    private void EnsureBrowserTabDrag() => _browserTabDrag ??= new StripReorder(BrowserTabsPanel, BrowserTabMoved,
+        root =>
+        {
+            // The dragged tab is the one that is wanted.
+            if (root.Tag is BrowserTabState { Closing: false } tab && tab != _activeBrowserTab)
+                _ = RunBrowserUiActionAsync(() => ActivateBrowserTabAsync(tab), $"drag-tab-{tab.Id}");
+        },
+        BrowserTabsScroller,
+        pressed => !_browserTabs.Any(tab => tab.PinButton?.IsAncestorOf(pressed) == true || tab.CloseButton?.IsAncestorOf(pressed) == true));
+
+    // The strip has already moved its element.
+    private void BrowserTabMoved(int from, int to)
+    {
+        BrowserTabState moved = _browserTabs[from];
+        _browserTabs.RemoveAt(from);
+        _browserTabs.Insert(to, moved);
+        QueuePersistBrowserTabs();
+    }
+
+    private void MoveBrowserTab(BrowserTabState tab, int step)
+    {
+        int from = _browserTabs.IndexOf(tab), to = from + step;
+        if (from < 0 || to < 0 || to >= _browserTabs.Count)
+            return;
+        BrowserTabMoved(from, to);
+        UpdateBrowserTabStrip();
     }
 
     private void BrowserTabsScroller_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -67,11 +99,21 @@ public partial class MainWindow
     }
 
     // Page titles and shortcut names are shown as written: an underscore is not an access key.
-    private WpfMenuItem BrowserMenuItem(string text, Action action)
+    private WpfMenuItem BrowserMenuItem(string text, Action action, string keys = "")
     {
+        FrameworkElement header = new TextBlock { Text = text, MaxWidth = 280, TextTrimming = TextTrimming.CharacterEllipsis };
+        if (keys.Length > 0)
+        {
+            var hint = new TextBlock { Text = keys, Foreground = ThemeBrush("ShellMutedBrush"), Margin = new Thickness(24, 0, -16, 0) };
+            DockPanel.SetDock(hint, Dock.Right);
+            var row = new DockPanel();
+            row.Children.Add(hint);
+            row.Children.Add(header);
+            header = row;
+        }
         var item = new WpfMenuItem
         {
-            Header = new TextBlock { Text = text, MaxWidth = 280, TextTrimming = TextTrimming.CharacterEllipsis },
+            Header = header,
             Style = (Style)FindResource("DarkMenuItemStyle")
         };
         System.Windows.Automation.AutomationProperties.SetName(item, text);
@@ -91,10 +133,9 @@ public partial class MainWindow
         bool compact = WorkChatResponsiveLayout.UseCompactBrowserBar(width);
         BrowserForwardButton.Visibility = BrowserReloadButton.Visibility =
             compact ? Visibility.Collapsed : Visibility.Visible;
-        BrowserForwardMenuItem.Visibility = BrowserReloadMenuItem.Visibility = BrowserNavigationSeparator.Visibility =
-            compact ? Visibility.Visible : Visibility.Collapsed;
+        _compactBrowserBar = compact;
         BrowserBackButton.Width = BrowserQuickButton.Width = compact ? 30 : 34;
-        BrowserToolbar.Padding = new Thickness(compact ? 6 : 8, 6, compact ? 6 : 8, 6);
+        BrowserToolbar.Padding = new Thickness(compact ? 6 : 8, 5, compact ? 6 : 8, 5);
     }
 
     // An address that is not being edited reads from its start, where the host is.

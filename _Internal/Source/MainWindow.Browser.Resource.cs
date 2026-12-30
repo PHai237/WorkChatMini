@@ -25,6 +25,7 @@ public partial class MainWindow
         core.WindowCloseRequested += BrowserCore_WindowCloseRequested;
         core.DocumentTitleChanged += BrowserCore_DocumentTitleChanged;
         core.SourceChanged += BrowserCore_SourceChanged;
+        core.FaviconChanged += BrowserCore_FaviconChanged;
         core.DownloadStarting += BrowserCore_DownloadStarting;
         core.ProcessFailed += BrowserCore_ProcessFailed;
     }
@@ -42,6 +43,7 @@ public partial class MainWindow
         core.WindowCloseRequested -= BrowserCore_WindowCloseRequested;
         core.DocumentTitleChanged -= BrowserCore_DocumentTitleChanged;
         core.SourceChanged -= BrowserCore_SourceChanged;
+        core.FaviconChanged -= BrowserCore_FaviconChanged;
         core.ProcessFailed -= BrowserCore_ProcessFailed;
         ForgetLinkState(core);
         _shownPages.Remove(core);
@@ -70,7 +72,7 @@ public partial class MainWindow
             // Tapple intentionally blocks Web Notification permission. Browser tabs never
             // surface Windows/browser notification popups from page content.
             e.State = CoreWebView2PermissionState.Deny;
-            AppLogger.Info("BROWSER", $"Permission denied by quiet policy | kind=Notifications | host={SafeHost(e.Uri)}");
+            AppLogger.Info("BROWSER", $"Permission denied by quiet policy | kind=Notifications | host={LogHost(tab, e.Uri)}");
             return;
         }
 
@@ -79,7 +81,7 @@ public partial class MainWindow
         // browser security semantics intact instead of silently granting powerful capabilities.
         AppLogger.Info(
             "BROWSER",
-            $"Permission requested | tab={tab?.Id ?? 0} | kind={e.PermissionKind} | userInitiated={e.IsUserInitiated} | host={SafeHost(e.Uri)} | handling=native-default");
+            $"Permission requested | tab={tab?.Id ?? 0} | kind={e.PermissionKind} | userInitiated={e.IsUserInitiated} | host={LogHost(tab, e.Uri)} | handling=native-default");
     }
 
     private void BrowserCore_NotificationReceived(object? sender, CoreWebView2NotificationReceivedEventArgs e)
@@ -100,7 +102,7 @@ public partial class MainWindow
         BrowserTabState? tab = FindBrowserTabForCore(sender);
         AppLogger.Info(
             "BROWSER",
-            $"External URI requested | tab={tab?.Id ?? 0} | scheme={SafeUriScheme(e.Uri)} | userInitiated={e.IsUserInitiated} | origin={SafeHost(e.InitiatingOrigin)}");
+            $"External URI requested | tab={tab?.Id ?? 0} | scheme={SafeUriScheme(e.Uri)} | userInitiated={e.IsUserInitiated} | origin={LogHost(tab, e.InitiatingOrigin)}");
         if (sender is CoreWebView2 core)
             HandleExternalSchemeLaunch(LinkSurface.WebTab, core, e);
     }
@@ -152,7 +154,7 @@ public partial class MainWindow
         PerformanceFlightRecorder.DumpToLog($"browser-process-failed-{tab.Id}");
         QueueWebViewFailureDiagnostics(
             $"BrowserTab:{tab.Id}",
-            $"kind={e.ProcessFailedKind}; reason={e.Reason}; host={SafeHost(tab.Url)}");
+            $"kind={e.ProcessFailedKind}; reason={e.Reason}; host={LogHost(tab)}");
         if (tab == _activeBrowserTab)
             UpdateBrowserHealth("Error", $"{e.ProcessFailedKind}: {e.Reason}");
 
@@ -275,7 +277,7 @@ public partial class MainWindow
             tab.InitializationTask = null;
 
             RecordPerformanceEvent("RECOVERY", $"browser recreate tab={tab.Id}; reason={reason}");
-            AppLogger.Warn("BROWSER", $"Recreating failed browser tab | tab={tab.Id} | reason={reason} | host={SafeHost(tab.Url)}");
+            AppLogger.Warn("BROWSER", $"Recreating failed browser tab | tab={tab.Id} | reason={reason} | host={LogHost(tab)}");
             // A failed renderer does not end its downloads; the old view is released after them
             // without holding up the replacement.
             Task release = DisposeBrowserWebViewDeferredAsync(oldWebView, tab.Id, $"recovery-{reason}");
@@ -290,7 +292,7 @@ public partial class MainWindow
                 tab.WebView.Visibility = System.Windows.Visibility.Visible;
             RefreshBrowserTabVisual(tab);
             UpdateBrowserNavigationUi();
-            AppLogger.Info("BROWSER", $"Browser tab recovery recreated | tab={tab.Id} | host={SafeHost(tab.Url)}");
+            AppLogger.Info("BROWSER", $"Browser tab recovery recreated | tab={tab.Id} | host={LogHost(tab)}");
         }
         catch (Exception ex)
         {
@@ -319,7 +321,7 @@ public partial class MainWindow
     private void PersistBrowserTabs()
     {
         BrowserTabState[] persistedTabs = _browserTabs
-            .Where(tab => !tab.Closing)
+            .Where(tab => !tab.Closing && !tab.Private)
             .Take(MaxBrowserTabs)
             .ToArray();
 
@@ -332,6 +334,7 @@ public partial class MainWindow
 
         int activeIndex = _activeBrowserTab is null
             ? 0
+            : _activeBrowserTab.Private ? Math.Min(_settings.BrowserActiveTabIndex, persistedTabs.Length - 1)
             : Array.IndexOf(persistedTabs, _activeBrowserTab);
         _settings.BrowserActiveTabIndex = Math.Max(0, activeIndex);
         _settings.Save();
@@ -341,7 +344,7 @@ public partial class MainWindow
     {
         SiteHealthInfo health = _siteHealth[MiniSite.Web];
         health.State = state;
-        health.Host = _activeBrowserTab is null || _activeBrowserTab.IsBlank ? string.Empty : SafeHost(_activeBrowserTab.Url);
+        health.Host = _activeBrowserTab is null || _activeBrowserTab.IsBlank ? string.Empty : LogHost(_activeBrowserTab);
         health.Error = error;
         health.UpdatedAt = DateTimeOffset.Now;
         UpdateHealthPanel();
@@ -378,8 +381,9 @@ public partial class MainWindow
 
             // Like Chromium's tab discard behavior, idle hidden tabs release the controller
             // entirely and keep only URL/title metadata. This is the strongest browser RAM saver.
-            // Web tabs are used little, so this happens early (IdleReleasePolicy). Pinned tabs stay.
-            if (!hardReleaseIssued && idle >= hibernateThreshold && !tab.IsBlank && !tab.Pinned)
+            // Web tabs are used little, so this happens early (IdleReleasePolicy). Pinned tabs stay, and
+            // private ones too: releasing the last one would end its session.
+            if (!hardReleaseIssued && idle >= hibernateThreshold && !tab.IsBlank && !tab.Pinned && !tab.Private)
             {
                 await HibernateBrowserTabAsync(tab, _memoryPressureLevel == MemoryPressureLevel.Normal ? "idle-timeout" : $"memory-{_memoryPressureLevel.ToString().ToLowerInvariant()}");
                 hardReleaseIssued = true;
@@ -415,7 +419,7 @@ public partial class MainWindow
 
     private async Task HibernateBrowserTabAsync(BrowserTabState tab, string reason)
     {
-        if (tab.Closing || !tab.Initialized || tab.Pinned || tab.ActiveDownloadCount > 0 ||
+        if (tab.Closing || !tab.Initialized || tab.Pinned || tab.Private || tab.ActiveDownloadCount > 0 ||
             tab == _activeBrowserTab && _activeSite == MiniSite.Web && IsWindowPresented)
             return;
 
@@ -449,8 +453,8 @@ public partial class MainWindow
 
             AppLogger.Info(
                 "BROWSER",
-                $"Browser tab hibernated | tab={tab.Id} | reason={reason} | host={SafeHost(tab.Url)} | reloadOnReturn=true");
-            RecordPerformanceEvent("TAB", $"hibernate id={tab.Id}; reason={reason}; host={SafeHost(tab.Url)}");
+                $"Browser tab hibernated | tab={tab.Id} | reason={reason} | host={LogHost(tab)} | reloadOnReturn=true");
+            RecordPerformanceEvent("TAB", $"hibernate id={tab.Id}; reason={reason}; host={LogHost(tab)}");
 
             await DisposeBrowserWebViewDeferredAsync(oldWebView, tab.Id, $"hibernate-{reason}");
         }
@@ -491,6 +495,7 @@ public partial class MainWindow
         }
 
         await WaitForBrowserDownloadsBeforeDisposeAsync(tab);
+        await EndPrivateSessionAsync(tab);
         await DisposeBrowserWebViewDeferredAsync(tab.WebView, tab.Id, "close");
     }
 

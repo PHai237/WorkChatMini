@@ -11,11 +11,11 @@ using WpfMenuItem = System.Windows.Controls.MenuItem;
 namespace WorkChatMini;
 
 // The new tab page: the user's shortcuts and, unless hidden, the latest pages from history. It is
-// plain WPF: no view is created for it and nothing is fetched, so site icons are drawn locally.
+// plain WPF: no view is created for it and nothing is fetched: a site has its icon once it was visited, and
+// letters until then.
 public partial class MainWindow
 {
     private bool _editingShortcuts;
-    private readonly List<WpfMenuItem> _shortcutMenuItems = new();
     // Replaced by the self-test, which cannot answer a modal dialog.
     private Func<BrowserShortcutEntry?, BrowserShortcutEntry?>? _shortcutPrompt;
 
@@ -192,7 +192,6 @@ public partial class MainWindow
     {
         _settings.Save();
         RefreshBrowserShortcuts();
-        RefreshShortcutMenu();
         // The tiles were rebuilt; keyboard users stay where they were.
         if (LastInputWasKeyboard && focusIndex >= 0 && focusIndex < BrowserShortcutPanel.Children.Count)
             (BrowserShortcutPanel.Children[focusIndex] as WpfButton)?.Focus();
@@ -209,27 +208,6 @@ public partial class MainWindow
         _settings.BrowserRecentHidden = !_settings.BrowserRecentHidden;
         _settings.Save();
         RefreshBrowserRecentPages();
-    }
-
-    // The tools menu lists the same shortcuts, for use while a page is open.
-    private void RefreshShortcutMenu()
-    {
-        if (BrowserQuickButton.ContextMenu is not { } menu)
-            return;
-        foreach (WpfMenuItem item in _shortcutMenuItems)
-            menu.Items.Remove(item);
-        _shortcutMenuItems.Clear();
-        int position = menu.Items.IndexOf(BrowserShortcutSeparator);
-        foreach (BrowserShortcutEntry shortcut in CurrentShortcuts())
-        {
-            string url = shortcut.Url;
-            WpfMenuItem item = BrowserMenuItem(shortcut.Name,
-                () => _ = RunBrowserUiActionAsync(() => NavigateActiveBrowserTabAsync(url), "quick-link"));
-            item.Tag = url;
-            menu.Items.Insert(position++, item);
-            _shortcutMenuItems.Add(item);
-        }
-        BrowserShortcutSeparator.Visibility = _shortcutMenuItems.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void BrowserNewTabScroller_SizeChanged(object sender, SizeChangedEventArgs e) => ArrangeNewTabPage();
@@ -271,6 +249,12 @@ public partial class MainWindow
         {
             var image = new WpfImage { Source = (ImageSource)FindResource(key), Width = side * 0.66, Height = side * 0.66 };
             RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+            inner = image;
+        }
+        else if (_siteIcons.Find(url) is { } icon)
+        {
+            var image = new WpfImage { Source = icon, Width = side * 0.55, Height = side * 0.55 };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
             inner = image;
         }
         else

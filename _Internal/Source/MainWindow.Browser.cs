@@ -20,6 +20,7 @@ public partial class MainWindow
         public bool Sleeping { get; set; }
         public bool Hibernated { get; set; }
         public bool Pinned { get; set; }
+        public bool Private { get; init; }
         public bool NavigationInProgress { get; set; }
         public bool Closing { get; set; }
         public bool RecoveryPending { get; set; }
@@ -42,14 +43,16 @@ public partial class MainWindow
         public Border? TabRoot { get; set; }
         public System.Windows.Controls.Button? TabButton { get; set; }
         public TextBlock? TabTitleText { get; set; }
+        public Border? IconHost { get; set; }
         public System.Windows.Controls.Button? PinButton { get; set; }
         public System.Windows.Controls.Button? CloseButton { get; set; }
 
         public bool IsBlank => string.IsNullOrWhiteSpace(Url);
     }
 
-    private const int MaxBrowserTabs = 5;
-    private const int MaxRecentlyClosedBrowserTabs = 5;
+    // The self-test lowers it to see what happens at the limit.
+    private int MaxBrowserTabs { get; set; } = AppSettings.MaxBrowserTabs;
+    private const int MaxRecentlyClosedBrowserTabs = 20;
     private const int MaxPinnedBrowserTabs = 2;
     private readonly List<BrowserTabState> _browserTabs = new();
     // Session-only undo for accidental closes. This is metadata, not another live WebView.
@@ -115,7 +118,7 @@ public partial class MainWindow
         _activeBrowserTab = _browserTabs[Math.Clamp(_settings.BrowserActiveTabIndex, 0, _browserTabs.Count - 1)];
     }
 
-    private BrowserTabState CreateBrowserTabState(string? url, bool pinned = false)
+    private BrowserTabState CreateBrowserTabState(string? url, bool pinned = false, bool isPrivate = false, BrowserTabState? after = null)
     {
         string normalized = NormalizeBrowserUrl(url);
         WebView2 webView = CreateBrowserWebView();
@@ -127,6 +130,7 @@ public partial class MainWindow
             Url = normalized,
             Title = BrowserTitleFromUrl(normalized),
             Pinned = pinned,
+            Private = isPrivate,
             LastUsedAt = DateTimeOffset.UtcNow
         };
 
@@ -134,7 +138,8 @@ public partial class MainWindow
 
         // Keep unopened tab slots out of the WPF visual tree. A WebView2 control is attached only
         // when the tab is first navigated, so restored/blank slots remain almost metadata-only.
-        _browserTabs.Add(state);
+        int place = after is null ? -1 : _browserTabs.IndexOf(after);
+        _browserTabs.Insert(place < 0 ? _browserTabs.Count : place + 1, state);
         return state;
     }
 
@@ -213,7 +218,7 @@ public partial class MainWindow
         if (!BrowserWebViewHost.Children.Contains(tab.WebView))
             BrowserWebViewHost.Children.Insert(0, tab.WebView);
 
-        await tab.WebView.EnsureCoreWebView2Async(_webEnvironment);
+        await CreateTabCoreAsync(tab);
         if (tab.Closing)
             return;
 
@@ -250,7 +255,7 @@ public partial class MainWindow
         sw.Stop();
         AppLogger.Info(
             "BROWSER",
-            $"Browser tab CoreWebView2 created | id={tab.Id} | host={SafeHost(tab.Url)} | restored={restoringFromHibernation} | navigate={navigate} | elapsedMs={sw.ElapsedMilliseconds}");
+            $"Browser tab CoreWebView2 created | id={tab.Id} | host={LogHost(tab)} | restored={restoringFromHibernation} | navigate={navigate} | elapsedMs={sw.ElapsedMilliseconds}");
         ScheduleResourceSnapshot($"browser-create-{tab.Id}");
     }
 
@@ -312,7 +317,7 @@ public partial class MainWindow
         }
 
         switchTimer.Stop();
-        CrashDiagnostics.UpdateContext("Web", tab.IsBlank ? string.Empty : SafeHost(tab.Url), $"tab-activate-{previousId}-to-{tab.Id}");
+        CrashDiagnostics.UpdateContext("Web", tab.IsBlank ? string.Empty : LogHost(tab), $"tab-activate-{previousId}-to-{tab.Id}");
         AppLogger.Info(
             "BROWSER",
             $"Tab activated | from={previousId} | to={tab.Id} | blank={tab.IsBlank} | initializedBefore={initializedBefore} | sleeping={tab.Sleeping} | totalMs={switchTimer.ElapsedMilliseconds}");
@@ -333,17 +338,17 @@ public partial class MainWindow
         await ActivateBrowserTabAsync(_browserTabs[next]);
     }
 
-    private async Task<BrowserTabState?> AddBrowserTabAsync(string? url = null, bool activate = true)
+    private async Task<BrowserTabState?> AddBrowserTabAsync(string? url = null, bool activate = true,
+        bool isPrivate = false, BrowserTabState? after = null)
     {
         if (_browserTabs.Count >= MaxBrowserTabs)
         {
-            AppLogger.Info("BROWSER", "New tab ignored at max=5");
-            BrowserNewTabButton.ToolTip = "Maximum 5 tabs";
+            AppLogger.Info("BROWSER", $"New tab ignored | max={MaxBrowserTabs}");
             return null;
         }
 
-        BrowserTabState tab = CreateBrowserTabState(url);
-        AppLogger.Info("BROWSER", $"Browser tab added | id={tab.Id} | count={_browserTabs.Count} | blank={tab.IsBlank}");
+        BrowserTabState tab = CreateBrowserTabState(url, isPrivate: isPrivate, after: after);
+        AppLogger.Info("BROWSER", $"Browser tab added | id={tab.Id} | private={isPrivate} | count={_browserTabs.Count} | blank={tab.IsBlank}");
         UpdateBrowserTabStrip();
         QueuePersistBrowserTabs();
         if (activate)
@@ -353,6 +358,8 @@ public partial class MainWindow
 
     private void RememberClosedBrowserTab(BrowserTabState tab)
     {
+        if (tab.Private)
+            return;
         string? url = GetRestorableBrowserUrl(
             tab.WebView.Source?.ToString(), tab.Url, tab.LastRestorableUrl, _settings.SelectedAdBlocker);
         if (url is null)
@@ -445,11 +452,12 @@ public partial class MainWindow
         if (BrowserTabsPanel is null)
             return;
 
-        bool needsRebuild = BrowserTabsPanel.Children.Count != _browserTabs.Count ||
+        bool needsRebuild = !BrowserTabsPanel.Children.OfType<Border>().Select(root => root.Tag).SequenceEqual(_browserTabs) ||
                             _browserTabs.Any(tab => tab.TabRoot is null || tab.TabButton is null || tab.TabTitleText is null || tab.PinButton is null || tab.CloseButton is null);
 
         if (needsRebuild)
         {
+            EnsureBrowserTabDrag();
             BrowserTabsPanel.Children.Clear();
             foreach (BrowserTabState tab in _browserTabs)
             {
@@ -482,13 +490,18 @@ public partial class MainWindow
                     FontSize = 12,
                     VerticalAlignment = System.Windows.VerticalAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis,
-                    Margin = new Thickness(10, 0, 5, 0)
+                    Margin = new Thickness(8, 0, 4, 0)
                 };
+                tab.IconHost = new Border { Width = 16, Height = 16, Margin = new Thickness(9, 0, 0, 0), VerticalAlignment = System.Windows.VerticalAlignment.Center };
+                DockPanel.SetDock(tab.IconHost, Dock.Left);
+                var content = new DockPanel();
+                content.Children.Add(tab.IconHost);
+                content.Children.Add(titleText);
 
                 var button = new System.Windows.Controls.Button
                 {
                     Style = (Style)FindResource("BrowserTabHitButtonStyle"),
-                    Content = titleText,
+                    Content = content,
                     Tag = tab,
                     ToolTip = tab.IsBlank ? "New tab" : tab.Url
                 };
@@ -530,6 +543,11 @@ public partial class MainWindow
                 grid.Children.Add(pin);
                 grid.Children.Add(close);
                 root.Child = grid;
+                root.MouseRightButtonUp += (_, e) =>
+                {
+                    e.Handled = true;
+                    OpenContextMenuFrom(button, BuildTabMenu(tab));
+                };
                 root.MouseDown += async (_, e) =>
                 {
                     if (e.ChangedButton != MouseButton.Middle) return;
@@ -556,8 +574,8 @@ public partial class MainWindow
 
         BrowserNewTabButton.IsEnabled = _browserTabs.Count < MaxBrowserTabs;
         BrowserNewTabButton.ToolTip = _browserTabs.Count < MaxBrowserTabs
-            ? $"New tab ({_browserTabs.Count}/{MaxBrowserTabs})"
-            : "Maximum 5 tabs";
+            ? "New tab (Ctrl+T)"
+            : $"Maximum {MaxBrowserTabs} tabs";
     }
 
     private void BrowserTabsScroller_ScrollChanged(object sender, System.Windows.Controls.ScrollChangedEventArgs e)
@@ -583,14 +601,15 @@ public partial class MainWindow
             return;
 
         bool active = tab == _activeBrowserTab;
-        tab.TabTitleText.Text = TrimBrowserTitle(tab.Title);
-        tab.TabButton.ToolTip = tab.IsBlank ? "New tab" : tab.Url;
+        tab.TabTitleText.Text = tab is { Private: true, IsBlank: true } ? "Private tab" : TrimBrowserTitle(tab.Title);
+        tab.TabButton.ToolTip = tab.IsBlank ? "New tab" : $"{tab.Title}\n{tab.Url}";
+        RefreshTabIcon(tab);
         tab.TabTitleText.Foreground = active ? BrowserTabTitleActiveBrush : BrowserTabTitleInactiveBrush;
         tab.TabRoot.Background = active ? BrowserTabBackgroundActiveBrush : BrowserTabBackgroundInactiveBrush;
         tab.TabRoot.BorderBrush = active ? BrowserTabBorderActiveBrush : BrowserTabBorderInactiveBrush;
         tab.TabRoot.Opacity = tab.Hibernated ? 0.45 : tab.Sleeping ? 0.62 : 1.0;
         // The pin is offered on the current tab; pinned tabs always show it.
-        tab.PinButton.Visibility = active || tab.Pinned ? Visibility.Visible : Visibility.Collapsed;
+        tab.PinButton.Visibility = !tab.Private && (active || tab.Pinned) ? Visibility.Visible : Visibility.Collapsed;
         tab.PinButton.Content = tab.Pinned ? "\uE840" : "\uE718";
         tab.PinButton.Foreground = tab.Pinned ? BrowserTabPinActiveBrush : BrowserTabTitleInactiveBrush;
         tab.PinButton.ToolTip = tab.Pinned ? "Unpin tab" : "Pin tab — prevent hibernation (max 2)";
@@ -602,7 +621,7 @@ public partial class MainWindow
 
     private void ToggleBrowserTabPin(BrowserTabState tab)
     {
-        if (tab.Closing || !_browserTabs.Contains(tab))
+        if (tab.Closing || tab.Private || !_browserTabs.Contains(tab))
             return;
 
         if (!tab.Pinned)
@@ -618,7 +637,7 @@ public partial class MainWindow
         }
 
         tab.Pinned = !tab.Pinned;
-        AppLogger.Info("BROWSER", $"Tab pin changed | tab={tab.Id} | pinned={tab.Pinned} | host={SafeHost(tab.Url)}");
+        AppLogger.Info("BROWSER", $"Tab pin changed | tab={tab.Id} | pinned={tab.Pinned} | host={LogHost(tab)}");
         RefreshBrowserTabVisual(tab);
         QueuePersistBrowserTabs();
         UpdateResourceHealthText();
@@ -667,7 +686,7 @@ public partial class MainWindow
             UpdateBrowserAddressPlaceholder();
             UpdateBrowserHealth("Loading", null);
         }
-        AppLogger.Info("BROWSER", $"Navigation starting | tab={tab.Id} | host={SafeHost(tab.Url)}");
+        AppLogger.Info("BROWSER", $"Navigation starting | tab={tab.Id} | host={LogHost(tab)}");
     }
 
     private void Browser_NavigationCompleted(BrowserTabState tab, CoreWebView2NavigationCompletedEventArgs e)
@@ -696,7 +715,7 @@ public partial class MainWindow
         if (e.IsSuccess)
             RecordBrowserHistory(tab);
         QueuePersistBrowserTabs();
-        AppLogger.Info("BROWSER", $"Navigation completed | tab={tab.Id} | success={e.IsSuccess} | host={SafeHost(tab.Url)}");
+        AppLogger.Info("BROWSER", $"Navigation completed | tab={tab.Id} | success={e.IsSuccess}{(e.IsSuccess ? string.Empty : $" | status={e.WebErrorStatus}")} | host={LogHost(tab)}");
     }
 
     private void Browser_DocumentTitleChanged(BrowserTabState tab)
@@ -761,7 +780,10 @@ public partial class MainWindow
             RefreshBrowserShortcuts();
             RefreshBookmarkList();
             RefreshBrowserRecentPages();
+            ArrangePrivatePage(_activeBrowserTab!.Private);
         }
+        EnsureBookmarkBar();
+        BrowserToolbar.Background = ThemeBrush(_activeBrowserTab is { Private: true } ? "ShellAccentSoftBrush" : "ShellSurfaceBrush");
         BrowserNewTabOverlay.Visibility = blank ? Visibility.Visible : Visibility.Collapsed;
     }
 

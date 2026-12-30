@@ -1,6 +1,16 @@
 # CHAT HANDOFF — Tapple (trước 2.62.0: WorkChat Mini)
 
-Cập nhật: 2026-12-29, WCM-025, version 2.67.0. 2.66.1 đã phát hành. Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+Cập nhật: 2026-12-30, WCM-026, version 2.68.0. 2.67.0 đã phát hành. Owner cho phép Claude tự đẩy và phát hành khi Owner yêu cầu.
+
+## WCM-026 — Tapple 2.68.0 (Web giống Chrome hơn, cập nhật nhỏ)
+- **Cập nhật nhỏ:** `BinaryPatch.cs` (dùng chung cho app và `_Internal/Tools/New-UpdatePatches.ps1`). Workflow tạo bản vá từ 4 bản gần nhất, tự ghép thử và so SHA-256 trước khi đăng. Đo 2.66.1 → 2.67.0: 231 KB thay cho 68 MB. Feed thêm `exeSha256`, `patches`, và `exeSignature` khi có khóa ký. Lỗi bất kỳ → tải gói đầy đủ như cũ. Khi .NET đổi bản, bản vá lớn hơn hoặc không có. **Lần cập nhật đầu tiên dùng bản vá là bản sau 2.68.0.**
+- **Tab:** giới hạn 200 chỉ để chặn file settings hỏng (`AppSettings.MaxBrowserTabs`). `StripReorder.cs` kéo thả cho tab và bookmark. Ngưỡng ngủ/nhả tab không đổi.
+- **Ẩn danh:** `MainWindow.Browser.Private.cs`, hồ sơ InPrivate cùng tiến trình trình duyệt. Không vào history, tab đã lưu, danh sách mở lại, log (`LogHost`). Không bị nhả RAM vì nhả tab cuối là mất phiên. Trình chặn quảng cáo không chạy trong đó.
+- **Thanh bookmark, menu, icon trang:** `MainWindow.Browser.BookmarkBar.cs`, `MainWindow.Browser.Menu.cs`, `MainWindow.Browser.Icons.cs`, `SiteIconStore.cs` (thư mục `SiteIcons`, xóa cùng history).
+- **Discord "1123 tin mới" (log 30/12 08:49):** lần kiểm 08:39 trang chậm nên đọc ra 0, lần sau thấy lại số cũ. `ChatRest.Unsure`: một lần đọc 0 chưa đủ để quên số cũ.
+- **File .NET cũ trong `%TEMP%\.net\WorkChatMini`:** `OldRuntimeFiles.cs` xóa bản cũ trên 1 ngày, không đụng bản đang chạy. Dung lượng thật trên máy Owner xem log `Old .NET files removed`.
+- **Log 29–30/12:** không crash. RAM 1,2–1,6 GiB qua đêm. Zalo không nghỉ lần nào: 8 thông báo tới mà số chấm giữ nguyên 25, nên để Zalo thức là đúng.
+- Case mới: `core.tabs-moving`, `core.private-tab`, `core.site-icons`, `ui.bookmarks-bar`; mở rộng `security.update-feed`, `resource.chat-rest-policy`.
 
 ## WCM-025 — Tapple 2.67.0 (bookmark, lưu mật khẩu, địa chỉ about:blank)
 - **Bối cảnh:** Owner muốn dùng Tapple thay Chrome hằng ngày để bớt một lõi trình duyệt.

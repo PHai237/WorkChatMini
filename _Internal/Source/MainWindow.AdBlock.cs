@@ -41,7 +41,7 @@ public partial class MainWindow
     // All views share one profile, so any live one can manage the extensions.
     private CoreWebView2? LiveCore => AlertSites.Append(MiniSite.Facebook).Append(MiniSite.YouTube)
         .Where(IsSiteInitialized).Select(site => GetWebView(site).CoreWebView2).FirstOrDefault(core => core is not null)
-        ?? _browserTabs.Select(tab => tab.WebView.CoreWebView2).FirstOrDefault(core => core is not null);
+        ?? _browserTabs.Where(tab => !tab.Private).Select(tab => tab.WebView.CoreWebView2).FirstOrDefault(core => core is not null);
 
     private async Task<ExtensionLoadReport> LoadUnpackedExtensionsAsync()
     {

@@ -80,12 +80,15 @@ public sealed class AppSettings
     public List<string> BrowserTabUrls { get; set; } = new();
     // Pinned Web tabs may still suspend when hidden, but Resource Saver never hard-hibernates
     // them. The list is positional and kept aligned with BrowserTabUrls (maximum two pins).
+    // The limit only guards a damaged file; unopened tabs cost next to nothing.
+    internal const int MaxBrowserTabs = 200;
     public List<bool> BrowserTabPinned { get; set; } = new();
     public int BrowserActiveTabIndex { get; set; } = 0;
     // New tab shortcuts. Null means the built-in set; an empty list means the user removed them all.
     public List<BrowserShortcutEntry>? BrowserShortcuts { get; set; }
     public bool BrowserRecentHidden { get; set; }
     public List<BrowserShortcutEntry> BrowserBookmarks { get; set; } = new();
+    public bool BookmarkBarVisible { get; set; } = true;
     // WebView2 asks before it saves one and keeps it encrypted in its own profile.
     public bool SavePasswordsEnabled { get; set; } = true;
 
@@ -230,7 +233,7 @@ public sealed class AppSettings
                            (Uri.TryCreate(slot.Url, UriKind.Absolute, out Uri? parsed) &&
                             (parsed.Scheme == Uri.UriSchemeHttp || parsed.Scheme == Uri.UriSchemeHttps))) &&
                            AdBlockNuisanceGuard.IsSafeToPersist(slot.Url, settings.SelectedAdBlocker))
-            .Take(5)
+            .Take(MaxBrowserTabs)
             .ToList();
 
         settings.BrowserTabUrls = restoredSlots.Select(slot => slot.Url).ToList();
@@ -288,9 +291,9 @@ public sealed class AppSettings
                     .First();
                 if (safeIndex < 0)
                 {
-                    // Keep the restored browser at its hard five-tab limit. A crash-safe blank
-                    // slot takes priority over the oldest tail slot instead of creating a sixth.
-                    if (settings.BrowserTabUrls.Count >= 5)
+                    // Keep the restored browser at its limit: a crash-safe blank slot takes
+                    // priority over the last slot.
+                    if (settings.BrowserTabUrls.Count >= MaxBrowserTabs)
                     {
                         settings.BrowserTabUrls.RemoveAt(settings.BrowserTabUrls.Count - 1);
                         if (settings.BrowserTabPinned.Count > settings.BrowserTabUrls.Count)

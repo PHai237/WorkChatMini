@@ -555,7 +555,7 @@ public partial class MainWindow
             e.Handled = true;
             return;
         }
-        // Alt+1..6 jumps straight to an app in rail order, from any app (Ctrl+1..5 stays Web tabs).
+        // Alt+1..6 jumps straight to an app in rail order, from any app (Ctrl+1..9 stays Web tabs).
         if (modifiers == ModifierKeys.Alt)
         {
             Key altKey = e.Key == Key.System ? e.SystemKey : e.Key;
@@ -627,12 +627,37 @@ public partial class MainWindow
                 e.Handled = true;
                 return;
             }
+            if (shift && webKey == Key.N)
+            {
+                e.Handled = true;
+                await RunBrowserUiActionAsync(() => OpenPrivateTabAsync(), "shortcut-private-tab");
+                return;
+            }
+            if (shift && webKey == Key.B)
+            {
+                e.Handled = true;
+                ToggleBookmarkBar();
+                return;
+            }
+            if (shift && webKey is Key.PageUp or Key.PageDown && _activeBrowserTab is not null)
+            {
+                e.Handled = true;
+                MoveBrowserTab(_activeBrowserTab, webKey == Key.PageUp ? -1 : 1);
+                return;
+            }
             if (shift && webKey != Key.Tab)
                 return;
 
-            if (webKey >= Key.D1 && webKey <= Key.D5)
+            if (webKey == Key.D)
             {
-                int index = webKey - Key.D1;
+                e.Handled = true;
+                UseBookmarkStar();
+                return;
+            }
+            // Ctrl+1 to 8 is that tab and Ctrl+9 the last one, as in other browsers.
+            if (webKey >= Key.D1 && webKey <= Key.D9)
+            {
+                int index = webKey == Key.D9 ? _browserTabs.Count - 1 : webKey - Key.D1;
                 if (index < _browserTabs.Count)
                     await RunBrowserUiActionAsync(() => ActivateBrowserTabAsync(_browserTabs[index]), "shortcut-tab-number");
                 e.Handled = true;

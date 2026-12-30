@@ -20,6 +20,9 @@ public partial class MainWindow
         new("core.tabs-lazy-and-limit", true, VerifyTabLimitSelfTest),
         new("core.tabs-switching", false, VerifyTabSwitchingSelfTest, 60),
         new("core.tabs-close", true, VerifyTabCloseSelfTest),
+        new("core.tabs-moving", true, VerifyTabMovingSelfTest),
+        new("core.private-tab", false, VerifyPrivateTabSelfTest, 60),
+        new("core.site-icons", true, VerifySiteIconsSelfTest),
         new("core.tabs-reopen", true, VerifyTabReopenSelfTest),
         new("core.tabs-churn", false, VerifyTabChurnSelfTest, 60),
         new("core.history", true, VerifyHistorySelfTest),
@@ -130,8 +133,7 @@ public partial class MainWindow
     private async Task VerifyTabReopenSelfTest()
     {
         VerifyBrowserUndoUrlSelection();
-        Require(BrowserQuickButton.ContextMenu?.Items.Contains(BrowserReopenClosedTabMenuItem) == true,
-            "Web tools no longer offer to reopen a closed tab.");
+        Require(MenuNames(BuildHistoryFolder()).Contains("Reopen closed tab"), "The menu no longer offers to reopen a closed tab.");
         BrowserTabState[] tabs = await OpenSelfTestTabsAsync(2, load: true);
         string url = tabs[0].Url;
         await CloseBrowserTabAsync(tabs[0]);

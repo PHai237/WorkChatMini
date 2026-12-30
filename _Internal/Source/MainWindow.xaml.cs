@@ -209,7 +209,7 @@ public partial class MainWindow : Window
             InitializePerformanceDiagnostics();
             InitializeMemorySaver();
             StartUpdateReminder();
-            AppLogger.Info("RESOURCE", "Policy loaded | per-app-profiles=true | defaults=Messenger:Balanced,Facebook:Aggressive,YouTube:SmartKeepAlive,Discord:Balanced,Zalo:Balanced | web=max5-adaptive-tabs | pressure=normal+elevated+critical");
+            AppLogger.Info("RESOURCE", "Policy loaded | per-app-profiles=true | defaults=Messenger:Balanced,Facebook:Aggressive,YouTube:SmartKeepAlive,Discord:Balanced,Zalo:Balanced | web=adaptive-tabs | pressure=normal+elevated+critical");
         }
 
         if (AppRuntime.IsSelfTest)
@@ -319,6 +319,7 @@ public partial class MainWindow : Window
             await EnsureChatAlertSitesReadyAsync();
             ShortcutRename.Run();
             StartShortcutIcons();
+            OldRuntimeFiles.RemoveInBackground();
             AppLogger.Info("APP", $"Post-startup work completed | elapsedMs={_startupStopwatch.ElapsedMilliseconds} | chatAlerts={_settings.ChatNotificationsEnabled} | vpnProbe=on-demand");
         }
         catch (Exception ex)

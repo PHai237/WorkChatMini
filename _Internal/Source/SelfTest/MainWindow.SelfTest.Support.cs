@@ -153,6 +153,9 @@ public partial class MainWindow
         _settings.BrowserShortcuts = null;
         _settings.BrowserBookmarks = new();
         _settings.SavePasswordsEnabled = true;
+        _settings.BookmarkBarVisible = true;
+        MaxBrowserTabs = 5;
+        RefreshBookmarkBar();
         _bookmarkPrompt = null;
         _settings.BrowserRecentHidden = false;
         _activeSite = MiniSite.Messenger;

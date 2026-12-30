@@ -30,7 +30,7 @@ public partial class MainWindow
             return;
         }
 
-        TrackDownload(core, e, $"tab-{tab.Id}", active =>
+        TrackDownload(core, e, tab.Private ? PrivateDownloadSource : $"tab-{tab.Id}", active =>
         {
             tab.ActiveDownloadCount = Math.Max(0, tab.ActiveDownloadCount + (active ? 1 : -1));
             tab.LastUsedAt = DateTimeOffset.UtcNow;

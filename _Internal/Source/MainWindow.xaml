@@ -519,14 +519,18 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="36"/>
                     <RowDefinition Height="44"/>
+                    <!-- The bookmarks bar; see MainWindow.Browser.BookmarkBar.cs. -->
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
                 <Border Grid.Row="0" Background="{StaticResource ShellCanvasBrush}" BorderBrush="{StaticResource ShellLineBrush}" BorderThickness="0,0,0,1" Padding="8,3,8,2">
                     <Grid x:Name="BrowserTabRow" SizeChanged="BrowserTabRow_SizeChanged">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
+                            <!-- New tab stands right after the last tab; ArrangeBrowserTabs limits the strip's width. -->
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <ScrollViewer x:Name="BrowserTabsScroller" Grid.Column="0"
@@ -534,11 +538,11 @@
                                       PreviewMouseWheel="BrowserTabsScroller_PreviewMouseWheel"
                                       HorizontalScrollBarVisibility="Hidden"
                                       VerticalScrollBarVisibility="Disabled">
-                            <StackPanel x:Name="BrowserTabsPanel" Orientation="Horizontal" VerticalAlignment="Center"/>
+                            <StackPanel x:Name="BrowserTabsPanel" Background="Transparent" Orientation="Horizontal" VerticalAlignment="Center"/>
                         </ScrollViewer>
                         <!-- Offered only while some tabs are scrolled out of sight. -->
                         <Button x:Name="BrowserTabListButton"
-                                Grid.Column="1"
+                                Grid.Column="3"
                                 Style="{StaticResource BrowserChromeButtonStyle}"
                                 Width="30" Height="30" Margin="4,0,0,0" Visibility="Collapsed"
                                 ToolTip="All tabs" AutomationProperties.Name="All tabs"
@@ -546,19 +550,19 @@
                             <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="11"/>
                         </Button>
                         <Button x:Name="BrowserNewTabButton"
-                                Grid.Column="2"
+                                Grid.Column="1"
                                 Style="{StaticResource BrowserChromeButtonStyle}"
                                 Width="30"
                                 Height="30"
                                 Margin="4,0,0,0"
-                                ToolTip="New tab (max 5)" AutomationProperties.Name="New tab"
+                                ToolTip="New tab (Ctrl+T)" AutomationProperties.Name="New tab"
                                 Click="BrowserNewTabButton_Click">
                             <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="12"/>
                         </Button>
                     </Grid>
                 </Border>
 
-                <Border x:Name="BrowserToolbar" Grid.Row="1" Background="{StaticResource ShellSurfaceBrush}" BorderBrush="{StaticResource ShellLineBrush}" BorderThickness="0,0,0,1" Padding="8,6" SizeChanged="BrowserToolbar_SizeChanged">
+                <Border x:Name="BrowserToolbar" Grid.Row="1" Background="{StaticResource ShellSurfaceBrush}" BorderBrush="{StaticResource ShellLineBrush}" BorderThickness="0,0,0,1" Padding="8,5" SizeChanged="BrowserToolbar_SizeChanged">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -609,28 +613,14 @@
                                 Width="34"
                                 Height="32"
                                 Margin="0"
-                                ToolTip="Web tools" AutomationProperties.Name="Web tools"
+                                ToolTip="Menu" AutomationProperties.Name="Menu"
                                 Click="BrowserQuickButton_Click">
                             <TextBlock Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
-                            <Button.ContextMenu>
-                                <ContextMenu Style="{StaticResource DarkContextMenuStyle}" Placement="Bottom">
-                                    <!-- Narrow windows move these here from the toolbar. -->
-                                    <MenuItem x:Name="BrowserForwardMenuItem" Header="Forward" Style="{StaticResource DarkMenuItemStyle}" Visibility="Collapsed" Click="BrowserForwardButton_Click"/>
-                                    <MenuItem x:Name="BrowserReloadMenuItem" Header="Reload" Style="{StaticResource DarkMenuItemStyle}" Visibility="Collapsed" Click="BrowserReloadButton_Click"/>
-                                    <Separator x:Name="BrowserNavigationSeparator" Visibility="Collapsed"/>
-                                    <!-- The new tab shortcuts are listed above this line. -->
-                                    <Separator x:Name="BrowserShortcutSeparator"/>
-                                    <MenuItem x:Name="BrowserReopenClosedTabMenuItem" Header="Reopen closed tab" Style="{StaticResource DarkMenuItemStyle}" IsEnabled="False" Click="BrowserReopenClosedTabMenuItem_Click"/>
-                                    <MenuItem Header="Find on page" Style="{StaticResource DarkMenuItemStyle}" Click="BrowserFindMenuItem_Click"/>
-                                    <MenuItem Header="Downloads" Style="{StaticResource DarkMenuItemStyle}" Click="BrowserDownloadsMenuItem_Click"/>
-                                    <MenuItem Header="Clear browsing data…" Style="{StaticResource DarkMenuItemStyle}" Click="BrowserClearDataMenuItem_Click"/>
-                                </ContextMenu>
-                            </Button.ContextMenu>
                         </Button>
                     </Grid>
                 </Border>
 
-                <Grid x:Name="BrowserWebViewHost" Grid.Row="2" Background="{StaticResource ShellCanvasBrush}" ClipToBounds="True">
+                <Grid x:Name="BrowserWebViewHost" Grid.Row="3" Background="{StaticResource ShellCanvasBrush}" ClipToBounds="True">
                     <wv2:WebView2 x:Name="BrowserFallbackWebView" Visibility="Collapsed"/>
 
                     <Border x:Name="BrowserNewTabOverlay" Background="{StaticResource ShellCanvasBrush}"

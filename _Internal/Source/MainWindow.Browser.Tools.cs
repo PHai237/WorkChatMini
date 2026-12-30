@@ -26,7 +26,7 @@ public partial class MainWindow
         options.ShouldHighlightAllMatches = true;
         options.SuppressDefaultFindDialog = false;
         await core.Find.StartAsync(options);
-        AppLogger.Info("BROWSER", $"Find UI opened | tab={tab.Id} | host={SafeHost(tab.Url)}");
+        AppLogger.Info("BROWSER", $"Find UI opened | tab={tab.Id} | host={LogHost(tab)}");
     }
 
     // The same page as everywhere else; it offers the browser's own list too. Opened once the menu
@@ -55,16 +55,18 @@ public partial class MainWindow
         {
             EnsureBrowserHistoryReady();
             _browserHistory?.Clear();
+            _siteIcons.Clear();
+            RefreshBookmarkBar();
             CloseBrowserHistorySuggestions();
             UpdateBrowserNewTabOverlay();
         }
 
-        BrowserTabState? tab = _activeBrowserTab;
+        BrowserTabState? tab = _activeBrowserTab is { Private: false } active ? active : null;
         if (tab is not null && !tab.IsBlank && !tab.Initialized)
             await EnsureBrowserTabInitializedAsync(tab);
 
-        CoreWebView2? core = tab?.Initialized == true ? tab.WebView.CoreWebView2 :
-            _browserTabs.FirstOrDefault(candidate => candidate.Initialized && !candidate.Closing)?.WebView.CoreWebView2;
+        // Any view of the shared profile will do, but never a private one.
+        CoreWebView2? core = (tab?.Initialized == true ? tab.WebView.CoreWebView2 : null) ?? LiveCores().FirstOrDefault();
         if (core is null)
         {
             AppLogger.Info("BROWSER", $"Browsing data local clear completed | history={history} | noInitializedWebView=true");

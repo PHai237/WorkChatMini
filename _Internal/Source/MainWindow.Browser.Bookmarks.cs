@@ -146,13 +146,19 @@ public partial class MainWindow
         _settings.Save();
         RefreshBookmarkStar();
         RefreshBookmarkList();
+        RefreshBookmarkBar();
     }
 
     private WpfContextMenu BuildBookmarkMenu(BrowserShortcutEntry bookmark, bool open)
     {
         var menu = new WpfContextMenu { Style = (Style)FindResource("DarkContextMenuStyle") };
         if (open)
-            menu.Items.Add(BrowserMenuItem("Open", () => _ = RunBrowserUiActionAsync(() => NavigateActiveBrowserTabAsync(bookmark.Url), "bookmark-open")));
+        {
+            menu.Items.Add(BrowserMenuItem("Open", () => OpenBookmark(bookmark, newTab: false)));
+            menu.Items.Add(BrowserMenuItem("Open in new tab", () => OpenBookmark(bookmark, newTab: true)));
+            menu.Items.Add(BrowserMenuItem("Open in private tab", () => _ = RunBrowserUiActionAsync(() => OpenPrivateTabAsync(bookmark.Url), "bookmark-private")));
+            menu.Items.Add(new Separator());
+        }
         menu.Items.Add(BrowserMenuItem("Edit…", () => PromptForBookmark(bookmark)));
         menu.Items.Add(BrowserMenuItem("Remove", () => RemoveBookmark(bookmark)));
         return menu;

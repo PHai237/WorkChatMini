@@ -161,6 +161,16 @@ jobs:
           name: workchat-selftest-logs
           path: ~/AppData/Local/WorkChatMini-SelfTest/Logs/
           if-no-files-found: ignore
+      # Small updates are a convenience: without patches the app downloads the full package.
+      - name: Make small patches from the latest versions
+        shell: pwsh
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          & ./_Internal/Tools/New-UpdatePatches.ps1 -NewExecutable '_Internal/Build/WorkChatMini.exe'
+          -OutputDirectory 'release-patches' -Repository $env:GITHUB_REPOSITORY -Tag $env:RELEASE_TAG
       - name: Generate HTTPS feed and release checksums
         shell: pwsh
         env:
@@ -185,6 +195,13 @@ jobs:
             notes = @(Get-Content -LiteralPath '_Internal/WHATS-NEW.txt' -Encoding UTF8 | Select-Object -Skip 1 |
               ForEach-Object { $_.Trim() } | Where-Object { $_ })
           }
+          if (Test-Path -LiteralPath 'release-patches/patches.json') {
+            $small = Get-Content -LiteralPath 'release-patches/patches.json' -Raw | ConvertFrom-Json
+            if (@($small.patches).Count -gt 0) {
+              $feed['exeSha256'] = $small.exeSha256
+              $feed['patches'] = @($small.patches)
+            }
+          }
           if ($env:WorkChatUpdatePublicKey) {
             # Clients built with a public key reject unsigned feeds, so never publish one by accident.
             if (-not $env:UPDATE_SIGNING_PRIVATE_KEY) {
@@ -202,11 +219,15 @@ jobs:
             $ecdsa.ImportParameters($parameters)
             $payload = [Text.Encoding]::UTF8.GetBytes("$($feed.version)|$($feed.packageUrl)|$($updateHash.ToLowerInvariant())")
             $feed['signature'] = [Convert]::ToBase64String($ecdsa.SignData($payload, [System.Security.Cryptography.HashAlgorithmName]::SHA256))
+            if ($feed.Contains('exeSha256')) {
+              $payload = [Text.Encoding]::UTF8.GetBytes("$($feed.version)|exe|$($feed.exeSha256.ToLowerInvariant())")
+              $feed['exeSignature'] = [Convert]::ToBase64String($ecdsa.SignData($payload, [System.Security.Cryptography.HashAlgorithmName]::SHA256))
+            }
             $ecdsa.Dispose()
             Write-Host 'Feed signed.'
           }
           New-Item -ItemType Directory -Force -Path 'release-feed' | Out-Null
-          [IO.File]::WriteAllText('release-feed/latest.json', ($feed | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
+          [IO.File]::WriteAllText('release-feed/latest.json', ($feed | ConvertTo-Json -Compress -Depth 5), [Text.UTF8Encoding]::new($false))
           $links = @(
             '<!doctype html><html lang="en"><meta charset="utf-8"><title>Tapple Releases</title>',
             '<h1>Tapple</h1><p>Latest version: ' + $version + '</p>',
@@ -236,6 +257,7 @@ jobs:
             "_Internal/Releases/WorkChat-Setup.exe",
             'latest.json', 'checksums-sha256.txt'
           )
+          $assets += @(Get-ChildItem -Path 'release-patches/*.patch' -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
           $flags = @()
           if ($version -like '*-preview*') { $flags += '--prerelease' }
           # Immutable once published: never overwrite or replace an existing tag.

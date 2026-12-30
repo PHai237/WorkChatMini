@@ -53,8 +53,8 @@ public partial class MainWindow
     }
 
     // A blank tab nobody has used yet is filled instead of taking another slot.
-    private BrowserTabState? UnusedBlankTab() =>
-        _browserTabs.FirstOrDefault(tab => tab is { IsBlank: true, Initialized: false, Pinned: false, Closing: false });
+    private BrowserTabState? UnusedBlankTab(bool isPrivate = false) =>
+        _browserTabs.FirstOrDefault(tab => tab is { IsBlank: true, Initialized: false, Pinned: false, Closing: false } && tab.Private == isPrivate);
 
     private static void MarkOpenedForLink(BrowserTabState tab, MiniSite source, bool follow)
     {
@@ -102,6 +102,9 @@ public partial class MainWindow
         CoreWebView2? core = source.WebView.CoreWebView2;
         LinkDecision decision = LinkRouter.Decide(new LinkRequest(LinkSurface.WebTab, LinkApp.None, core?.Source, uri,
             Popup: true, e.IsUserInitiated, SizedPopup: e.WindowFeatures?.HasSize == true));
+        // The apps are signed in, so a private tab keeps its links to itself.
+        if (source.Private && decision.Action is LinkAction.OpenInApp or LinkAction.OpenInWeb && IsHttpOrHttpsUri(uri))
+            decision = new LinkDecision(LinkAction.PopupTab);
         switch (decision.Action)
         {
             case LinkAction.PopupTab:
@@ -134,7 +137,7 @@ public partial class MainWindow
                 e.Handled = true;
                 AppLogger.Info("BROWSER", e.IsUserInitiated
                     ? $"Popup blocked by URI policy | tab={source.Id} | scheme={SafeUriScheme(uri)}"
-                    : $"Popup blocked | tab={source.Id} | host={SafeHost(uri)} | userInitiated=false");
+                    : $"Popup blocked | tab={source.Id} | host={LogHost(source, uri)} | userInitiated=false");
                 return;
         }
     }
@@ -152,7 +155,8 @@ public partial class MainWindow
             bool sized = e.WindowFeatures?.HasSize == true;
             LinkClass kind = LinkRouter.Classify(uri).Class;
             RestoreBrowserTabSlots();
-            popupTab = UnusedBlankTab();
+            bool isPrivate = opener is { Private: true };
+            popupTab = UnusedBlankTab(isPrivate);
             if (popupTab is null && _browserTabs.Count >= MaxBrowserTabs)
             {
                 // No tab is replaced without being asked. A sign-in window cannot work that way at all.
@@ -161,10 +165,11 @@ public partial class MainWindow
                 ShowNotice($"All {MaxBrowserTabs} Web tabs are in use. Close one, then open the link again.",
                     replaceable ? "Open in current tab" : null,
                     replaceable ? () => OpenLinkInCurrentTabAsync(uri) : null);
-                AppLogger.Info("BROWSER", $"Popup not opened, tab limit reached | source={source} | host={SafeHost(uri)}");
+                AppLogger.Info("BROWSER", $"Popup not opened, tab limit reached | source={source} | host={LogHost(opener, uri)}");
                 return;
             }
-            popupTab ??= CreateBrowserTabState(uri);
+            // Next to the page it came from, as in other browsers.
+            popupTab ??= CreateBrowserTabState(uri, isPrivate: isPrivate, after: opener);
             // A real window.open("about:blank") needs a live view the opener can write to, so it
             // must not be treated as the lightweight new-tab page.
             popupTab.Url = uri;
@@ -195,7 +200,7 @@ public partial class MainWindow
                 await RevealBrowserTabAsync(popupTab);
             QueuePersistBrowserTabs();
             AppLogger.Info("BROWSER",
-                $"Popup attached to Tapple tab | tab={popupTab.Id} | source={source} | opener={opener?.Id ?? 0} | host={SafeHost(uri)}");
+                $"Popup attached to Tapple tab | tab={popupTab.Id} | source={source} | opener={opener?.Id ?? 0} | host={LogHost(opener, uri)}");
         }
         catch (Exception ex)
         {
@@ -210,7 +215,7 @@ public partial class MainWindow
                 UpdateBrowserNavigationUi();
                 UpdateBrowserNewTabOverlay();
             }
-            AppLogger.Warn("BROWSER", $"Popup handling failed | source={source} | host={SafeHost(uri)} | {ex.Message}");
+            AppLogger.Warn("BROWSER", $"Popup handling failed | source={source} | host={LogHost(opener, uri)} | {ex.Message}");
         }
         finally
         {

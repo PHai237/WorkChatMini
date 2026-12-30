@@ -104,8 +104,8 @@ public partial class MainWindow
             _downloadBarDismissed = false;
         }
         AppLogger.Info("DOWNLOAD",
-            $"{(retried is null ? "Started" : "Retried by the browser")} | source={entry.Source} | file={entry.FileName} | host={SafeHost(operation.Uri)} | active={_downloads.Count(item => item.Active)}");
-        RecordPerformanceEvent("DOWNLOAD", $"start source={entry.Source}; file={entry.FileName}");
+            $"{(retried is null ? "Started" : "Retried by the browser")} | source={entry.Source} | file={LogFile(entry)} | host={(entry.Source == PrivateDownloadSource ? "private" : SafeHost(operation.Uri))} | active={_downloads.Count(item => item.Active)}");
+        RecordPerformanceEvent("DOWNLOAD", $"start source={entry.Source}; file={LogFile(entry)}");
         // A suspended or low-memory target must not apply to a view that is now transferring.
         ApplyLiveMemoryTargets();
         UpdateDownloadRecord(entry, DownloadOutcome.Running);
@@ -154,7 +154,7 @@ public partial class MainWindow
             RemoveDownload(entry);
 
         string outcome = completed ? "Completed" : canceled ? "Canceled" : "Interrupted";
-        string message = $"{outcome} | source={entry.Source} | file={entry.FileName} | bytes={entry.Operation.BytesReceived}" +
+        string message = $"{outcome} | source={entry.Source} | file={LogFile(entry)} | bytes={entry.Operation.BytesReceived}" +
             (completed ? string.Empty : $" | reason={reason} | resumable={resumable}");
         if (completed || canceled)
             AppLogger.Info("DOWNLOAD", message);
@@ -189,7 +189,7 @@ public partial class MainWindow
             {
                 entry.Active = false;
                 entry.ActiveChanged?.Invoke(false);
-                AppLogger.Warn("DOWNLOAD", $"View released during a download | source={entry.Source} | file={entry.FileName}");
+                AppLogger.Warn("DOWNLOAD", $"View released during a download | source={entry.Source} | file={LogFile(entry)}");
             }
             RemoveDownload(entry);
             if (entry.Record.Entry == entry)

@@ -86,24 +86,42 @@ internal static class AppUpdatePackage
             manifest.Size != executableEntry.Length || !IsNewerVersion(manifest.Version, installedVersion))
             throw new InvalidDataException("Update manifest is invalid or its version is not newer.");
 
+        return await StageAsync(manifest.Version, manifest.Sha256, async stagedExecutable =>
+        {
+            await using Stream input = executableEntry.Open();
+            await using var output = new FileStream(stagedExecutable, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true);
+            await input.CopyToAsync(output, cancellationToken);
+        }, cancellationToken);
+    }
+
+    // Builds the new EXE from the installed one and a small patch. The result is held to the same checks.
+    internal static async Task<PreparedAppUpdate> PreparePatchedAsync(string installedExecutable, string patchPath, string version,
+        string exeSha256, string installedVersion, CancellationToken cancellationToken)
+    {
+        if (!IsValidSha256(exeSha256) || !IsNewerVersion(version, installedVersion))
+            throw new InvalidDataException("Update patch is invalid or its version is not newer.");
+        return await StageAsync(version, exeSha256, stagedExecutable => Task.Run(() =>
+            BinaryPatch.Apply(installedExecutable, patchPath, stagedExecutable, MaxExecutableBytes, cancellationToken), cancellationToken), cancellationToken);
+    }
+
+    private static async Task<PreparedAppUpdate> StageAsync(string version, string sha256, Func<string, Task> write, CancellationToken cancellationToken)
+    {
         string stagingFolder = Path.Combine(WorkDirectory, "Pending", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stagingFolder);
         string stagedExecutable = Path.Combine(stagingFolder, "WorkChatMini.exe");
         try
         {
-            await using (Stream input = executableEntry.Open())
-            await using (var output = new FileStream(stagedExecutable, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
-                await input.CopyToAsync(output, cancellationToken);
+            await write(stagedExecutable);
             string actualHash = await ComputeSha256Async(stagedExecutable, cancellationToken);
-            if (!actualHash.Equals(manifest.Sha256, StringComparison.OrdinalIgnoreCase))
+            if (!actualHash.Equals(sha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("SHA-256 mismatch: the update package may be damaged or altered.");
             string? productVersion = FileVersionInfo.GetVersionInfo(stagedExecutable).ProductVersion;
             if (string.IsNullOrEmpty(productVersion) ||
-                !(productVersion.Equals(manifest.Version, StringComparison.OrdinalIgnoreCase) ||
-                  productVersion.StartsWith(manifest.Version + "-", StringComparison.OrdinalIgnoreCase) ||
-                  productVersion.StartsWith(manifest.Version + "+", StringComparison.OrdinalIgnoreCase)))
+                !(productVersion.Equals(version, StringComparison.OrdinalIgnoreCase) ||
+                  productVersion.StartsWith(version + "-", StringComparison.OrdinalIgnoreCase) ||
+                  productVersion.StartsWith(version + "+", StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("Executable version does not match the update manifest.");
-            return new PreparedAppUpdate(manifest.Version, stagedExecutable, actualHash);
+            return new PreparedAppUpdate(version, stagedExecutable, actualHash);
         }
         catch
         {

@@ -81,8 +81,8 @@ public partial class MainWindow
             UpdateLayout();
             await WaitUntilAsync(() => BrowserTabListButton.IsVisible, "the tab list command in a narrow window", 3000);
             await WaitUntilAsync(() => !BrowserForwardButton.IsVisible && !BrowserReloadButton.IsVisible,
-                "Forward and Reload to move into the tools menu", 3000);
-            Require(BrowserForwardMenuItem.Visibility == Visibility.Visible && BrowserReloadMenuItem.Visibility == Visibility.Visible,
+                "Forward and Reload to move into the menu", 3000);
+            Require(MenuNames(BuildBrowserMenu()).Take(2).SequenceEqual(new[] { "Forward", "Reload" }),
                 "A narrow toolbar dropped Forward or Reload altogether.");
             UpdateLayout();
             Require(BrowserAddressBox.ActualWidth >= 150, $"The address bar is only {BrowserAddressBox.ActualWidth:0} DIP wide.");
@@ -99,7 +99,7 @@ public partial class MainWindow
 
             Width = 1000;
             UpdateLayout();
-            await WaitUntilAsync(() => BrowserForwardButton.IsVisible && BrowserForwardMenuItem.Visibility == Visibility.Collapsed,
+            await WaitUntilAsync(() => BrowserForwardButton.IsVisible && !MenuNames(BuildBrowserMenu()).Contains("Forward"),
                 "the wide toolbar to return", 3000);
         }
         finally
@@ -134,9 +134,7 @@ public partial class MainWindow
             "Editing or removing a shortcut failed: " + string.Join(", ", Names()));
         NoticeActionButton_Click(NoticeActionButton, new RoutedEventArgs());
         await WaitUntilAsync(() => Names().FirstOrDefault() == "ChatGPT", "Undo to bring the shortcut back", 3000);
-        Require(BrowserQuickButton.ContextMenu!.Items.OfType<WpfMenuItem>()
-            .Count(item => item.Tag is string url && url.StartsWith("https://", StringComparison.Ordinal)) == Names().Length,
-            "The tools menu does not list the same shortcuts.");
+        Require(!MenuNames(BuildBrowserMenu()).Intersect(Names()).Any(), "The menu lists the new tab shortcuts again.");
         while (CurrentShortcuts().Count > 0)
             RemoveShortcut(0);
         Require(_settings.BrowserShortcuts is { Count: 0 } && BrowserShortcutPanel.Children.Count == 2,

@@ -173,8 +173,8 @@ public partial class MainWindow
         int added = site == MiniSite.Zalo && arrived > 0 ? Math.Max(1, arrived / 2) : arrived;
         if (byPage)
             added = Math.Max(1, added);
-        _restNew[site] = Math.Min(_restNew.GetValueOrDefault(site) + added, Math.Max(unread, added));
-        AppLogger.Info("NOTIFY", $"Chat check | site={site} | arrived={added} | shownByPage={byPage} | seconds={(DateTimeOffset.UtcNow - start).TotalSeconds:0}");
+        _restNew[site] = Math.Min(_restNew.GetValueOrDefault(site) + added, rest.Unsure ? int.MaxValue : Math.Max(unread, added));
+        AppLogger.Info("NOTIFY", $"Chat check | site={site} | arrived={added} | unsure={rest.Unsure} | shownByPage={byPage} | seconds={(DateTimeOffset.UtcNow - start).TotalSeconds:0}");
         if (added > 0 && !byPage)
             ShowTrayMessage(site.ToString(), added == 1 ? "New message" : $"{added} new messages", site);
     }

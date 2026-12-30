@@ -57,6 +57,15 @@ internal static class AppUpdateSelfTest
             Require(!AppUpdateFeed.VerifySignature(signed, Convert.ToBase64String(otherKey.ExportSubjectPublicKeyInfo())),
                 "feed accepted under the wrong key");
             Require(!AppUpdateFeed.VerifySignature(signed, "not base64!"), "malformed key accepted");
+            // A patch counts only for the installed EXE, and only with a signed result where a key is configured.
+            string installed = new('C', 64);
+            var small = Feed("{\"version\":\"9.9.9\",\"exeSha256\":\"" + new string('B', 64) + "\",\"patches\":[{\"baseSha256\":\"" + new string('c', 64) +
+                "\",\"url\":\"https://example.com/a.patch\",\"size\":5},{\"baseSha256\":\"" + new string('D', 64) + "\",\"url\":\"http://example.com/b.patch\",\"size\":5}]}");
+            Require(AppUpdateFeed.FindPatch(small, installed, "")?.Size == 5 && AppUpdateFeed.FindPatch(small, new string('E', 64), "") is null &&
+                AppUpdateFeed.FindPatch(small, new string('D', 64), "") is null && AppUpdateFeed.FindPatch(signed, installed, "") is null, "the wrong patch is chosen");
+            Require(AppUpdateFeed.FindPatch(small, installed, publicKey) is null, "an unsigned patch result was accepted");
+            small.ExeSignature = Convert.ToBase64String(signer.SignData(AppUpdateFeed.ExePayload(small), HashAlgorithmName.SHA256));
+            Require(AppUpdateFeed.FindPatch(small, installed, publicKey) is not null, "a signed patch result was refused");
         }
         Require(string.IsNullOrWhiteSpace(AppRuntime.DefaultUpdateFeedUrl) ||
                 AppUpdateFeed.IsHttps(AppRuntime.DefaultUpdateFeedUrl),
@@ -77,6 +86,36 @@ internal static class AppUpdateSelfTest
             string unsafeZip = Path.Combine(folder, "unsafe-entry.zip");
             WritePackage(unsafeZip, fakeExecutable, hash, includeUnsafeEntry: true);
             await RequireRejectedAsync(unsafeZip, "unexpected ZIP entry was accepted");
+            // A patch rebuilds the new file exactly, and nothing else than that is accepted.
+            string older = Path.Combine(folder, "older.bin"), newer = Path.Combine(folder, "newer.bin"), patch = Path.Combine(folder, "a.patch");
+            byte[] first = new byte[600_000];
+            new Random(5).NextBytes(first);
+            byte[] second = first[..200_003].Concat(new byte[] { 1, 2, 3, 4, 5 }).Concat(first[250_000..]).Concat(first[1000..9000]).ToArray();
+            second[300_000] ^= 0xFF;
+            await File.WriteAllBytesAsync(older, first);
+            await File.WriteAllBytesAsync(newer, second);
+            BinaryPatch.Create(older, newer, patch);
+            Require(new FileInfo(patch).Length < 2000, "a small change makes a large patch");
+            string rebuilt = Path.Combine(folder, "rebuilt.bin");
+            BinaryPatch.Apply(older, patch, rebuilt, 1_000_000, CancellationToken.None);
+            Require(File.ReadAllBytes(rebuilt).AsSpan().SequenceEqual(second), "a patch does not rebuild the file");
+            void Refused(string from, string with, long limit, string message)
+            {
+                string result = Path.Combine(folder, Guid.NewGuid().ToString("N"));
+                try { BinaryPatch.Apply(from, with, result, limit, CancellationToken.None); }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException or InvalidOperationException) { return; }
+                throw new InvalidOperationException("Update regression: " + message);
+            }
+            Refused(newer, patch, 1_000_000, "a patch was applied to another file");
+            Refused(older, patch, 1000, "a patch may grow without limit");
+            byte[] cut = File.ReadAllBytes(patch);
+            string damaged = Path.Combine(folder, "damaged.patch");
+            await File.WriteAllBytesAsync(damaged, cut[..(cut.Length / 2)]);
+            Refused(older, damaged, 1_000_000, "half a patch was accepted");
+            bool wrongResult = false;
+            try { await AppUpdatePackage.PreparePatchedAsync(older, patch, "2.30.0", new string('A', 64), "2.29.0", CancellationToken.None); }
+            catch (InvalidDataException) { wrongResult = true; }
+            Require(wrongResult, "a patch with another result was accepted");
             // Verification can succeed but the author may close Updates without
             // installing. The staged executable must be removable, without touching
             // arbitrary paths or a user-supplied ZIP.

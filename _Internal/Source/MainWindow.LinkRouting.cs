@@ -53,6 +53,9 @@ public partial class MainWindow
             Popup: false, userLink, e.IsRedirected));
         if (tab is not null)
             decision = FollowLinkRedirect(tab, e, userLink, decision);
+        // The apps are signed in, so a private tab keeps its links to itself.
+        if (tab is { Private: true } && decision.Action is LinkAction.OpenInApp or LinkAction.OpenInWeb)
+            return false;
 
         string target = e.Uri;
         switch (decision.Action)
@@ -141,7 +144,7 @@ public partial class MainWindow
         {
             // Remembered so a page that asks for the app again cannot start a loop.
             _lastLinkFallback = (fallback, now);
-            AppLogger.Info("LINK", $"App link replaced by its web fallback | surface={surface} | host={SafeHost(fallback)}");
+            AppLogger.Info("LINK", $"App link replaced by its web fallback | surface={surface} | host={LogHost(tab, fallback)}");
             ShowLinkNotice(surface, core, "Opened the web version of this link.");
             DispatchLink(async () =>
             {

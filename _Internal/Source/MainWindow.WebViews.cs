@@ -609,7 +609,7 @@ public partial class MainWindow
         _activeSite = site;
         string crashHost = site switch
         {
-            MiniSite.Web => _activeBrowserTab is null || _activeBrowserTab.IsBlank ? string.Empty : SafeHost(_activeBrowserTab.Url),
+            MiniSite.Web => _activeBrowserTab is null || _activeBrowserTab.IsBlank ? string.Empty : LogHost(_activeBrowserTab),
             MiniSite.Story => string.Empty,
             _ => SafeHost(GetWebView(site).Source?.ToString() ?? string.Empty)
         };

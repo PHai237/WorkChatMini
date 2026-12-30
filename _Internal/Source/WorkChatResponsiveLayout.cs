@@ -47,12 +47,12 @@ internal static class WorkChatResponsiveLayout
     // keeps most of the row.
     internal static bool UseCompactBrowserBar(double surfaceWidth) => surfaceWidth < 420;
 
-    // Web tabs share the row beside "New tab". When even the narrowest tabs do not fit, the strip
+    // Web tabs share the row with "New tab". When even the narrowest tabs do not fit, the strip
     // scrolls and a list of all tabs takes one more button.
     internal static BrowserStripPlan BrowserStrip(double rowWidth, int count)
     {
         const double spacing = 5, newTabButton = 34, listButton = 34, widest = 178;
-        double narrowest = UseCompactBrowserBar(rowWidth) ? 88 : 116;
+        double narrowest = UseCompactBrowserBar(rowWidth) ? 88 : 92;
         const double current = 124;
         count = Math.Max(1, count);
         double room = rowWidth - newTabButton;

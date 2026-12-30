@@ -147,6 +147,11 @@ public partial class MainWindow
         Require(!rest.IsDue(At(599)) && rest.IsDue(At(600)), "A resting app is not looked at every ten minutes.");
         Require(rest.Arrived(3) == 0 && rest.Arrived(5) == 2 && rest.Arrived(1) == 0 && rest.Arrived(2) == 1,
             "New messages are not told from old ones, or not after some were read elsewhere.");
+        // Discord always has a backlog here; once it had not shown it in time, and all of it was announced as new.
+        var backlog = new ChatRest(1123, start);
+        Require(backlog.Arrived(0) == 0 && backlog.Unsure && backlog.Arrived(1124) == 1 && !backlog.Unsure, "A page that showed no count once announces its backlog.");
+        Require(backlog.Arrived(0) == 0 && backlog.Arrived(2) == 2 && backlog.Arrived(0) == 0 && backlog.Arrived(0) == 0 && backlog.Arrived(1) == 1,
+            "New messages are missed after everything was read elsewhere.");
 
         var slow = new ChatRest.Reading(start);
         Require(slow.Take(0, At(30)) is null && slow.Take(4, At(45)) is null && slow.Take(5, At(47)) is null &&

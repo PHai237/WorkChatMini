@@ -86,9 +86,17 @@ public partial class MainWindow
         _browserHistoryPopup.StaysOpen = false;
         SetBrowserAddressText(tabs[^1].Url);
 
-        RefreshShortcutMenu(); // The button does this before it opens the menu.
         Activate();
-        await CaptureMenuAsync("menu-web-tools-960", BrowserQuickButton.ContextMenu, BrowserQuickButton);
+        await CaptureMenuAsync("menu-web-tools-960", BuildBrowserMenu(), BrowserQuickButton);
+        await CaptureMenuAsync("menu-tab-960", BuildTabMenu(tabs[1]), tabs[1].TabButton!);
+        foreach ((string name, string url) in new[] { ("N5 lessons", "https://drive.google.com/n5"), ("YouTube", "https://www.youtube.com/"), ("GitHub", "https://github.com/") })
+            AddBookmark(new BrowserShortcutEntry { Name = name, Url = url });
+        await CaptureAsync("bookmarks-bar-960", this);
+        await OpenPrivateTabAsync();
+        await CaptureAsync("private-tab-960", this);
+        await CloseBrowserTabAsync(_activeBrowserTab!);
+        _settings.BrowserBookmarks.Clear();
+        SaveBookmarks();
         if (DiscordButton.ContextMenu is { } railMenu)
         {
             RebuildSiteContextMenu(railMenu, MiniSite.Discord);

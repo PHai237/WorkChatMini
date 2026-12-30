@@ -44,7 +44,7 @@ public partial class MainWindow
 
     private void RecordBrowserHistory(BrowserTabState tab)
     {
-        if (tab.IsBlank || tab.Closing)
+        if (tab.IsBlank || tab.Closing || tab.Private)
             return;
         EnsureBrowserHistoryReady();
         _browserHistory?.Record(tab.Url, tab.Title);
@@ -54,7 +54,8 @@ public partial class MainWindow
     {
         // Title updates are very frequent on chat/web apps. Do not treat each one as a
         // fresh navigation or move the entry to the top of browser history.
-        _browserHistory?.UpdateTitle(tab.Url, tab.Title);
+        if (!tab.Private)
+            _browserHistory?.UpdateTitle(tab.Url, tab.Title);
     }
 
     private void SetBrowserAddressText(string value)
