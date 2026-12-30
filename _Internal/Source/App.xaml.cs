@@ -85,6 +85,12 @@ public partial class App : System.Windows.Application
             AppLogger.Warn("CRASHGUARD", $"Previous unclean run detected | site={previous?.ActiveSite ?? "unknown"} | host={previous?.ActiveHost ?? "unknown"} | action={previous?.LastAction ?? "unknown"}");
         }
 
+        if (ReadyUpdate.InstallAtStart())
+        {
+            Shutdown(0);
+            return;
+        }
+
         AppLogger.Info("APP", $"Creating MainWindow | selftest={AppRuntime.IsSelfTest} | selftestMode={(AppRuntime.IsSelfTest ? AppRuntime.SelfTestMode : "none")}");
         var mainWindow = new MainWindow();
         MainWindow = mainWindow;

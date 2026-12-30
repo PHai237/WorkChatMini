@@ -14,6 +14,8 @@ public partial class MainWindow
     {
         if (site == MiniSite.Web)
             return BrowserLoadedTabCount == 0 ? "Off" : _browserTabs.Any(tab => tab.Initialized && !tab.Sleeping) ? "On" : "Asleep";
+        if (IsLocked(site))
+            return "Locked";
         if (_restingChats.ContainsKey(site))
             return "Resting";
         return !IsSiteInitialized(site) || _hibernatedSites.Contains(site) ? "Off" : _sleepingSites.Contains(site) ? "Asleep" : "On";
@@ -47,7 +49,7 @@ public partial class MainWindow
         var content = new StackPanel();
         content.Children.Add(figures);
         content.Children.Add(BuildAppStates());
-        TextBlock hint = SettingsText(_settingsCompact ? "Click an app to keep it on or let it rest." : "Click an app to keep it on, or to let it rest after 10 minutes without use.",
+        TextBlock hint = SettingsText(_settingsCompact ? "Click an app: rests, stays on, or locked." : "Click an app to change it: rests after 10 minutes, always on, or locked.",
             SettingsSize("TextCaptionSize"), FontWeights.Normal, SettingsBrush("ShellMutedBrush"));
         hint.Margin = new Thickness(0, 8, 0, 0);
         content.Children.Add(hint);

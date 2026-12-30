@@ -1,5 +1,6 @@
-2.69.0
-Settings shows which apps may rest and which sleep. Click an app to keep it on all the time.
-Every app now waits 10 minutes without use before it rests, YouTube, Facebook and Web too.
-Bookmarks, shortcuts and tabs show their site's icon without being opened first.
-A wider Updates window with only what is new. It no longer slides off the screen.
+2.70.0
+Lock an app: it closes at once and no click, key or link opens it until you unlock it. Click it on the Settings overview.
+Chats that may rest now start resting. They no longer stay open for 10 minutes after Tapple starts.
+Updates install by themselves when you exit or next open Tapple. A small card beside the gear tells you, and you can close it.
+New Theme page: pixel icons or each app's own icon, and the season theme.
+Settings is shorter: Downloads, Zoom and the resource report are gone. Zoom is in the right-click menu of each app.

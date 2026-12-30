@@ -70,6 +70,21 @@ public partial class MainWindow
         return Task.CompletedTask;
     }
 
+    private static void VerifyReadyUpdate()
+    {
+        // Kept for the next start: taken once, only when newer, and only from where Tapple prepares its updates.
+        string staged = Path.Combine(AppUpdatePackage.WorkDirectory, "Pending", Guid.NewGuid().ToString("N"), "WorkChatMini.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(staged)!);
+        File.WriteAllText(staged, "test");
+        ReadyUpdate.Remember(new PreparedAppUpdate("99.0.0", staged, "00"));
+        Require(ReadyUpdate.Take("2.0.0")?.Version == "99.0.0" && ReadyUpdate.Take("2.0.0") is null, "A ready update is not kept for the next start, or is tried twice.");
+        ReadyUpdate.Remember(new PreparedAppUpdate("1.0.0", staged, "00"));
+        Require(ReadyUpdate.Take("2.0.0") is null, "An older version would be installed at start.");
+        ReadyUpdate.Remember(new PreparedAppUpdate("99.0.0", Path.Combine(AppRuntime.DataDirectory, "WorkChatMini.exe"), "00"));
+        Require(ReadyUpdate.Take("2.0.0") is null, "A file from elsewhere would be installed at start.");
+        Directory.Delete(Path.GetDirectoryName(staged)!, recursive: true);
+    }
+
     // The real path with a real file: a bad package is refused, a call stops the restart, nothing exits.
     private async Task VerifyUpdateWindowSelfTest()
     {
@@ -113,6 +128,16 @@ public partial class MainWindow
         _settings.KnownUpdateVersion = "9999.0.0";
         UpdateUpdateDot();
         Require(_updateDot is { Visibility: Visibility.Visible }, "A waiting update is not marked on the gear.");
+        VerifyReadyUpdate();
+        // The card beside the gear: shown once per version, and nothing is installed by a test.
+        Activate();
+        if (IsActive)
+        {
+            RefreshUpdateCard();
+            Require(_updateCard is { IsOpen: true } && _updateCardAction!.Content is "Update", "A waiting update is not announced.");
+        }
+        DismissUpdateCard();
+        Require(!UpdateCardWanted && _updateCard is null or { IsOpen: false }, "The announcement cannot be closed.");
         _settings.KnownUpdateVersion = AppUpdateWindow.InstalledVersion;
         UpdateUpdateDot();
         Require(_updateDot is { Visibility: Visibility.Collapsed } && WaitingUpdate is null, "The installed version is offered as an update.");

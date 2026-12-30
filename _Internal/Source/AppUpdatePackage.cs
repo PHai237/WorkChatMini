@@ -94,6 +94,59 @@ internal static class AppUpdatePackage
         }, cancellationToken);
     }
 
+    // Only what changed is downloaded. Null when that did not work out; the full package then follows.
+    internal static async Task<PreparedAppUpdate?> TryPatchAsync(AppUpdateFeedInfo feed, string installedVersion, CancellationToken token,
+        IProgress<(long Done, long Total)>? progress = null)
+    {
+        if (feed.Patch is not { } patch || Environment.ProcessPath is not { } installed)
+            return null;
+        string? file = null;
+        try
+        {
+            file = await AppUpdateFeed.DownloadFileAsync(patch.Url, ".patch", AppUpdateFeed.MaxPatchBytes, token, progress);
+            PreparedAppUpdate prepared = await PreparePatchedAsync(installed, file, feed.Version, feed.ExeSha256, installedVersion, token);
+            AppLogger.Info("UPDATE", $"Built from a patch | version={feed.Version} | bytes={new FileInfo(file).Length}");
+            return prepared;
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested)
+        {
+            AppLogger.Warn("UPDATE", $"Patch not used, downloading the full package | {ex.Message}");
+            feed.Patch = null;
+            return null;
+        }
+        finally
+        {
+            Discard(file);
+        }
+    }
+
+    // The automatic way: the same steps and checks as in the Updates window, without the window.
+    internal static async Task<PreparedAppUpdate> DownloadAndPrepareAsync(AppUpdateFeedInfo feed, string installedVersion, CancellationToken token)
+    {
+        if (await TryPatchAsync(feed, installedVersion, token) is { } patched)
+            return patched;
+        string package = await AppUpdateFeed.DownloadAsync(feed, token);
+        try
+        {
+            PreparedAppUpdate prepared = await PrepareAsync(package, installedVersion, token);
+            if (string.Equals(prepared.Version, feed.Version, StringComparison.OrdinalIgnoreCase))
+                return prepared;
+            DiscardPrepared(prepared);
+            throw new InvalidDataException("The downloaded version does not match the release feed.");
+        }
+        finally
+        {
+            Discard(package);
+        }
+    }
+
+    private static void Discard(string? file)
+    {
+        if (file is null)
+            return;
+        try { File.Delete(file); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
     // Builds the new EXE from the installed one and a small patch. The result is held to the same checks.
     internal static async Task<PreparedAppUpdate> PreparePatchedAsync(string installedExecutable, string patchPath, string version,
         string exeSha256, string installedVersion, CancellationToken cancellationToken)
@@ -133,6 +186,16 @@ internal static class AppUpdatePackage
     // A verified EXE may remain in Pending when Updates is closed, changed, or rechecked
     // without installation. Only a WorkChat-generated Pending/<guid>/WorkChatMini.exe is
     // eligible for deletion; never remove a ZIP selected by the user or app data.
+    // Lies in a folder of its own below Pending, under its own name.
+    internal static bool IsPrepared(PreparedAppUpdate prepared)
+    {
+        string path = Path.GetFullPath(prepared.StagedExecutable);
+        string? staging = Path.GetDirectoryName(path);
+        return string.Equals(Path.GetFileName(path), "WorkChatMini.exe", StringComparison.OrdinalIgnoreCase) &&
+            Guid.TryParseExact(Path.GetFileName(staging), "N", out _) &&
+            string.Equals(Path.GetDirectoryName(staging), Path.GetFullPath(Path.Combine(WorkDirectory, "Pending")), StringComparison.OrdinalIgnoreCase);
+    }
+
     internal static bool DiscardPrepared(PreparedAppUpdate prepared)
     {
         try
@@ -209,7 +272,7 @@ internal static class AppUpdatePackage
         }
     }
 
-    internal static void LaunchInstaller(PreparedAppUpdate prepared)
+    internal static void LaunchInstaller(PreparedAppUpdate prepared, bool restart = true)
     {
         if (AppRuntime.IsSelfTest) throw new InvalidOperationException("Updates are disabled in self-test.");
         string target = Environment.ProcessPath ?? string.Empty;
@@ -220,6 +283,7 @@ internal static class AppUpdatePackage
         // with preview20+. The EXE always carries its matching helper as a resource.
         // Refresh the installed helper BEFORE launching it; future fixes now arrive by ZIP.
         string helper = InstallBundledUpdater();
+        ReadyUpdate.Forget();
         string powerShell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
             "WindowsPowerShell", "v1.0", "powershell.exe");
         if (!File.Exists(powerShell)) throw new FileNotFoundException("Windows PowerShell is unavailable.");
@@ -228,6 +292,8 @@ internal static class AppUpdatePackage
             "-ParentPid", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             "-StagedExe", prepared.StagedExecutable, "-TargetExe", target, "-ExpectedSha256", prepared.Sha256 })
             info.ArgumentList.Add(argument);
+        if (!restart)
+            info.ArgumentList.Add("-NoRestart");
         using Process? installer = Process.Start(info);
         if (installer is null) throw new InvalidOperationException("Windows could not start the update helper.");
     }

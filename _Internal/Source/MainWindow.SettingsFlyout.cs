@@ -36,7 +36,7 @@ public partial class MainWindow
     private bool _settingsCompact;
 
     private static readonly string[] SettingsPages =
-        { "root", "downloads", "chat-alerts", "new-window", "zoom", "playback", "resource", "window", "size", "position", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer", "season-theme", "passwords" };
+        { "root", "downloads", "chat-alerts", "new-window", "playback", "resource", "window", "size", "position", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer", "theme", "passwords" };
 
     private void ToggleSettingsFlyout()
     {
@@ -241,7 +241,7 @@ public partial class MainWindow
 
     private static string ParentSettingsPage(string page) => page switch
     {
-        "resource" or "sleep-timer" => "playback", "size" or "position" or "season-theme" => "window", "shortcuts" or "vencord" or "stop-key" or "passwords" => "tools", _ => "root"
+        "resource" or "sleep-timer" => "playback", "size" or "position" => "window", "shortcuts" or "vencord" or "stop-key" or "passwords" => "tools", _ => "root"
     };
 
     private void ShowSettingsPage(string page)
@@ -260,10 +260,10 @@ public partial class MainWindow
         _settingsFlyoutHeading.Text = page switch
         {
             "root" => "Overview", "downloads" => "Downloads", "chat-alerts" => "Chat alerts", "new-window" => "New window",
-            "zoom" => $"Zoom · {_activeSite}", "playback" => "Playback", "resource" => $"Resource policy · {_activeSite}",
+            "playback" => "Playback", "resource" => $"Resource policy · {_activeSite}",
             "window" => "Window", "size" => "Window size", "position" => "Position", "tools" => "Tools",
             "shortcuts" => "Keyboard shortcuts", "vencord" => "Discord + Vencord", "stop-key" => "Stop and open key",
-            "sleep-timer" => "Sleep timer", "season-theme" => "Season theme", "passwords" => "Passwords", _ => "Settings"
+            "sleep-timer" => "Sleep timer", "theme" => "Theme", "passwords" => "Passwords", _ => "Settings"
         };
         PopulateSettingsNavigation();
         switch (page)
@@ -275,18 +275,6 @@ public partial class MainWindow
                 foreach (MiniSite site in new[] { MiniSite.Messenger, MiniSite.Facebook,
                     MiniSite.YouTube, MiniSite.Discord, MiniSite.Zalo })
                     SettingsAction(site.ToString(), () => OpenCompanionWindow(site), iconKey: $"{site}PixelIcon");
-                break;
-            case "zoom":
-                foreach ((string label, string value) in new[] {
-                    ("Auto", "0"), ("50%", "0.5"), ("67%", "0.67"), ("80%", "0.8"),
-                    ("90%", "0.9"), ("100%", "1.0"), ("110%", "1.1"),
-                    ("125%", "1.25"), ("150%", "1.5"), ("175%", "1.75"), ("200%", "2.0") })
-                {
-                    string choice = value;
-                    SettingsAction(label, () => ZoomMenuItem_Click(new WpfMenuItem { Tag = choice },
-                        new RoutedEventArgs()), selected: choice == "0" ? GetStoredZoom(_activeSite) == 0 :
-                        Math.Abs(GetStoredZoom(_activeSite) - double.Parse(choice, CultureInfo.InvariantCulture)) < 0.005);
-                }
                 break;
             case "playback": AddPlaybackSettingsRows(); break;
             case "resource":
@@ -308,7 +296,6 @@ public partial class MainWindow
                 SettingsAction("Position", () => ShowSettingsPage("position"), next: true, value: PositionSummary());
                 SettingsSwitch("Always on top", _settings.AlwaysOnTop,
                     value => AlwaysOnTopCheckBox.IsChecked = value);
-                SettingsAction("Season theme", () => ShowSettingsPage("season-theme"), next: true, value: _settings.SeasonThemeEnabled ? "On" : "Off");
                 break;
             case "size":
                 foreach (var (name, preset) in new[] {
@@ -332,6 +319,7 @@ public partial class MainWindow
                 SettingsAction("Ad blocker", () => AdBlockButton_Click(this, new RoutedEventArgs()));
                 SettingsAction("VPN", () => VpnMenuItem_Click(this, new RoutedEventArgs()));
                 SettingsAction("Passwords", () => ShowSettingsPage("passwords"), next: true, value: _settings.SavePasswordsEnabled ? "On" : "Off");
+                SettingsSwitch("Update automatically", _settings.AutoUpdateEnabled, SetAutoUpdate, "Installs a new version when you exit or next open Tapple");
                 SettingsAction("Health", () => SessionHealthButton_Click(this, new RoutedEventArgs()));
                 SettingsAction("Discord + Vencord", () => ShowSettingsPage("vencord"), next: true,
                     value: _settings.VencordWebEnabled ? "On" : "Off");
@@ -341,7 +329,7 @@ public partial class MainWindow
             case "vencord": AddVencordSettingsRows(); break;
             case "shortcuts": AddShortcutSettingsRows(); break;
             case "stop-key": AddStopKeySettingsRows(); break;
-            case "season-theme": AddSeasonSettingsRows(); break;
+            case "theme": AddThemeSettingsRows(); break;
             case "passwords": AddPasswordSettingsRows(); break;
             case "sleep-timer": AddSleepTimerSettingsRows(); break;
         }
@@ -367,14 +355,12 @@ public partial class MainWindow
         {
             // The sidebar lists these on wide windows; they are repeated only when it is hidden.
             SettingsAction("New window", () => ShowSettingsPage("new-window"), next: true);
-            SettingsAction("Downloads", () => ShowSettingsPage("downloads"), next: true, value: DownloadsSummary());
             SettingsRule();
             SettingsAction("Chat alerts", () => ShowSettingsPage("chat-alerts"), next: true,
                 value: $"{AlertSites.Count(ChatAlertsKeepAlive)} of {AlertSites.Length} on");
-            SettingsAction("Zoom", () => ShowSettingsPage("zoom"), next: true,
-                enabled: _activeSite != MiniSite.Story, value: ZoomSummary());
             SettingsAction("Playback", () => ShowSettingsPage("playback"), next: true);
             SettingsAction("Window", () => ShowSettingsPage("window"), next: true, value: SizeSummary());
+            SettingsAction("Theme", () => ShowSettingsPage("theme"), next: true, value: _settings.IconSet);
             SettingsAction("Tools", () => ShowSettingsPage("tools"), next: true);
         }
         else
@@ -405,11 +391,6 @@ public partial class MainWindow
             SettingsHint($"Resource policy is automatic for {_activeSite}.");
         else
             SettingsAction("Resource policy", () => ShowSettingsPage("resource"), next: true, value: PolicySummary());
-        SettingsSection("Resource report");
-        SettingsAction(_resourceBenchmark.IsActive ? "Stop resource recording" : "Record RAM / CPU (up to 45 min)",
-            () => { _ = ToggleResourceBenchmarkAsync(); },
-            subtitle: _resourceBenchmark.IsActive ? "Recording now" : "Per-process memory and CPU; no browsing data");
-        SettingsAction("Open resource reports folder", OpenResourceBenchmarkFolder);
     }
 
     private void AddVencordSettingsRows()
@@ -438,7 +419,7 @@ public partial class MainWindow
         SettingsShortcutRow("Alt + ← / →", "Back / forward (apps and Web)");
         SettingsShortcutRow("Alt + Home", "App home page");
         SettingsShortcutRow("F5 or Ctrl + R", "Reload");
-        SettingsShortcutRow("Right-click icon", "Back, reload, home, recent videos");
+        SettingsShortcutRow("Right-click icon", "Back, reload, zoom, lock, recent videos");
         SettingsShortcutRow("Ctrl + Shift + O", "Pop out current app");
         SettingsShortcutRow("Ctrl + Shift + 2", "Split screen");
         if (GlobalHotKey.Find(_settings.StopKey) is not null)
@@ -455,18 +436,15 @@ public partial class MainWindow
         SettingsShortcutRow("Ctrl + T", "New tab");
         SettingsShortcutRow("Ctrl + W", "Close tab");
         SettingsShortcutRow("Ctrl + Shift + T", "Reopen closed tab");
-        SettingsShortcutRow("Ctrl + 1–5", "Jump to tab");
+        SettingsShortcutRow("Ctrl + 1–8, 9", "Jump to tab, last tab");
+        SettingsShortcutRow("Ctrl + Shift + N", "New private tab");
+        SettingsShortcutRow("Ctrl + D", "Bookmark this page");
+        SettingsShortcutRow("Ctrl + Shift + B", "Show or hide the bookmarks bar");
         SettingsShortcutRow("Ctrl + L", "Address bar");
         SettingsShortcutRow("Ctrl + F", "Find on page");
     }
 
     // Row values come from the live settings and window state.
-    private string ZoomSummary()
-    {
-        double zoom = GetStoredZoom(_activeSite);
-        return zoom == 0 ? "Auto" : $"{zoom * 100:0}%";
-    }
-
     private string SizeSummary() => _settings.WindowSizePreset == "1" ? "Full" : _settings.WindowSizePreset;
 
     private string PositionSummary() => _positionMode switch

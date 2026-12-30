@@ -196,6 +196,8 @@ public partial class MainWindow : Window
         }
         // Start where the last session ended. The chat apps with alerts on load a few seconds later.
         _activeSite = AppRuntime.IsSelfTest ? MiniSite.Messenger : StartupSite(_settings.ActiveSite, CrashDiagnostics.PreviousRunUnclean);
+        if (IsLocked(_activeSite))
+            _activeSite = MiniSite.Web;
         _settings.ActiveSite = _activeSite.ToString();
         _positionMode = ParsePositionMode(_settings.WindowPositionMode);
         AppLogger.Info("UI", $"MainWindow constructed | startupSite={_activeSite} | size={_settings.WindowSizePreset} | position={_settings.WindowPositionMode} | alwaysOnTop={_settings.AlwaysOnTop} | backgroundAudio={_settings.BackgroundAudioEnabled} | selectedAdBlocker={_settings.SelectedAdBlocker} | startupMs={_startupStopwatch.ElapsedMilliseconds}");
@@ -226,6 +228,7 @@ public partial class MainWindow : Window
             CreateTrayIcon();
             RefreshSeason(DateTime.Now);
             UpdateToolbarState();
+            _ = LoadIconSetAsync();
         }
 
         SourceInitialized += MainWindow_SourceInitialized;

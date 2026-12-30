@@ -70,7 +70,7 @@ public partial class MainWindow
     // force: the self-test window need not be the active one.
     private void PlaySeasonScene(MiniSite site, bool force = false)
     {
-        if (SeasonalTheme.Active is not { } season || (!force && !SeasonMayMove) || _seasonPlaying.ContainsKey(site))
+        if (OriginalIcons || IsLocked(site) || SeasonalTheme.Active is not { } season || (!force && !SeasonMayMove) || _seasonPlaying.ContainsKey(site))
             return;
         if (!_seasonScenes.ContainsKey(site))
         {
