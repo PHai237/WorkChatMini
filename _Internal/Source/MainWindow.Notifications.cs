@@ -33,7 +33,9 @@ public partial class MainWindow
         _ => Array.Empty<string>()
     };
 
-    private bool ChatAlertsKeepAlive(MiniSite site) => site switch
+    private bool ChatAlertsKeepAlive(MiniSite site) => !IsLocked(site) && ChatAlertPreference(site);
+
+    private bool ChatAlertPreference(MiniSite site) => site switch
     {
         MiniSite.Messenger => _settings.MessengerNotificationsEnabled,
         MiniSite.Discord => _settings.DiscordNotificationsEnabled,
@@ -52,7 +54,7 @@ public partial class MainWindow
             case MiniSite.Zalo: _settings.ZaloNotificationsEnabled = enabled; break;
         }
         // Keep older versions from mistaking individual preferences for an opt-out.
-        _settings.ChatNotificationsEnabled = AnyChatAlertsEnabled();
+        _settings.ChatNotificationsEnabled = AlertSites.Any(ChatAlertPreference);
     }
 
     private static bool IsNotificationPermissionBlocked(CoreWebView2PermissionKind kind) =>
@@ -137,7 +139,7 @@ public partial class MainWindow
                 if (core is not null)
                     await ApplyChatAlertPermissionsAsync(core, site);
             }
-            if (enabled && !_isExiting && !AppRuntime.IsSelfTest)
+            if (enabled && !_isExiting && !AppRuntime.IsSelfTest && !IsLocked(site))
             {
                 await EnsureSiteInitializedAsync(site);
                 WakeSiteIfNeeded(site, markUsed: false);
@@ -162,7 +164,7 @@ public partial class MainWindow
         {
             if (_isExiting)
                 break;
-            if (!ChatAlertsKeepAlive(site))
+            if (!ChatAlertsKeepAlive(site) || StartResting(site, DateTimeOffset.UtcNow))
                 continue;
             try
             {

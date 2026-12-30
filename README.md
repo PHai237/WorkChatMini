@@ -1,3 +1,18 @@
+# Tapple
+
+Messenger, Facebook, YouTube, Discord, Zalo and the web in one light Windows window.
+
+**[⬇ Download Tapple for Windows](https://github.com/PHai237/WorkChatMini/releases/latest/download/Tapple-Setup.exe)** (Windows 10/11, 64-bit). Open the file; nothing else is needed.
+
+## Tapple 2.70.0
+
+- **Lock an app.** The button of an app on the Settings overview now goes round three choices: rests, stays on, locked. A locked app closes at once, uses no memory, and is not opened by a click, a shortcut, a link or a message check until it is unlocked. The right-click menu of an app has the same choice. Web cannot be locked.
+- **Resting from the start.** A chat that may rest is no longer loaded and kept for ten minutes when Tapple starts; it gets a short first look instead. What was unread before that look is not announced as new.
+- **Automatic updates.** Tapple looks every six hours, downloads and checks the update in the background, and installs it when you close Tapple. A small card beside the gear says so; closing the card hides it until the next version. Settings → Tools → Update automatically switches it off.
+- **Theme page.** Daily icons: Tapple's pixel set, or each app's own icon taken from its site. The season theme is on the same page.
+- **Shorter Settings.** Downloads, Zoom and the resource report are gone. Downloads stay in the browser menu (Ctrl+J), and zoom is in the right-click menu of each app.
+- **One-click Setup.** `Tapple-Setup.exe` asks nothing: it installs, adds a desktop icon and opens Tapple. It fetches Microsoft's WebView2 Runtime only when Windows does not have it.
+
 ## Tapple 2.69.0
 
 - **Rest or stay on, per app.** The Settings overview shows every app ready for bed in its own way while it may rest, and with "zzz" while it does. A click keeps the app on, another lets it rest. This replaces the single switch on the Chat alerts page.

@@ -12,7 +12,11 @@ internal sealed class ChatRest
     internal int Known { get; private set; }
     internal DateTimeOffset CheckedAt { get; set; }
 
-    internal ChatRest(int known, DateTimeOffset now) => (Known, CheckedAt) = (known, now);
+    // Null when the app was never looked at: what the first look finds is a backlog, not news.
+    internal ChatRest(int? known, DateTimeOffset now) => (Known, CheckedAt, _firstLook) = (known ?? 0, now, known is null);
+
+    private const int Backlog = 20;
+    private bool _firstLook, _firstWasEmpty;
 
     internal bool IsDue(DateTimeOffset now) => now - CheckedAt >= CheckEvery;
 
@@ -22,6 +26,21 @@ internal sealed class ChatRest
     // How many arrived since the last look. A lower count means that some were read elsewhere.
     internal int Arrived(int count)
     {
+        if (_firstLook)
+        {
+            (_firstLook, _firstWasEmpty, Known) = (false, count == 0, count);
+            return 0;
+        }
+        // An empty first look may have come too early, so many at once afterwards were there before.
+        if (_firstWasEmpty && count > 0)
+        {
+            _firstWasEmpty = false;
+            if (count > Backlog)
+            {
+                Known = count;
+                return 0;
+            }
+        }
         if (count == 0 && Known > 0 && !Unsure)
         {
             Unsure = true;

@@ -2,11 +2,11 @@ using System.Windows;
 
 namespace WorkChatMini;
 
-// The Updates window, and a quiet once-a-day look at the release feed that only lights a dot on the
-// gear. Nothing is downloaded or installed from here.
+// The Updates window, and a quiet look at the release feed every six hours that lights a dot on
+// the gear. What happens then: MainWindow.AutoUpdate.cs.
 public partial class MainWindow
 {
-    private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(24);
+    private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(6);
     private System.Windows.Threading.DispatcherTimer? _updateReminderTimer;
     private DateTimeOffset _nextUpdateTryAt = DateTimeOffset.MinValue;
     private System.Windows.Shapes.Ellipse? _updateDot;
@@ -44,11 +44,14 @@ public partial class MainWindow
         _settings.LastUpdateCheckUtc = DateTimeOffset.UtcNow;
         _settings.Save();
         UpdateUpdateDot();
+        if (!AppRuntime.IsSelfTest)
+            RefreshUpdateCard();
     }
 
     private void StartUpdateReminder()
     {
         UpdateUpdateDot();
+        RemoveStaleUpdates();
         _updateReminderTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(3) };
         _updateReminderTimer.Tick += async (_, _) =>
         {
@@ -61,7 +64,8 @@ public partial class MainWindow
     private async Task CheckForUpdateQuietlyAsync(DateTimeOffset now)
     {
         if (_isExiting || AppRuntime.IsSelfTest || now < _nextUpdateTryAt ||
-            (_settings.LastUpdateCheckUtc is { } last && last <= now && now - last < UpdateCheckInterval))
+            (_settings.LastUpdateCheckUtc is { } last && last <= now && now - last < UpdateCheckInterval &&
+                (WaitingUpdate is null || _preparedUpdate is not null || !_settings.AutoUpdateEnabled)))
             return;
         _nextUpdateTryAt = now.AddHours(6);
         try
@@ -70,6 +74,7 @@ public partial class MainWindow
             if (_isExiting) return;
             RememberFeedVersion(feed.Version);
             AppLogger.Info("UPDATE", $"Daily check | feed={feed.Version} | newer={WaitingUpdate is not null}");
+            await PrepareUpdateQuietlyAsync(feed);
         }
         catch (Exception ex)
         {

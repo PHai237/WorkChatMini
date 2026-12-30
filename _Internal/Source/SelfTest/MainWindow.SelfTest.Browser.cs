@@ -87,7 +87,7 @@ public partial class MainWindow
     {
         await SwitchToSiteAsync(MiniSite.Web);
         UpdateBrowserNewTabOverlay();
-        Require(!BookmarkBarShown && _bookmarkBar is { IsVisible: false } && _bookmarkPanel!.IsVisible, "An empty bookmarks bar takes room.");
+        Require(!BookmarkBarShown && _bookmarkBar is { IsVisible: false } && _bookmarkPanel!.IsVisible, $"An empty bookmarks bar takes room: shown={BookmarkBarShown}, bar={_bookmarkBar?.IsVisible}, panel={_bookmarkPanel?.IsVisible}, blank={_activeBrowserTab?.IsBlank}, site={_activeSite}.");
         for (int i = 0; i < 30; i++)
             AddBookmark(new BrowserShortcutEntry { Name = $"Bookmark number {i}", Url = $"https://example.com/{i}" });
         UpdateLayout();
@@ -109,10 +109,10 @@ public partial class MainWindow
             "Passwords", "Clear browsing data…", "Settings" }), "The menu changed: " + string.Join(", ", menu));
         double before = _settings.WebZoom;
         _settings.WebZoom = 1.0;
-        StepBrowserZoom(1);
+        StepZoom(MiniSite.Web, 1);
         Require(_settings.WebZoom == 1.1, $"Zoom in went to {_settings.WebZoom}.");
-        StepBrowserZoom(-1);
-        StepBrowserZoom(-1);
+        StepZoom(MiniSite.Web, -1);
+        StepZoom(MiniSite.Web, -1);
         Require(_settings.WebZoom == 0.9, $"Zoom out went to {_settings.WebZoom}.");
         _settings.WebZoom = before;
         Require(_browserTabs.All(tab => !tab.Initialized), "Bookmarks created a WebView.");

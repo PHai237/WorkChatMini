@@ -182,6 +182,8 @@ public partial class MainWindow
             return Task.CompletedTask;
         if (_siteInitializationTasks.TryGetValue(site, out Task? existing))
             return existing;
+        if (IsLocked(site))
+            throw new InvalidOperationException($"{site} is locked.");
 
         Task initialization = site switch
         {
@@ -558,7 +560,7 @@ public partial class MainWindow
     private async Task SwitchToSiteAsync(MiniSite site)
     {
         // Legacy enum value is reserved for old settings only; no Story UI is loaded.
-        if (site == MiniSite.Story)
+        if (site == MiniSite.Story || StoppedByLock(site))
             return;
         long interactiveStart = Stopwatch.GetTimestamp();
         var switchTimer = Stopwatch.StartNew();
@@ -631,7 +633,7 @@ public partial class MainWindow
             _splitSecondarySite = previousSite is MiniSite.Web or MiniSite.Story
                 ? (site == MiniSite.YouTube ? MiniSite.Messenger : MiniSite.YouTube)
                 : previousSite;
-        if (_splitSecondarySite == _activeSite)
+        if (_splitSecondarySite == _activeSite || _splitSecondarySite is { } beside && IsLocked(beside))
             _splitSecondarySite = null;
         ApplySplitSurfaces();
         UpdateToolbarState();

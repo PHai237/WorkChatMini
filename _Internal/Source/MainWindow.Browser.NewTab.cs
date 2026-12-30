@@ -249,7 +249,7 @@ public partial class MainWindow
         if (PixelIconKeyFor(url) is { } key)
         {
             var image = new WpfImage { Source = (ImageSource)FindResource(key), Width = side * 0.66, Height = side * 0.66 };
-            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+            RenderOptions.SetBitmapScalingMode(image, IconScaling);
             inner = image;
         }
         else if (_siteIcons.Find(url) is { } icon)

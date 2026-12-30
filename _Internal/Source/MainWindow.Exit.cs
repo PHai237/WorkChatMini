@@ -37,6 +37,7 @@ public partial class MainWindow
                 }
                 await CancelDownloadsForExitAsync();
             }
+            InstallPreparedOnExit();
             (_performExit ?? ExitApplication)();
         }
         catch (Exception ex)
