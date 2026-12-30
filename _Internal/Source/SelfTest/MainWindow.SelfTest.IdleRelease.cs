@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using Microsoft.Web.WebView2.Core;
 
@@ -21,6 +22,14 @@ public partial class MainWindow
         _restNew.Clear();
         _chatPageAt.Clear();
         _settings.KeepOnApps.Clear();
+        _settings.LockedApps.Clear();
+        _settings.DismissedUpdateVersion = null;
+        if (OriginalIcons)
+        {
+            _settings.IconSet = "Pixel";
+            ApplyIconSet();
+        }
+        RefreshRailIcons();
         _settings.ZaloUnreadReadable = false;
         _zaloSumBefore = null;
         _zaloMarksBefore = Array.Empty<string>();
@@ -129,6 +138,83 @@ public partial class MainWindow
         SetKeptOn(MiniSite.Facebook, false);
     }
 
+    // A locked app uses nothing and stays closed against every way in, until it is unlocked.
+    private async Task VerifyLockSelfTest()
+    {
+        UseLinkFixtures();
+        await KeepBrowserAliveAsync();
+        await OpenFixtureAppAsync(MiniSite.Discord);
+        Require(await LockAppAsync(MiniSite.Discord) && !IsSiteInitialized(MiniSite.Discord) && AppLoadState(MiniSite.Discord) == "Locked" &&
+            _activeSite == MiniSite.Web && Equals(DiscordButton.Tag, "Locked"), "Locking did not close the app on screen.");
+        await SwitchToSiteAsync(MiniSite.Discord);
+        Require(_activeSite == MiniSite.Web && NoticeBar.IsVisible && !IsSiteInitialized(MiniSite.Discord), "A locked app was opened.");
+        await SetSplitSecondarySafeAsync(MiniSite.Discord);
+        Require(_splitSecondarySite is null && !ShouldPrewarmOnIntent(MiniSite.Discord) && !ChatAlertsKeepAlive(MiniSite.Discord), "A locked app is used by another way in.");
+        bool refused = false;
+        try { await EnsureSiteInitializedAsync(MiniSite.Discord); }
+        catch (InvalidOperationException) { refused = true; }
+        Require(refused, "A locked app can still be created.");
+        await OpenRoutedLinkAsync(new LinkDecision(LinkAction.OpenInApp, LinkApp.Discord), MiniSite.Messenger, "https://discord.com/channels/@me");
+        await WaitUntilAsync(() => _browserTabs.Any(tab => tab.Url.StartsWith("https://discord.com/", StringComparison.Ordinal)), "the link of a locked app to open in Web");
+        Require(!IsSiteInitialized(MiniSite.Discord), "A link opened the locked app.");
+        var menu = new System.Windows.Controls.ContextMenu();
+        RebuildSiteContextMenu(menu, MiniSite.Discord);
+        Require(menu.Items.Count == 1, "The menu of a locked app offers more than unlocking.");
+        NoticeActionButton_Click(NoticeActionButton, new RoutedEventArgs());
+
+        // The button on the overview goes round: rests, stays on, locked, rests.
+        UnlockApp(MiniSite.Discord);
+        ShowSettingsPage("root");
+        await NextRestChoiceAsync(MiniSite.Facebook);
+        Require(IsKeptOn(MiniSite.Facebook), "The first click does not keep the app on.");
+        await NextRestChoiceAsync(MiniSite.Facebook);
+        Require(IsLocked(MiniSite.Facebook) && !IsKeptOn(MiniSite.Facebook), "The second click does not lock the app.");
+        await NextRestChoiceAsync(MiniSite.Facebook);
+        Require(!IsLocked(MiniSite.Facebook) && !IsKeptOn(MiniSite.Facebook), "The third click does not let the app rest again.");
+        SetKeptOn(MiniSite.Web, true);
+        await NextRestChoiceAsync(MiniSite.Web);
+        Require(!IsLocked(MiniSite.Web) && !IsKeptOn(MiniSite.Web), "Web can be locked, which leaves no way in.");
+
+        // At start a chat that may rest is not opened to stay.
+        Require(!IsSiteInitialized(MiniSite.Discord), "Discord is open before the start is tried.");
+        Require(StartResting(MiniSite.Discord, DateTimeOffset.UtcNow) && AppLoadState(MiniSite.Discord) == "Resting" &&
+            _restingChats[MiniSite.Discord].IsDue(DateTimeOffset.UtcNow), "A chat that may rest is opened at start.");
+        _settings.KeepOnApps.Add("Discord");
+        _restingChats.Clear();
+        Require(!StartResting(MiniSite.Discord, DateTimeOffset.UtcNow), "A chat that stays on rests from the start.");
+    }
+
+    // The original icons come from the sites; without one the pixel icon stays, and going back leaves nothing.
+    private async Task VerifyIconSetSelfTest()
+    {
+        var rail = (System.Windows.Controls.Image)DiscordButton.Content;
+        System.Windows.Media.ImageSource pixel = rail.Source;
+        string folder = Path.GetDirectoryName(OriginalIconFile(MiniSite.Discord))!;
+        if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        _siteIconFetcher = new SiteIconFetcher((address, _, _) => Task.FromResult<(byte[], Uri)?>(
+            address.Host == "discord.com" && address.AbsolutePath == "/favicon.ico" ? (png, address) : null));
+        try
+        {
+            _settings.IconSet = OriginalIconSet;
+            await LoadIconSetAsync(announce: true);
+            Require(!ReferenceEquals(rail.Source, pixel) && File.Exists(OriginalIconFile(MiniSite.Discord)) &&
+                ReferenceEquals(((System.Windows.Controls.Image)ZaloButton.Content).Source, FindResource("ZaloPixelIcon")) &&
+                NoticeText.Text.Contains("Zalo", StringComparison.Ordinal), "The original icons are not used, or a missing one is not said.");
+            ShowSeason(SeasonalTheme.All[0]);
+            Require(ReferenceEquals(rail.Source, FindResource("DiscordPixelIcon")), "A season undressed the original icons.");
+            ShowSeason(null);
+            _settings.IconSet = "Pixel";
+            await LoadIconSetAsync();
+            Require(ReferenceEquals(rail.Source, pixel) && IconScaling == System.Windows.Media.BitmapScalingMode.NearestNeighbor, "The pixel icons did not come back.");
+        }
+        finally
+        {
+            _siteIconFetcher = null;
+            _originalIcons.Clear();
+        }
+    }
+
     // In use, Messenger is always loaded. Without any other view, releasing the last one ends the
     // shared browser process while the next view is already being created.
     private async Task KeepBrowserAliveAsync()
@@ -186,6 +272,14 @@ public partial class MainWindow
         Require(backlog.Arrived(0) == 0 && backlog.Unsure && backlog.Arrived(1124) == 1 && !backlog.Unsure, "A page that showed no count once announces its backlog.");
         Require(backlog.Arrived(0) == 0 && backlog.Arrived(2) == 2 && backlog.Arrived(0) == 0 && backlog.Arrived(0) == 0 && backlog.Arrived(1) == 1,
             "New messages are missed after everything was read elsewhere.");
+
+        // At start nothing is known: the first look is the baseline, also when it came before the page had its count.
+        var unknown = new ChatRest(null, start);
+        Require(unknown.Arrived(1123) == 0 && unknown.Arrived(1125) == 2, "The backlog at start is announced, or the news after it is not.");
+        var early = new ChatRest(null, start);
+        Require(early.Arrived(0) == 0 && early.Arrived(1123) == 0 && early.Arrived(1124) == 1, "A first look that came too early announces the backlog.");
+        var empty = new ChatRest(null, start);
+        Require(empty.Arrived(0) == 0 && empty.Arrived(2) == 2, "The first messages after an empty inbox are missed.");
 
         var slow = new ChatRest.Reading(start);
         Require(slow.Take(0, At(30)) is null && slow.Take(4, At(45)) is null && slow.Take(5, At(47)) is null &&

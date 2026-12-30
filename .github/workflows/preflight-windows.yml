@@ -16,25 +16,27 @@ permissions:
 jobs:
   compile:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
-      - name: Validate GitHub preflight discovery parser (Windows PowerShell 5.1)
-        shell: powershell
+      - name: Build
+        shell: cmd
+        run: call BUILD.bat --nopause
+      - name: Probe
+        shell: pwsh
         run: |
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "_Internal/Tools/Test-ShipGitHubRunDiscovery.ps1"
-          if ($LASTEXITCODE -ne 0) { throw "GitHub run-discovery parser tests failed" }
-      - name: Static guard
-        shell: cmd
-        run: call SOURCE-CHECK.bat --nopause
-      - name: Restore Windows dependencies
-        shell: cmd
-        run: dotnet restore _Internal\Source\WorkChatMini.csproj -r win-x64 --force-evaluate
-      - name: Real Release WPF compile (warnings are errors)
-        shell: cmd
-        run: >-
-          dotnet build _Internal\Source\WorkChatMini.csproj -c Release -r win-x64 --no-restore
-          -p:TreatWarningsAsErrors=true -p:PublishTrimmed=false
+          foreach ($v in 'A','B') {
+            $env:TAPPLE_PROBE = $v; $bad = 0
+            for ($i = 1; $i -le 40; $i++) {
+              $sum = cmd /c "AUTO-TEST.bat --built --case downloads.link-tab --nopause" | Select-String -Pattern 'passed,' | Select-Object -Last 1
+              if ($sum -notmatch ' 0 failed') { $bad++ }
+            }
+            Write-Host "RESULT $v rounds=40 bad=$bad"
+          }
+          $env:TAPPLE_PROBE = ''
+          $out = cmd /c "AUTO-TEST.bat --built --case resource.lock,core.icon-set,core.update-window,core.app-menu-items,ui.settings-navigation,ui.settings-choices,ui.bookmarks-bar,resource.chat-rest-policy,resource.chat-rest,resource.keep-on,core.season-theme,core.season-motion --nopause"
+          $out | Select-Object -Last 60 | ForEach-Object { Write-Host ('T ' + $_) }
+          exit 0

@@ -3,7 +3,9 @@ param(
     [Parameter(Mandatory=$true)][int]$ParentPid,
     [Parameter(Mandatory=$true)][string]$StagedExe,
     [Parameter(Mandatory=$true)][string]$TargetExe,
-    [Parameter(Mandatory=$true)][string]$ExpectedSha256
+    [Parameter(Mandatory=$true)][string]$ExpectedSha256,
+    # The user closed Tapple, so it stays closed.
+    [switch]$NoRestart
 )
 $ErrorActionPreference = 'Stop'
 $updateHome = Join-Path $env:LOCALAPPDATA 'WorkChatMini-Updates'
@@ -63,6 +65,10 @@ try {
             Remove-Item -Force -ErrorAction SilentlyContinue
     }
     Write-UpdateLog 'Updated executable; old version saved as WorkChatMini.previous.exe'
+    if ($NoRestart) {
+        Write-UpdateLog 'Installed on exit; Tapple stays closed'
+        exit 0
+    }
     try {
         Start-Process -FilePath $TargetExe -WorkingDirectory $targetDirectory -ErrorAction Stop
         Write-UpdateLog 'Updated Tapple launched'

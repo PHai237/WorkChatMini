@@ -20,11 +20,11 @@ public partial class MainWindow
         foreach (MiniSite site in AlertSites)
         {
             MiniSite selectedSite = site;
-            SettingsSwitch(site.ToString(), ChatAlertsKeepAlive(site),
-                enabled => { _ = ApplyChatAlertChoiceAsync(selectedSite, enabled); }, iconKey: $"{site}PixelIcon");
+            SettingsSwitch(site.ToString(), ChatAlertPreference(site),
+                enabled => { _ = ApplyChatAlertChoiceAsync(selectedSite, enabled); }, IsLocked(site) ? "Locked: no alerts until you unlock it" : null, iconKey: $"{site}PixelIcon");
         }
         SettingsHint("An app that rests is checked every 10 minutes, so a message can be announced that late and a call does not ring. " +
-            "To get everything at once, click the app on the Overview page to keep it on. " +
+            "To get everything at once, click the app on the Overview page until it stays on. " +
             "Alerts arrive while Tapple is open or in the tray, not while it is stopped.");
     }
 }

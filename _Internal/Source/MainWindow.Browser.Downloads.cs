@@ -40,7 +40,9 @@ public partial class MainWindow
         if (tab is { OpenedForLink: true, HasShownPage: false })
         {
             tab.RevealWhenShown = false;
-            DispatchLink(() => RetireLinkTabAsync(tab, returnToSource: true));
+            string? probe = Environment.GetEnvironmentVariable("TAPPLE_PROBE");
+            if (probe == "A") e.Handled = true;
+            DispatchLink(async () => { if (probe == "B") await Task.Delay(1500); await RetireLinkTabAsync(tab, returnToSource: true); });
         }
     }
 
