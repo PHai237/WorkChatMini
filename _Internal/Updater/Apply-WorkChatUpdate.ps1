@@ -3,9 +3,12 @@ param(
     [Parameter(Mandatory=$true)][int]$ParentPid,
     [Parameter(Mandatory=$true)][string]$StagedExe,
     [Parameter(Mandatory=$true)][string]$TargetExe,
-    [Parameter(Mandatory=$true)][string]$ExpectedSha256
+    [Parameter(Mandatory=$true)][string]$ExpectedSha256,
+    # The user closed Tapple, so it stays closed.
+    [switch]$NoRestart
 )
 $ErrorActionPreference = 'Stop'
+$closed = $false
 $updateHome = Join-Path $env:LOCALAPPDATA 'WorkChatMini-Updates'
 $logs = Join-Path $updateHome 'Logs'
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
@@ -40,6 +43,7 @@ try {
         # PID 0 is the Windows Idle process, never wait for it to exit.
         Write-UpdateLog 'Tapple was already closed before update helper started.'
     }
+    $closed = $true
     Start-Sleep -Milliseconds 350
     $incoming = Join-Path $targetDirectory ('WorkChatMini.incoming-' + [guid]::NewGuid().ToString('N') + '.exe')
     $backup = Join-Path $targetDirectory 'WorkChatMini.previous.exe'
@@ -63,6 +67,10 @@ try {
             Remove-Item -Force -ErrorAction SilentlyContinue
     }
     Write-UpdateLog 'Updated executable; old version saved as WorkChatMini.previous.exe'
+    if ($NoRestart) {
+        Write-UpdateLog 'Installed on exit; Tapple stays closed'
+        exit 0
+    }
     try {
         Start-Process -FilePath $TargetExe -WorkingDirectory $targetDirectory -ErrorAction Stop
         Write-UpdateLog 'Updated Tapple launched'
@@ -75,6 +83,10 @@ try {
     }
 } catch {
     Write-UpdateLog ('FAILED: ' + $_.Exception.Message)
+    # The version that is there opens again, so a failed update never leaves the user without Tapple.
+    if ($closed -and -not $NoRestart -and (Test-Path -LiteralPath $TargetExe -PathType Leaf)) {
+        try { Start-Process -FilePath $TargetExe -WorkingDirectory $targetDirectory } catch { }
+    }
     exit 1
 } finally {
     if ($incoming -and (Test-Path -LiteralPath $incoming -PathType Leaf)) {

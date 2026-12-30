@@ -152,7 +152,7 @@ public partial class MainWindow
             await CaptureAsync($"season-{season.Year}-{season.Part.ToLowerInvariant()}-newtab-960", this, _seasonGarland!.Picture);
             ToggleSettingsFlyout();
             await CaptureAsync($"season-{season.Year}-{season.Part.ToLowerInvariant()}-settings-960", this, _settingsFlyoutFrame!);
-            ShowSettingsPage("season-theme");
+            ShowSettingsPage("theme");
             await CaptureAsync($"season-{season.Year}-{season.Part.ToLowerInvariant()}-settings-season-960", this, _settingsFlyoutFrame!);
             _settingsFlyout!.IsOpen = false;
             await ResizeForCaptureAsync(330, 640);
@@ -169,10 +169,12 @@ public partial class MainWindow
         await ResizeForCaptureAsync(960, 640);
         _activeSite = MiniSite.Messenger; // Settings content only; no app page is loaded.
         _lastResourceSnapshot = ResourceTelemetry.Capture(_webEnvironment);
-        _settings.KeepOnApps.Add(nameof(MiniSite.Web)); // One app that stays on beside those that may rest.
+        _settings.KeepOnApps.Add(nameof(MiniSite.Web)); // One that stays on, one that is locked, the others may rest.
+        _settings.LockedApps.Add(nameof(MiniSite.Facebook));
+        RefreshLockedApps();
         EnsureSettingsFlyout();
         ToggleSettingsFlyout();
-        foreach (string page in new[] { "root", "new-window", "chat-alerts", "playback", "resource", "window", "size", "zoom", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer", "season-theme", "passwords" })
+        foreach (string page in new[] { "root", "new-window", "chat-alerts", "playback", "resource", "window", "size", "tools", "shortcuts", "vencord", "stop-key", "sleep-timer", "theme", "passwords" })
         {
             ShowSettingsPage(page);
             await CaptureAsync($"settings-{page}-960", this, _settingsFlyoutFrame!);
@@ -214,6 +216,21 @@ public partial class MainWindow
         _settings.KnownUpdateVersion = "9.9.9";
         UpdateUpdateDot();
         await CaptureAsync("rail-badges-960", this);
+        BuildUpdateCard();
+        _updateCardTitle!.Text = "Tapple 9.9.9 is ready";
+        _updateCardText!.Text = "Installs by itself when you exit Tapple.";
+        _updateCardAction!.Content = "Restart now";
+        _updateCard!.IsOpen = true;
+        await CaptureAsync("update-card-960", this, (FrameworkElement)_updateCard.Child);
+        _updateCard.IsOpen = false;
+        // The only step that asks the real sites; without them the pixel icons stay.
+        _siteIconFetcher = new SiteIconFetcher();
+        _settings.IconSet = OriginalIconSet;
+        await LoadIconSetAsync();
+        await CaptureAsync("rail-original-960", this);
+        _siteIconFetcher = null;
+        _settings.IconSet = "Pixel";
+        ApplyIconSet();
         _settings.KnownUpdateVersion = null;
         UpdateUpdateDot();
         RefreshRailBadges();

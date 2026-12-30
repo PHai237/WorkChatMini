@@ -67,14 +67,15 @@ internal sealed class SiteIconStore
     }
 
     // Any picture Windows can read, most often an .ico with several sizes, as one PNG.
-    internal static byte[]? ToPng(byte[] file)
+    internal static byte[]? ToPng(byte[] file, bool largest = false)
     {
         if (file.Length is 0 or > MaxBytes)
             return null;
         try
         {
             BitmapDecoder decoder = BitmapDecoder.Create(new MemoryStream(file), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-            BitmapFrame best = decoder.Frames.Where(frame => frame.PixelWidth >= 32).OrderBy(frame => frame.PixelWidth)
+            BitmapFrame best = largest ? decoder.Frames.OrderByDescending(frame => frame.PixelWidth).ThenByDescending(frame => frame.Format.BitsPerPixel).First()
+                : decoder.Frames.Where(frame => frame.PixelWidth >= 32).OrderBy(frame => frame.PixelWidth)
                 .ThenByDescending(frame => frame.Format.BitsPerPixel).FirstOrDefault() ?? decoder.Frames.OrderByDescending(frame => frame.PixelWidth).First();
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(best));
@@ -89,7 +90,7 @@ internal sealed class SiteIconStore
         }
     }
 
-    internal static ImageSource? Decode(byte[] png)
+    internal static ImageSource? Decode(byte[] png, int width = 32)
     {
         if (png.Length is 0 or > MaxBytes)
             return null;
@@ -98,7 +99,7 @@ internal sealed class SiteIconStore
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth = 32;
+            image.DecodePixelWidth = width;
             image.StreamSource = new MemoryStream(png);
             image.EndInit();
             image.Freeze();
