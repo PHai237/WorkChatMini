@@ -67,6 +67,23 @@ public partial class MainWindow
             }
     }
 
+    // At start a chat that may rest is not opened to stay for ten minutes. It counts as resting and gets its
+    // first look soon, one chat after the other.
+    private bool StartResting(MiniSite site, DateTimeOffset now)
+    {
+        if (IsKeptOn(site) || IsSiteInitialized(site) || _siteInitializationTasks.ContainsKey(site) || IsForegroundSite(site) ||
+            site == MiniSite.Zalo && !_settings.ZaloUnreadReadable)
+            return false;
+        if (!_restingChats.ContainsKey(site))
+        {
+            _hibernatedSites.Add(site);
+            _restingChats[site] = new ChatRest(null, now - ChatRest.CheckEvery);
+            AppLogger.Info("RESOURCE", $"Chat starts resting | site={site}");
+            UpdateToolbarState();
+        }
+        return true;
+    }
+
     private async Task RestChatAsync(MiniSite site, DateTimeOffset now)
     {
         if (GetWebView(site).CoreWebView2 is not { } core)

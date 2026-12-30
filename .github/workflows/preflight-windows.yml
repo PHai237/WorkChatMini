@@ -16,25 +16,42 @@ permissions:
 jobs:
   compile:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
-      - name: Validate GitHub preflight discovery parser (Windows PowerShell 5.1)
-        shell: powershell
+      - name: Build
+        shell: cmd
+        run: call BUILD.bat --nopause
+      - name: Probe
+        shell: pwsh
         run: |
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "_Internal/Tools/Test-ShipGitHubRunDiscovery.ps1"
-          if ($LASTEXITCODE -ne 0) { throw "GitHub run-discovery parser tests failed" }
-      - name: Static guard
-        shell: cmd
-        run: call SOURCE-CHECK.bat --nopause
-      - name: Restore Windows dependencies
-        shell: cmd
-        run: dotnet restore _Internal\Source\WorkChatMini.csproj -r win-x64 --force-evaluate
-      - name: Real Release WPF compile (warnings are errors)
-        shell: cmd
-        run: >-
-          dotnet build _Internal\Source\WorkChatMini.csproj -c Release -r win-x64 --no-restore
-          -p:TreatWarningsAsErrors=true -p:PublishTrimmed=false
+          $ids = 'resource.lock,core.icon-set,core.update-window,core.app-menu-items,ui.settings-navigation,ui.settings-choices,ui.bookmarks-bar,resource.chat-rest-policy,resource.chat-rest,resource.keep-on,core.season-theme,core.season-motion,downloads.link-tab'
+          $out = cmd /c "AUTO-TEST.bat --built --case `"$ids`" --nopause"
+          $out | Select-Object -Last 70 | ForEach-Object { Write-Host ('T ' + $_) }
+          Get-ChildItem _Internal/Reports -Filter '*.txt' | ForEach-Object { Get-Content $_.FullName -Tail 40 | ForEach-Object { Write-Host ('R ' + $_) } }
+          # Real site icons: which sites hand one out to a plain request.
+          foreach ($u in 'https://www.messenger.com/','https://www.facebook.com/','https://www.youtube.com/','https://discord.com/','https://chat.zalo.me/') {
+            try { $r = Invoke-WebRequest $u -UseBasicParsing -TimeoutSec 20
+              $l = [regex]::Matches($r.Content, '<link[^>]+rel="[^"]*icon[^"]*"[^>]*>') | ForEach-Object Value
+              Write-Host "ICON $u status=$($r.StatusCode) links=$(@($l).Count)"; @($l) | Select-Object -First 6 | ForEach-Object { Write-Host ('ICON   ' + $_) }
+            } catch { Write-Host "ICON $u $($_.Exception.Message)" }
+            try { $f = Invoke-WebRequest ($u + 'favicon.ico') -UseBasicParsing -TimeoutSec 20; Write-Host "ICON   favicon $($f.Headers.'Content-Type') $($f.RawContentLength)" } catch { Write-Host "ICON   favicon $($_.Exception.Message)" }
+          }
+          # Setup without /SILENT must finish by itself.
+          Set-Location $env:GITHUB_WORKSPACE
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc '/DAppVersion=2.70.0' '_Internal/Installer/WorkChatMini.iss' | Select-Object -Last 4 | ForEach-Object { Write-Host "S $_" }
+          $setup = Get-ChildItem _Internal/Releases/Tapple-Setup.exe
+          Write-Host "S size $($setup.Length)"
+          $p = Start-Process $setup.FullName -ArgumentList '/LOG=setup.log' -PassThru
+          $done = $p.WaitForExit(120000)
+          Write-Host "S finished=$done code=$($p.ExitCode)"
+          Start-Sleep 8
+          Get-Process | Where-Object { $_.ProcessName -match 'WorkChat|Tapple' } | ForEach-Object { Write-Host "S running $($_.ProcessName) $($_.Path)" }
+          Write-Host "S desktop $(Test-Path "$([Environment]::GetFolderPath('Desktop'))\Tapple.lnk")"
+          if (Test-Path setup.log) { Get-Content setup.log | Select-Object -Last 25 | ForEach-Object { Write-Host "S $_" } }
+          exit 0

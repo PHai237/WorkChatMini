@@ -113,6 +113,15 @@ public partial class MainWindow
         _settings.KnownUpdateVersion = "9999.0.0";
         UpdateUpdateDot();
         Require(_updateDot is { Visibility: Visibility.Visible }, "A waiting update is not marked on the gear.");
+        // The card beside the gear: shown once per version, and nothing is installed by a test.
+        Activate();
+        if (IsActive)
+        {
+            RefreshUpdateCard();
+            Require(_updateCard is { IsOpen: true } && _updateCardAction!.Content is "Update", "A waiting update is not announced.");
+        }
+        DismissUpdateCard();
+        Require(!UpdateCardWanted && _updateCard is null or { IsOpen: false }, "The announcement cannot be closed.");
         _settings.KnownUpdateVersion = AppUpdateWindow.InstalledVersion;
         UpdateUpdateDot();
         Require(_updateDot is { Visibility: Visibility.Collapsed } && WaitingUpdate is null, "The installed version is offered as an update.");

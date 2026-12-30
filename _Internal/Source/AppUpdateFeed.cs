@@ -88,6 +88,13 @@ internal static class AppUpdateFeed
             string.Equals(patch.BaseSha256, installedSha256, StringComparison.OrdinalIgnoreCase));
     }
 
+    // Looks the patch for the running EXE up, once per feed.
+    internal static async Task ChoosePatchAsync(AppUpdateFeedInfo feed, CancellationToken token)
+    {
+        if (feed.Patches is { Count: > 0 } && Environment.ProcessPath is { } installed)
+            feed.Patch = FindPatch(feed, await AppUpdatePackage.ComputeSha256Async(installed, token), AppRuntime.UpdatePublicKey);
+    }
+
     internal static byte[] ExePayload(AppUpdateFeedInfo feed) =>
         Encoding.UTF8.GetBytes($"{feed.Version}|exe|{feed.ExeSha256.ToLowerInvariant()}");
 

@@ -109,10 +109,10 @@ public partial class MainWindow
             "Passwords", "Clear browsing data…", "Settings" }), "The menu changed: " + string.Join(", ", menu));
         double before = _settings.WebZoom;
         _settings.WebZoom = 1.0;
-        StepBrowserZoom(1);
+        StepZoom(MiniSite.Web, 1);
         Require(_settings.WebZoom == 1.1, $"Zoom in went to {_settings.WebZoom}.");
-        StepBrowserZoom(-1);
-        StepBrowserZoom(-1);
+        StepZoom(MiniSite.Web, -1);
+        StepZoom(MiniSite.Web, -1);
         Require(_settings.WebZoom == 0.9, $"Zoom out went to {_settings.WebZoom}.");
         _settings.WebZoom = before;
         Require(_browserTabs.All(tab => !tab.Initialized), "Bookmarks created a WebView.");

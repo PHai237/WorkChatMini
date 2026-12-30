@@ -103,7 +103,8 @@ public partial class MainWindow
         LinkDecision decision = LinkRouter.Decide(new LinkRequest(LinkSurface.WebTab, LinkApp.None, core?.Source, uri,
             Popup: true, e.IsUserInitiated, SizedPopup: e.WindowFeatures?.HasSize == true));
         // The apps are signed in, so a private tab keeps its links to itself.
-        if (source.Private && decision.Action is LinkAction.OpenInApp or LinkAction.OpenInWeb && IsHttpOrHttpsUri(uri))
+        if (source.Private && decision.Action is LinkAction.OpenInApp or LinkAction.OpenInWeb && IsHttpOrHttpsUri(uri) ||
+            decision.Action == LinkAction.OpenInApp && IsLocked(SiteOf(decision.Destination)))
             decision = new LinkDecision(LinkAction.PopupTab);
         switch (decision.Action)
         {

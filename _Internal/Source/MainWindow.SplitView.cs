@@ -99,6 +99,8 @@ public partial class MainWindow
         // If the selected app already occupies the left side, select the opposite familiar app.
         if (candidate == _activeSite)
             candidate = _activeSite == MiniSite.YouTube ? MiniSite.Messenger : MiniSite.YouTube;
+        if (StoppedByLock(candidate))
+            return;
 
         int epoch = ++_splitRequestEpoch;
         _splitRequestPending = true;
