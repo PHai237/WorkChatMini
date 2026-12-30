@@ -524,8 +524,8 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Background="{StaticResource ShellCanvasBrush}" BorderBrush="{StaticResource ShellLineBrush}" BorderThickness="0,0,0,1" Padding="8,3,8,2">
-                    <Grid x:Name="BrowserTabRow" SizeChanged="BrowserTabRow_SizeChanged">
+                <Border Grid.Row="0" Background="{StaticResource ShellCanvasBrush}" BorderBrush="{StaticResource ShellLineBrush}" BorderThickness="0,0,0,1" Padding="8,3,8,2" SizeChanged="BrowserTabRow_SizeChanged">
+                    <Grid x:Name="BrowserTabRow">
                         <Grid.ColumnDefinitions>
                             <!-- New tab stands right after the last tab; ArrangeBrowserTabs limits the strip's width. -->
                             <ColumnDefinition Width="Auto"/>

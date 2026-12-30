@@ -8,7 +8,7 @@ namespace WorkChatMini;
 // them encrypted in its own profile. Tapple only switches this on or off and never sees a password.
 public partial class MainWindow
 {
-    private void ApplyPasswordSaving(CoreWebView2 core) => 
+    private void ApplyPasswordSaving(CoreWebView2 core) =>
         core.Settings.IsPasswordAutosaveEnabled = _settings.SavePasswordsEnabled && !core.Profile.IsInPrivateModeEnabled;
 
     // Every live view of the profile that keeps data; private tabs have their own.

@@ -18,16 +18,18 @@ public partial class MainWindow
     // Tab widths depend only on the row width and the tab count, never on what is scrolled into view.
     private void ArrangeBrowserTabs()
     {
-        if (BrowserTabRow.ActualWidth <= 0 || _browserTabs.Count == 0)
+        // Measured on the frame around the row: a row with a wide strip does not get narrower by itself.
+        double width = BrowserTabRow.Parent is Border frame ? frame.ActualWidth - frame.Padding.Left - frame.Padding.Right : 0;
+        if (width <= 0 || _browserTabs.Count == 0)
             return;
-        BrowserStripPlan plan = WorkChatResponsiveLayout.BrowserStrip(BrowserTabRow.ActualWidth, _browserTabs.Count);
+        BrowserStripPlan plan = WorkChatResponsiveLayout.BrowserStrip(width, _browserTabs.Count);
         foreach (BrowserTabState tab in _browserTabs)
         {
             if (tab.TabRoot is { } root)
                 root.Width = tab == _activeBrowserTab ? plan.CurrentWidth : plan.OtherWidth;
         }
         // The strip ends where its tabs end, so New tab stands beside the last one.
-        BrowserTabsScroller.MaxWidth = Math.Max(0, BrowserTabRow.ActualWidth - 34 - (plan.Overflow ? 34 : 0));
+        BrowserTabsScroller.MaxWidth = Math.Max(0, width - 34 - (plan.Overflow ? 34 : 0));
         BrowserTabListButton.Visibility = plan.Overflow ? Visibility.Visible : Visibility.Collapsed;
     }
 
